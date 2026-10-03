@@ -1,0 +1,67 @@
+"use server";
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { requireSession } from "@/lib/auth";
+import { query } from "@/lib/db";
+
+export type SettingsState = { ok?: boolean; error?: string; fieldErrors?: Record<string, string> } | null;
+
+const MAX_LOGO = 500 * 1024;
+const TYPES = ["image/png", "image/jpeg", "image/webp"];
+
+const t = (max: number) => z.string().trim().max(max).default("");
+const schema = z.object({
+  name: t(160),
+  address: t(600),
+  phone: t(40),
+  email: z.union([z.literal(""), z.string().trim().max(160).pipe(z.email("Enter a valid email"))]).default(""),
+  bank_name: t(120),
+  bank_account_name: t(160),
+  bank_account_no: t(60),
+  payment_notes: t(1000),
+});
+
+/** Verify magic bytes so a renamed file can't masquerade as an image. */
+function sniff(buf: Buffer): string | null {
+  if (buf.length > 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
+  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
+  if (buf.length > 12 && buf.subarray(0, 4).toString() === "RIFF" && buf.subarray(8, 12).toString() === "WEBP") return "image/webp";
+  return null;
+}
+
+export async function saveSettings(_: SettingsState, fd: FormData): Promise<SettingsState> {
+  await requireSession();
+  const keys = ["name", "address", "phone", "email", "bank_name", "bank_account_name", "bank_account_no", "payment_notes"];
+  const r = schema.safeParse(Object.fromEntries(keys.map((k) => [k, String(fd.get(k) ?? "")])));
+  const fieldErrors: Record<string, string> = {};
+  if (!r.success) for (const i of r.error.issues) fieldErrors[String(i.path[0])] ??= i.message;
+
+  // Logo: undefined = keep, null = remove, string = new data URL
+  let logo: string | null | undefined;
+  const file = fd.get("logo");
+  if (file instanceof File && file.size > 0) {
+    if (file.size > MAX_LOGO) fieldErrors.logo = "Logo must be 500KB or smaller.";
+    else if (!TYPES.includes(file.type)) fieldErrors.logo = "Logo must be a PNG, JPEG or WebP image.";
+    else {
+      const buf = Buffer.from(await file.arrayBuffer());
+      const real = sniff(buf);
+      if (!real || !TYPES.includes(real)) fieldErrors.logo = "That file doesn't look like a valid PNG, JPEG or WebP image.";
+      else logo = `data:${real};base64,${buf.toString("base64")}`;
+    }
+  } else if (fd.get("remove_logo") === "1") logo = null;
+
+  if (!r.success || Object.keys(fieldErrors).length)
+    return { error: "Please fix the highlighted fields.", fieldErrors };
+
+  const d = r.data;
+  await query(
+    `insert into business_profile (id, name, address, phone, email, bank_name, bank_account_name, bank_account_no, payment_notes)
+     values (1,$1,$2,$3,$4,$5,$6,$7,$8)
+     on conflict (id) do update set name=$1, address=$2, phone=$3, email=$4, bank_name=$5,
+       bank_account_name=$6, bank_account_no=$7, payment_notes=$8`,
+    [d.name, d.address, d.phone, d.email, d.bank_name, d.bank_account_name, d.bank_account_no, d.payment_notes],
+  );
+  if (logo !== undefined) await query("update business_profile set logo_data = $1 where id = 1", [logo]);
+  revalidatePath("/settings");
+  return { ok: true };
+}
