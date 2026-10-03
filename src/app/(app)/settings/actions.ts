@@ -3,6 +3,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth";
 import { query } from "@/lib/db";
+import sharp from "sharp";
 
 export type SettingsState = { ok?: boolean; error?: string; fieldErrors?: Record<string, string> } | null;
 
@@ -46,7 +47,15 @@ export async function saveSettings(_: SettingsState, fd: FormData): Promise<Sett
       const buf = Buffer.from(await file.arrayBuffer());
       const real = sniff(buf);
       if (!real || !TYPES.includes(real)) fieldErrors.logo = "That file doesn't look like a valid PNG, JPEG or WebP image.";
-      else logo = `data:${real};base64,${buf.toString("base64")}`;
+      else {
+        // Normalise to PNG (keeps transparency; the PDF renderer only draws PNG/JPEG)
+        try {
+          const png = await sharp(buf).rotate().trim().resize({ width: 800, withoutEnlargement: true }).png().toBuffer();
+          logo = `data:image/png;base64,${png.toString("base64")}`;
+        } catch {
+          fieldErrors.logo = "That image could not be processed. Try another file.";
+        }
+      }
     }
   } else if (fd.get("remove_logo") === "1") logo = null;
 

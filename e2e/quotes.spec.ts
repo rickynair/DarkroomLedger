@@ -75,9 +75,8 @@ test("quote: create (QUO-nnnn), send, accept, convert to invoice once, copy matc
   await expect(page.getByTestId("doc-edit")).toHaveCount(0);
   await expect(page.getByTestId("doc-delete")).toHaveCount(0);
   await page.goto(`/quotes/${q.id}/edit`);
-  await hydrated(page);
-  await page.getByTestId("doc-save").click();
-  await expect(page.getByTestId("doc-error")).toContainText(/converted/i);
+  await expect(page.locator("main")).toContainText(/converted to an invoice and can no longer be edited/i);
+  await expect(page.getByTestId("doc-form")).toHaveCount(0);
 
   // list filter
   await page.goto("/quotes?status=Converted");

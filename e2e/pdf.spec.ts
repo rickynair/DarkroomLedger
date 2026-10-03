@@ -46,6 +46,7 @@ test("setup: invoice and quote with special characters", async ({ page }) => {
       inv = d;
       await markSent(page);
       await page.getByTestId("stage-issue-0").click();
+      await page.waitForURL(/stage\/\d+/);
       stageId = Number(page.url().match(/stage\/(\d+)/)![1]);
       await page.goto(`/invoices/${d.id}`);
       await recordPay(page, 100, { method: "DuitNow" });
@@ -77,10 +78,22 @@ test("?stage= works; bad stage 404", async ({ page }) => {
   expect(bad.status()).toBe(404);
 });
 
-test("unauthenticated 401; unknown id 404; garbage id 404", async ({ page, baseURL }) => {
+test("unauthenticated request never gets the PDF (redirect or 401)", async ({ baseURL }) => {
   const anon = await pwRequest.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
-  expect((await anon.get(`/api/documents/${inv.id}/pdf`)).status()).toBe(401);
+  const r = await anon.get(`/api/documents/${inv.id}/pdf`, { maxRedirects: 0 });
+  expect([307, 302, 401]).toContain(r.status());
+  expect(r.headers()["content-type"] ?? "").not.toContain("application/pdf");
   await anon.dispose();
+});
+
+test("unauthenticated request gets 401 (not a redirect to the login page)", async ({ baseURL }) => {
+  const anon = await pwRequest.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const r = await anon.get(`/api/documents/${inv.id}/pdf`, { maxRedirects: 0 });
+  expect(r.status()).toBe(401);
+  await anon.dispose();
+});
+
+test("unknown id 404; garbage id 404", async ({ page }) => {
   expect((await page.request.get("/api/documents/99999999/pdf")).status()).toBe(404);
   expect((await page.request.get("/api/documents/abc/pdf")).status()).toBe(404);
 });
