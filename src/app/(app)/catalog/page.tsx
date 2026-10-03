@@ -22,9 +22,9 @@ export default async function CatalogPage({ searchParams }: { searchParams: SP }
 
   return (
     <div className="grid gap-5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <h1 className="page-title">Services &amp; packages</h1>
-        <Link href={`/catalog/terms?cat=${cat.slug}`} className="btn btn-ghost text-sm" data-testid="terms-link">
+        <Link href={`/catalog/terms?cat=${cat.slug}`} className="btn btn-ghost text-sm whitespace-nowrap" data-testid="terms-link">
           Terms &amp; conditions
         </Link>
       </div>
@@ -34,7 +34,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: SP }
       {sp.saved && <p role="status" className="text-ok text-sm" data-testid="catalog-saved">Saved.</p>}
       {sp.deleted && <p role="status" className="text-ok text-sm">Deleted.</p>}
 
-      <h2 className="text-lg font-semibold -mb-2">{cat.name}</h2>
+      <h2 className="text-lg font-semibold -mb-2 text-muted">{cat.name}</h2>
       {SECTIONS.map((s) => (
         <section key={s.kind} aria-labelledby={`h-${s.kind}`} className="grid gap-3" data-testid={`section-${s.kind}`}>
           <div>

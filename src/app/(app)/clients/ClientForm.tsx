@@ -42,9 +42,9 @@ export function ClientForm({ action, client }: Props) {
       {field("email", "Email", { type: "email", auto: "off" })}
       {field("phone", "Phone", { type: "tel" })}
       <div className="md:col-span-2">{field("address", "Address", { textarea: true })}</div>
-      <div className="md:col-span-2 flex flex-col-reverse sm:flex-row gap-2 sm:justify-end">
+      <div className="md:col-span-2 flex flex-row gap-2 sm:justify-end">
         <Link href="/clients" className="btn btn-ghost">Cancel</Link>
-        <button type="submit" disabled={pending} data-testid="client-save" className="btn">
+        <button type="submit" disabled={pending} data-testid="client-save" className="btn flex-1 sm:flex-none">
           {pending ? "Saving…" : client ? "Save changes" : "Add client"}
         </button>
       </div>

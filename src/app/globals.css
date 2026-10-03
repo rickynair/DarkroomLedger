@@ -8,8 +8,9 @@
   --border: #33302d;
   --fg: #ece6df;
   --muted: #9a918a;
-  --accent: #e0452f;       /* safelight red */
-  --accent-hover: #f05a43;
+  --accent: #e0452f;       /* safelight red (decor, text on dark) */
+  --accent-solid: #c4372a; /* button fill: white text >= 5:1 */
+  --accent-hover: #d6402f;
   --amber: #f0a03c;        /* warm amber */
   --ok: #5fb878;
   --warn: #f0a03c;
@@ -48,22 +49,43 @@ body {
 .input:focus, .select:focus, .textarea:focus {
   outline: 2px solid var(--amber); outline-offset: 1px; border-color: transparent;
 }
-.label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 0.25rem; letter-spacing: .02em; }
+.label { display: block; font-size: 0.8rem; font-weight: 500; color: var(--muted); margin-bottom: 0.25rem; letter-spacing: .02em; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
   min-height: 44px; padding: 0.5rem 1rem; border-radius: 0.6rem; font-weight: 600;
-  background: var(--accent); color: #fff; border: 1px solid transparent; cursor: pointer;
+  background: var(--accent-solid); color: #fff; border: 1px solid transparent; cursor: pointer;
+  text-align: center; line-height: 1.25; transition: background-color .15s;
 }
 .btn:hover { background: var(--accent-hover); }
+.btn:active { filter: brightness(.9); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn-ghost { background: transparent; color: var(--fg); border-color: var(--border); }
 .btn-ghost:hover { background: var(--surface-2); }
-.btn-danger { background: transparent; color: var(--bad); border-color: var(--border); }
+.btn-danger { background: transparent; color: #ff7a76; border-color: #5a2d2b; }
+.btn-danger:hover { background: rgba(239,83,80,.12); }
+
+/* Visible keyboard focus everywhere */
+:where(a, button, summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--amber); outline-offset: 2px;
+}
+.input:focus-visible, .select:focus-visible, .textarea:focus-visible { outline-offset: 1px; }
+input[type="date"], input[type="time"] { min-width: 0; }
+input[type="date"]::-webkit-calendar-picker-indicator, input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(.8); }
+.input::placeholder, .textarea::placeholder { color: #7d756e; }
+
+/* Sticky action bar for long forms (sits above the mobile bottom nav) */
+.action-bar {
+  position: sticky; bottom: calc(3.5rem + env(safe-area-inset-bottom)); z-index: 10;
+  margin: 0 -1rem; padding: .75rem 1rem; background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(8px); border-top: 1px solid var(--border);
+}
+@media (min-width: 768px) { .action-bar { position: static; margin: 0; padding: 0; background: none; border: 0; backdrop-filter: none; } }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 0.9rem; padding: 1rem; }
-.badge { display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: .72rem; font-weight: 600; border: 1px solid var(--border); }
-.badge-paid { color: var(--ok); border-color: var(--ok); }
-.badge-sent { color: var(--amber); border-color: var(--amber); }
-.badge-partial { color: #d9c36a; border-color: #d9c36a; }
-.badge-overdue { color: var(--bad); border-color: var(--bad); }
-.badge-draft { color: var(--muted); }
-.page-title { font-size: 1.4rem; font-weight: 700; letter-spacing: -.01em; }
+.badge { display: inline-block; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 600; border: 1px solid var(--border); white-space: nowrap; line-height: 1.2; background: var(--surface-2); }
+.badge-paid { background: rgba(95,184,120,.12); color: var(--ok); border-color: var(--ok); }
+.badge-sent { background: rgba(240,160,60,.12); color: var(--amber); border-color: var(--amber); }
+.badge-partial { background: rgba(217,195,106,.12); color: #d9c36a; border-color: #d9c36a; }
+.badge-overdue { background: rgba(239,83,80,.12); color: #ff7a76; border-color: var(--bad); }
+.badge-draft { color: #b3aaa3; }
+.page-title { font-size: 1.5rem; font-weight: 700; letter-spacing: -.01em; line-height: 1.2; text-wrap: balance; }
+main { overflow-wrap: anywhere; }

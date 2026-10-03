@@ -94,8 +94,8 @@ test("validation: name required and invalid email", async ({ page }) => {
   await expect(page.getByTestId("client-error")).toBeVisible();
   await expect(page.locator("#client-name-err")).toContainText("Name is required");
   await page.getByTestId("client-name").fill("X");
-  await page.getByTestId("client-email").evaluate((el: HTMLInputElement) => (el.type = "text"));
   await page.getByTestId("client-email").fill("bad-email");
+  await page.locator("main form").evaluate((f: HTMLFormElement) => (f.noValidate = true));
   await page.getByTestId("client-save").click();
   await expect(page.locator("#client-email-err")).toContainText(/valid email/i);
 });
@@ -105,6 +105,7 @@ test("delete shows confirm dialog; dismiss keeps client, accept removes", async 
   await createClient(page, { name: tag });
   await page.goto(`/clients?q=${encodeURIComponent(tag)}`);
   await page.locator('[data-testid^="client-card-"]').first().click();
+  await expect(page).toHaveURL(/\/clients\/\d+$/);
   const editUrl = page.url();
 
   const messages: string[] = [];
@@ -114,6 +115,7 @@ test("delete shows confirm dialog; dismiss keeps client, accept removes", async 
   await expect.poll(() => messages.length).toBe(1);
   expect(messages[0]).toMatch(/delete this client/i);
   await expect(page).toHaveURL(editUrl);
+  await expect(page.getByTestId("client-delete")).toBeVisible();
 
   page.once("dialog", (d) => d.accept());
   await page.getByTestId("client-delete").click();
@@ -125,4 +127,16 @@ test("delete shows confirm dialog; dismiss keeps client, accept removes", async 
 test("unknown client id shows not found", async ({ page }) => {
   const res = await page.goto("/clients/99999999");
   expect(res?.status()).toBe(404);
+});
+
+test("validation error keeps what the user typed", async ({ page }) => {
+  await page.goto("/clients/new");
+  await page.getByTestId("client-name").fill("Keep Me");
+  await page.getByTestId("client-phone").fill("0123456");
+  await page.getByTestId("client-email").fill("bad-email");
+  await page.locator("main form").evaluate((f: HTMLFormElement) => (f.noValidate = true));
+  await page.getByTestId("client-save").click();
+  await expect(page.locator("#client-email-err")).toBeVisible();
+  await expect(page.getByTestId("client-name")).toHaveValue("Keep Me");
+  await expect(page.getByTestId("client-phone")).toHaveValue("0123456");
 });

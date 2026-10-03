@@ -216,7 +216,7 @@ export function DocumentForm({
               <input id={`it-rate-${n}`} data-testid={`doc-item-rate-${n}`} type="number" inputMode="decimal" min="0" step="0.01" className="input" value={it.rate} onChange={(e) => upItem(it.k, { rate: e.target.value })} />
             </div>
             <div className="col-span-2 md:col-span-1 flex items-end justify-between gap-3">
-              <span className="text-sm min-h-11 flex items-center" data-testid={`doc-item-amount-${n}`}>{rm((Number(it.qty) || 0) * (Number(it.rate) || 0))}</span>
+              <span className="text-sm font-semibold min-h-11 flex items-center" data-testid={`doc-item-amount-${n}`}>{rm((Number(it.qty) || 0) * (Number(it.rate) || 0))}</span>
               <button type="button" className="btn btn-ghost btn-danger" aria-label={`Remove line ${n + 1}`} data-testid={`doc-item-remove-${n}`}
                 onClick={() => setItems((c) => (c.length > 1 ? c.filter((i) => i.k !== it.k) : [{ ...c[0], description: "", rate: "", qty: "1", inclusions: [], catalogItemId: null }]))}>Remove</button>
             </div>
@@ -322,9 +322,10 @@ export function DocumentForm({
         </div>
       </section>
 
-      <div className="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end">
+      <div className="action-bar flex flex-row gap-2 sm:justify-end">
+        <span className="sm:hidden self-center text-sm font-bold order-first pr-1" aria-hidden="true">{rm(totals.total)}</span>
         <Link href={id ? `/${isInvoice ? "invoices" : "quotes"}/${id}` : `/${isInvoice ? "invoices" : "quotes"}`} className="btn btn-ghost">Cancel</Link>
-        <button type="submit" disabled={pending} data-testid="doc-save" className="btn">{pending ? "Saving…" : id ? "Save changes" : `Save ${type}`}</button>
+        <button type="submit" disabled={pending} data-testid="doc-save" className="btn flex-1 sm:flex-none">{pending ? "Saving…" : id ? "Save changes" : `Save ${type}`}</button>
       </div>
     </form>
   );

@@ -56,17 +56,17 @@ export function SettingsForm({ profile }: { profile: Profile }) {
 
       <section className="card grid gap-3">
         <h2 className="font-semibold">Logo</h2>
-        <div className="flex items-center gap-4">
+        <div className="flex items-start gap-4 flex-wrap">
           <div className="size-24 shrink-0 rounded-lg border border-line bg-surface2 grid place-items-center overflow-hidden">
             {preview && !removed ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={preview} alt="Logo preview" data-testid="settings-logo-preview" className="max-h-full max-w-full object-contain" />
             ) : <span className="text-xs text-muted">No logo</span>}
           </div>
-          <div className="grid gap-2 min-w-0">
+          <div className="grid gap-2 min-w-0 flex-1 basis-56">
             <label htmlFor="settings-logo" className="label !mb-0">Upload logo (PNG, JPEG or WebP, max 500KB)</label>
             <input id="settings-logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp"
-              data-testid="settings-logo" onChange={onFile} className="text-sm min-h-11 file:mr-3 file:btn file:btn-ghost" />
+              data-testid="settings-logo" onChange={onFile} className="text-sm min-h-11 w-full max-w-full min-w-0 file:mr-3 file:min-h-11 file:px-3 file:rounded-lg file:border file:border-line file:bg-transparent file:text-fg" />
             {(profile.logo_data || preview) && !removed && (
               <label className="flex items-center gap-2 min-h-11 text-sm">
                 <input type="checkbox" data-testid="settings-logo-remove" className="size-5"
@@ -88,7 +88,7 @@ export function SettingsForm({ profile }: { profile: Profile }) {
         <div className="md:col-span-2">{field("payment_notes", "Payment notes", { textarea: true })}</div>
       </section>
 
-      <div className="flex sm:justify-end">
+      <div className="action-bar flex sm:justify-end">
         <button type="submit" disabled={pending} data-testid="settings-save" className="btn w-full sm:w-auto">
           {pending ? "Saving…" : "Save settings"}
         </button>

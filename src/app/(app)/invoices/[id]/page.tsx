@@ -18,7 +18,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   return (
     <div className="grid gap-4 max-w-3xl">
       <div className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h1 className="page-title" data-testid="doc-number">{doc.number}</h1>
           <p className="text-sm text-muted">{doc.clientName || "No client"}{doc.client?.company ? ` · ${doc.client.company}` : ""}</p>
           {doc.categoryName && <p className="text-sm text-muted">{doc.categoryName}</p>}
@@ -50,10 +50,10 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             {doc.stages.map((s, n) => (
               <li key={s.id} className="border border-line rounded-lg p-3 grid gap-2 text-sm" data-testid={`stage-row-${n}`}>
                 <div className="flex justify-between gap-3">
-                  <span className="font-medium">{s.label}{s.amountType === "percent" ? ` (${s.amountValue}%)` : ""}</span>
-                  <span>{rm(s.amount)}</span>
+                  <span className="font-medium min-w-0">{s.label}{s.amountType === "percent" ? ` (${s.amountValue}%)` : ""}</span>
+                  <span className="font-semibold shrink-0">{rm(s.amount)}</span>
                 </div>
-                <div className="flex justify-between text-muted">
+                <div className="flex flex-wrap justify-between gap-x-3 text-muted">
                   <span>Due {fmtDate(s.dueDate)}</span>
                   <span>
                     Paid {rm(s.paid)} · <span className={s.outstanding > 0 ? "text-amber" : "text-ok"} data-testid={`stage-outstanding-${n}`}>{s.outstanding > 0 ? `${rm(s.outstanding)} outstanding` : "Settled"}</span>

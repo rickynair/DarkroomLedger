@@ -16,7 +16,7 @@ export default async function TermsPage({ searchParams }: { searchParams: SP }) 
 
   return (
     <div className="grid gap-5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <h1 className="page-title">Terms &amp; conditions</h1>
         <Link href={`/catalog?cat=${cat.slug}`} className="btn btn-ghost text-sm">Back to services</Link>
       </div>
@@ -30,7 +30,7 @@ export default async function TermsPage({ searchParams }: { searchParams: SP }) 
           <textarea id="terms-body" name="body" className="textarea" rows={14} maxLength={10000}
             defaultValue={body} data-testid="terms-body" />
         </div>
-        <button className="btn" data-testid="terms-save">Save terms</button>
+        <button className="btn w-full sm:w-auto sm:justify-self-end" data-testid="terms-save">Save terms</button>
       </form>
     </div>
   );

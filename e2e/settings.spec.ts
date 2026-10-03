@@ -32,8 +32,8 @@ test("save business profile and bank details, persists on reload", async ({ page
 
 test("invalid email shows field error", async ({ page }) => {
   await page.goto("/settings");
-  await page.getByTestId("settings-email").evaluate((el: HTMLInputElement) => (el.type = "text"));
   await page.getByTestId("settings-email").fill("not-an-email");
+  await page.locator("main form").evaluate((f: HTMLFormElement) => (f.noValidate = true));
   await page.getByTestId("settings-save").click();
   await expect(page.getByTestId("settings-error")).toBeVisible();
   await expect(page.locator("#settings-email-err")).toBeVisible();
@@ -47,7 +47,7 @@ test("upload logo, preview, persist, then remove", async ({ page }) => {
   await expect(page.getByTestId("settings-saved")).toBeVisible();
   await page.reload();
   await expect(page.getByTestId("settings-logo-preview")).toBeVisible();
-  await page.getByTestId("settings-logo-remove").check();
+  await page.getByTestId("settings-logo-remove").click();
   await page.getByTestId("settings-save").click();
   await expect(page.getByTestId("settings-saved")).toBeVisible();
   await page.reload();
@@ -73,4 +73,15 @@ test("fake image (text renamed .png) rejected server-side", async ({ page }) => 
   await page.getByTestId("settings-logo").setInputFiles({ name: "fake.png", mimeType: "image/png", buffer: Buffer.from("not really a png at all") });
   await page.getByTestId("settings-save").click();
   await expect(page.getByTestId("settings-logo-error")).toContainText(/valid PNG, JPEG or WebP/);
+});
+
+test("validation error keeps what the user typed", async ({ page }) => {
+  await page.goto("/settings");
+  await page.getByTestId("settings-phone").fill("0199998888");
+  await page.getByTestId("settings-email").fill("bad-email");
+  await page.locator("main form").evaluate((f: HTMLFormElement) => (f.noValidate = true));
+  await page.getByTestId("settings-save").click();
+  await expect(page.locator("#settings-email-err")).toBeVisible();
+  await expect(page.getByTestId("settings-phone")).toHaveValue("0199998888");
+  await expect(page.getByTestId("settings-email")).toHaveValue("bad-email");
 });

@@ -172,7 +172,7 @@ test("terms too long shows error and stays on same category", async ({ page }) =
   // maxLength attr blocks typing; remove it to hit the server validation
   await page.getByTestId("terms-body").evaluate((el: HTMLTextAreaElement) => { el.removeAttribute("maxlength"); el.value = "x".repeat(10001); });
   await page.getByTestId("terms-save").click();
-  await expect(page.getByRole("alert")).toContainText(/too long/i);
+  await expect(page.locator("p[role=alert]")).toContainText(/too long/i);
   await expect(page.locator('[data-testid^="cat-tab-"]').nth(1)).toHaveAttribute("aria-current", "page");
   void cur;
 });

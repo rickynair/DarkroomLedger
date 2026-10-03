@@ -16,7 +16,7 @@ test.describe("auth", () => {
     await page.getByLabel("Email").fill(OWNER.email);
     await page.getByLabel("Password").fill("wrong-password");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("alert")).toContainText("Incorrect email or password");
+    await expect(page.locator("p[role=alert]")).toContainText("Incorrect email or password");
     await expect(page).toHaveURL(/\/login/);
   });
 
@@ -25,7 +25,7 @@ test.describe("auth", () => {
     await page.getByLabel("Email").fill("nobody@example.com");
     await page.getByLabel("Password").fill("whatever123");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("alert")).toContainText("Incorrect email or password");
+    await expect(page.locator("p[role=alert]")).toContainText("Incorrect email or password");
   });
 
   for (const path of ["/", "/clients", "/catalog", "/settings", "/catalog/terms"]) {

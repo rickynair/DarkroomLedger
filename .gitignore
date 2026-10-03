@@ -46,3 +46,8 @@ next-env.d.ts
 /test-results
 /playwright-report
 /e2e/.auth
+
+# build/test output
+.next-*/
+test-results/
+playwright-report/
