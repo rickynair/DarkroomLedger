@@ -7,7 +7,7 @@ function below1000(n: number): string {
   if (n >= 100) {
     parts.push(`${ONES[Math.floor(n / 100)]} Hundred`);
     n %= 100;
-    if (n) parts.push("and");
+    if (n) parts.push("And");
   }
   if (n >= 20) parts.push(TENS[Math.floor(n / 10)] + (n % 10 ? `-${ONES[n % 10]}` : ""));
   else if (n > 0) parts.push(ONES[n]);
@@ -34,7 +34,7 @@ export function ringgitToWords(amount: number): string {
   const sen = cents % 100;
   const parts = ["Ringgit Malaysia"];
   if (rm > 0 || sen === 0) parts.push(integerToWords(rm));
-  if (sen > 0) parts.push(`Cents ${integerToWords(sen)}`);
+  if (sen > 0) parts.push(`${rm > 0 ? "And " : ""}Cents ${integerToWords(sen)}`);
   parts.push("Only");
   return parts.join(" ");
 }

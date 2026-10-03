@@ -35,7 +35,7 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
   const filtered = !!(categoryId || status);
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6 min-w-0">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <h1 className="page-title">Dashboard</h1>
         <div className="flex gap-2">
@@ -57,19 +57,19 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
         </div>
       </section>
 
-      <section aria-labelledby="up-h" className="grid gap-3">
+      <section aria-labelledby="up-h" className="grid grid-cols-1 gap-3">
         <h2 id="up-h" className="font-semibold">Upcoming events</h2>
         {events.length === 0 ? (
           <p className="card text-sm text-muted">No upcoming events. Add event dates to an invoice or quote and they will appear here.</p>
         ) : (
-          <ul className="grid gap-2 md:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">
             {events.map((e) => (
-              <li key={e.id}>
+              <li key={e.id} className="min-w-0">
                 <Link href={`/${e.doc_type === "quote" ? "quotes" : "invoices"}/${e.document_id}`}
-                  className="card block hover:bg-surface2 min-h-11" data-testid={`upcoming-event-${e.id}`}>
+                  className="card block hover:bg-surface2 min-h-11 break-words" data-testid={`upcoming-event-${e.id}`}>
                   <div className="flex justify-between gap-3">
                     <span className="font-semibold text-amber">{fmtDate(e.event_date)}</span>
-                    <span className="text-xs text-muted">{e.number}</span>
+                    <span className="text-xs text-muted shrink-0">{e.number}</span>
                   </div>
                   <div className="text-sm">{e.client ?? "No client"}{e.label ? ` - ${e.label}` : ""}</div>
                   <div className="text-xs text-muted">
@@ -82,9 +82,9 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
         )}
       </section>
 
-      <section aria-labelledby="inv-h" className="grid gap-3">
+      <section aria-labelledby="inv-h" className="grid grid-cols-1 gap-3">
         <h2 id="inv-h" className="font-semibold">Invoices</h2>
-        <form method="get" className="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_1fr_auto_auto] items-end">
+        <form key={`${categoryId ?? ""}|${status}`} method="get" className="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_1fr_auto_auto] items-end">
           <div>
             <label className="label" htmlFor="f-cat">Category</label>
             <select id="f-cat" name="category" className="select" defaultValue={categoryId ?? ""} data-testid="filter-category">
@@ -109,19 +109,19 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
             {!filtered && <Link href="/invoices/new" className="btn">New invoice</Link>}
           </div>
         ) : (
-          <ul className="grid gap-3 md:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {invoices.map((r) => (
-              <li key={r.id}>
+              <li key={r.id} className="min-w-0">
                 <Link href={`/invoices/${r.id}`} className="card block hover:bg-surface2" data-testid={`invoice-row-${r.id}`}>
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="font-semibold">{r.number}</div>
-                      <div className="text-sm truncate">{r.clientName || "No client"}</div>
-                      <div className="text-xs text-muted">{r.categoryName ?? "No category"}</div>
+                      <div className="text-sm break-words">{r.clientName || "No client"}</div>
+                      <div className="text-xs text-muted break-words">{r.categoryName ?? "No category"}</div>
                     </div>
-                    <StatusBadge status={r.status} />
+                    <span className="shrink-0"><StatusBadge status={r.status} /></span>
                   </div>
-                  <dl className="grid grid-cols-3 gap-2 mt-3 text-sm">
+                  <dl className="grid grid-cols-3 gap-2 mt-3 text-sm [&>div]:min-w-0 [&_dd]:break-words">
                     <div><dt className="label !mb-0">Total</dt><dd>{rm(r.total)}</dd></div>
                     <div><dt className="label !mb-0">Balance</dt><dd className={r.balance > 0 ? "text-amber" : "text-ok"}>{rm(r.balance)}</dd></div>
                     <div><dt className="label !mb-0">Next due</dt><dd>{r.balance > 0 ? fmtDate(r.nextDue) : "-"}</dd></div>

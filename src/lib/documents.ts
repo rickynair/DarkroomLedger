@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { pool, query, queryOne } from "./db";
 import { computeTotals, round2, stageAmount } from "./money";
 import { invoiceStatus } from "./status";
+import { todayKL } from "./dates";
 import { clientDisplayName, type Client } from "./clients";
 
 export type DocType = "invoice" | "quote";
@@ -17,7 +18,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Today in Malaysia time as YYYY-MM-DD. */
 export function todayStr() {
-  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" });
+  return todayKL();
 }
 export function addDaysStr(date: string, days: number) {
   const d = new Date(`${date}T00:00:00Z`);
@@ -80,7 +81,7 @@ export function stageSumProblem(
   total: number,
   stages: { amount_type: "percent" | "amount"; amount_value: number | string }[],
 ): string | null {
-  if (!stages.length) return null;
+  if (!stages.length || total <= 0) return null;
   const sum = round2(stages.reduce((s, st) => s + stageAmount(total, st), 0));
   if (Math.abs(sum - total) > 0.01 + 1e-9)
     return `Payment stages add up to RM ${sum.toFixed(2)} but the invoice total is RM ${total.toFixed(2)}. Adjust the stages so they match.`;
@@ -153,17 +154,77 @@ export const documentInputSchema = z.object({
 });
 export type DocumentInput = z.infer<typeof documentInputSchema>;
 
+const FIELD_LABEL: Record<string, string> = {
+  clientId: "client", categoryId: "category", issueDate: "issue date", dueDate: "due date",
+  discountValue: "discount", discountType: "discount type", taxRate: "tax rate", taxEnabled: "tax setting",
+  notes: "notes", termsText: "terms",
+  label: "label", eventDate: "date", startTime: "start time", endTime: "end time", venue: "venue",
+  description: "description", qty: "quantity", rate: "rate", inclusions: "inclusions",
+  amountValue: "amount", amountType: "amount type",
+};
+const DATE_FIELDS = new Set(["issueDate", "dueDate", "eventDate"]);
+const TIME_FIELDS = new Set(["startTime", "endTime"]);
+
+/** Turn a zod issue into a short, human message (no raw paths or zod wording). */
+function friendlyIssue(issue: z.core.$ZodIssue): string {
+  const i = issue as unknown as {
+    code: string; path: (string | number)[]; origin?: string; maximum?: number | bigint;
+    minimum?: number | bigint; inclusive?: boolean; format?: string;
+  };
+  const [group, idx, key] = i.path as [string, number, string];
+  const nested = typeof idx === "number";
+  const field = nested ? key : String(group);
+  const prefix = !nested ? "" : group === "items" ? `Line ${idx + 1}` : group === "events" ? `Event ${idx + 1}` : group === "stages" ? `Stage ${idx + 1}` : `Entry ${idx + 1}`;
+  const name = FIELD_LABEL[field] ?? field;
+  const say = (pred: string) => (prefix ? `${prefix}: ${name} ${pred}` : `${name.charAt(0).toUpperCase()}${name.slice(1)} ${pred}`);
+
+  if (!nested && group === "items" && i.code === "too_small") return "Add at least one line item.";
+  if (!nested && group === "items" && i.code === "too_big") return "Too many line items (max 100).";
+  if (!nested && (group === "events" || group === "stages") && i.code === "too_big")
+    return `Too many ${group === "events" ? "event dates" : "payment stages"} (max ${i.maximum}).`;
+
+  if (DATE_FIELDS.has(field) && (i.code === "invalid_type" || i.code === "invalid_format" || i.code === "too_small"))
+    return prefix ? `${prefix}: please choose a date` : `Please choose a valid ${name}`;
+  if (TIME_FIELDS.has(field)) return `${prefix}: please enter a valid ${name}`;
+
+  switch (i.code) {
+    case "invalid_type":
+      return i.origin === "number" || ["qty", "rate", "discountValue", "taxRate", "amountValue"].includes(field)
+        ? say("must be a number") : say("is not valid");
+    case "too_big":
+      if (i.origin === "string") return say(`is too long (max ${i.maximum} characters)`);
+      if (i.origin === "array") return say(`has too many entries (max ${i.maximum})`);
+      if (field === "taxRate") return "Tax rate must be 0-100%.";
+      return say(`must be at most ${i.maximum}`);
+    case "too_small":
+      if (i.origin === "string") return say("is required");
+      if (i.origin === "number") {
+        if (i.inclusive === false && Number(i.minimum) === 0) return say("must be greater than 0");
+        if (Number(i.minimum) === 0) return say("cannot be negative");
+        return say(`must be at least ${i.minimum}`);
+      }
+      return say("is required");
+    default:
+      return say("is not valid");
+  }
+}
+
+const hm = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+
 export function parseDocumentInput(raw: unknown): DocumentInput {
   const r = documentInputSchema.safeParse(raw);
-  if (r.success) {
-    const d = r.data;
-    if (d.discountType === "percent" && d.discountValue > 100) throw new DocError("Discount cannot exceed 100%");
-    for (const s of d.stages) if (s.amountType === "percent" && s.amountValue > 100) throw new DocError("A stage percentage cannot exceed 100%");
-    return d;
-  }
-  const i = r.error.issues[0];
-  const where = i.path.length ? ` (${i.path.map((p) => (typeof p === "number" ? p + 1 : p)).join(" / ")})` : "";
-  throw new DocError(i.message + (i.message.includes("Each") ? "" : where));
+  if (!r.success) throw new DocError(friendlyIssue(r.error.issues[0]));
+  const d = r.data;
+  if (d.discountType === "percent" && d.discountValue > 100) throw new DocError("Discount cannot exceed 100%.");
+  d.stages.forEach((s, n) => {
+    if (s.amountType === "percent" && s.amountValue > 100) throw new DocError(`Stage ${n + 1}: percentage cannot exceed 100%.`);
+  });
+  d.events.forEach((e, n) => {
+    if (e.startTime && e.endTime && hm(e.endTime) <= hm(e.startTime))
+      throw new DocError(`Event ${n + 1}: end time must be after the start time.`);
+  });
+  if (d.dueDate && d.dueDate < d.issueDate) throw new DocError("The due date cannot be before the issue date.");
+  return d;
 }
 
 /* ------------------------------------------------------------------ */
@@ -472,8 +533,9 @@ export async function markSent(id: number): Promise<void> {
   if (!doc) throw new DocError("Document not found.");
   if (doc.storedStatus !== "draft") throw new DocError("Only drafts can be marked as sent.");
   if (!doc.clientId) throw new DocError("Choose a client before sending.");
-  if (!doc.items.length || doc.totals.total <= 0) throw new DocError("Add line items with a total above RM 0.00 before sending.");
-  if (doc.docType === "invoice") {
+  if (!doc.items.length) throw new DocError("Add at least one line item before sending.");
+  // A total of exactly RM 0.00 (fully discounted / comped job) may be sent; stage rules don't apply.
+  if (doc.docType === "invoice" && doc.totals.total > 0) {
     const p = stageSumProblem(doc.totals.total, doc.stages.map((s) => ({ amount_type: s.amountType, amount_value: s.amountValue })));
     if (p) throw new DocError(p);
   }
@@ -490,7 +552,7 @@ export async function setQuoteStatus(id: number, status: QuoteStatus): Promise<v
 }
 async function markSentChecks(doc: DocumentFull) {
   if (!doc.clientId) throw new DocError("Choose a client first.");
-  if (doc.totals.total <= 0) throw new DocError("Add line items with a total above RM 0.00 first.");
+  if (!doc.items.length) throw new DocError("Add at least one line item first.");
 }
 
 export async function deleteDocument(id: number): Promise<DocType> {

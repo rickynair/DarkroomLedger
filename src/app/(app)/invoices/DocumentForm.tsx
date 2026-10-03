@@ -16,6 +16,13 @@ export type FormInitial = {
   notes: string; termsText: string; stages: Omit<St, "k">[];
 };
 
+function plusDays(date: string, n: number) {
+  const d = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return "";
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
 const strip = <T extends { k: number }>(o: T): Omit<T, "k"> => {
   const c = { ...o } as Partial<T>;
   delete c.k;
@@ -38,6 +45,16 @@ export function DocumentForm({
   const [categoryId, setCategoryId] = useState<number | null>(initial.categoryId);
   const [issueDate, setIssueDate] = useState(initial.issueDate);
   const [dueDate, setDueDate] = useState(initial.dueDate);
+  const [dueTouched, setDueTouched] = useState(id != null); // existing documents keep their saved due date
+  const dueOffset = isInvoice ? 14 : 30;
+  function changeIssue(v: string) {
+    setIssueDate(v);
+    if (!dueTouched) {
+      const nd = plusDays(v, dueOffset);
+      if (nd) setDueDate(nd);
+    }
+  }
+  const dueBefore = !!dueDate && !!issueDate && dueDate < issueDate;
   const [events, setEvents] = useState<Ev[]>(() => initial.events.map((e, i) => ({ ...e, k: i })));
   const [items, setItems] = useState<It[]>(() =>
     (initial.items.length ? initial.items : [{ description: "", qty: "1", rate: "", inclusions: [], catalogItemId: null }]).map((e, i) => ({ ...e, k: 100 + i })));
@@ -132,11 +149,12 @@ export function DocumentForm({
         </div>
         <div>
           <label htmlFor="doc-issue-date" className="label">Issue date</label>
-          <input id="doc-issue-date" data-testid="doc-issue-date" type="date" className="input" value={issueDate} onChange={(e) => setIssueDate(e.target.value)} required />
+          <input id="doc-issue-date" data-testid="doc-issue-date" type="date" className="input" value={issueDate} onChange={(e) => changeIssue(e.target.value)} required />
         </div>
         <div>
           <label htmlFor="doc-due-date" className="label">{isInvoice ? "Due date" : "Valid until"}</label>
-          <input id="doc-due-date" data-testid="doc-due-date" type="date" className="input" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          <input id="doc-due-date" data-testid="doc-due-date" type="date" className="input" value={dueDate} onChange={(e) => { setDueTouched(true); setDueDate(e.target.value); }} aria-invalid={dueBefore || undefined} />
+          {dueBefore && <p role="alert" data-testid="doc-due-hint" className="text-bad text-sm mt-1">Due date is before the issue date.</p>}
         </div>
       </section>
 
@@ -159,7 +177,8 @@ export function DocumentForm({
             </div>
             <div>
               <label htmlFor={`ev-end-${n}`} className="label">End time</label>
-              <input id={`ev-end-${n}`} data-testid={`doc-event-end-${n}`} type="time" className="input" value={e.endTime} onChange={(x) => upEv(e.k, { endTime: x.target.value })} />
+              <input id={`ev-end-${n}`} data-testid={`doc-event-end-${n}`} type="time" className="input" value={e.endTime} onChange={(x) => upEv(e.k, { endTime: x.target.value })} aria-invalid={e.startTime && e.endTime && e.endTime <= e.startTime ? true : undefined} />
+              {e.startTime && e.endTime && e.endTime <= e.startTime && <p role="alert" data-testid={`doc-event-time-hint-${n}`} className="text-bad text-sm mt-1">End time must be after the start time.</p>}
             </div>
             <div className="md:col-span-2">
               <label htmlFor={`ev-venue-${n}`} className="label">Venue</label>

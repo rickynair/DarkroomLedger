@@ -1,6 +1,7 @@
 import { Document, Page, Text, View, Image, StyleSheet } from "@react-pdf/renderer";
 import { rm } from "@/lib/money";
 import { PDF_FOOTER } from "@/lib/brand";
+import { REG, BOLD } from "./fonts";
 import type { PdfBusiness, PdfDocument } from "./types";
 
 const INK = "#1c1917";
@@ -10,27 +11,27 @@ const ACCENT = "#b3382a";
 const TINT = "#f6f3ef";
 
 const s = StyleSheet.create({
-  page: { paddingTop: 36, paddingBottom: 56, paddingHorizontal: 40, fontSize: 9.5, fontFamily: "Helvetica", color: INK, backgroundColor: "#ffffff" },
+  page: { paddingTop: 36, paddingBottom: 56, paddingHorizontal: 40, fontSize: 9.5, fontFamily: REG, color: INK, backgroundColor: "#ffffff" },
   row: { flexDirection: "row" },
   head: { flexDirection: "row", justifyContent: "space-between", marginBottom: 18 },
   logo: { width: 56, height: 56, objectFit: "contain", marginRight: 12 },
-  bizName: { fontSize: 14, fontFamily: "Helvetica-Bold" },
+  bizName: { fontSize: 14, fontFamily: BOLD },
   small: { fontSize: 8.5, color: MUTED, lineHeight: 1.4 },
-  title: { fontSize: 22, fontFamily: "Helvetica-Bold", color: ACCENT, textAlign: "right", letterSpacing: 1 },
+  title: { fontSize: 22, fontFamily: BOLD, color: ACCENT, textAlign: "right", letterSpacing: 1 },
   meta: { textAlign: "right", marginTop: 4, lineHeight: 1.5 },
   rule: { borderBottomWidth: 1.5, borderBottomColor: ACCENT, marginBottom: 14 },
-  label: { fontSize: 8, color: MUTED, textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 3, fontFamily: "Helvetica-Bold" },
+  label: { fontSize: 8, color: MUTED, textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 3, fontFamily: BOLD },
   block: { marginBottom: 14 },
   stageBanner: { backgroundColor: TINT, borderLeftWidth: 3, borderLeftColor: ACCENT, padding: 8, marginBottom: 14 },
   th: { flexDirection: "row", backgroundColor: TINT, borderBottomWidth: 1, borderBottomColor: LINE, paddingVertical: 5, paddingHorizontal: 6 },
-  thText: { fontFamily: "Helvetica-Bold", fontSize: 8.5 },
+  thText: { fontFamily: BOLD, fontSize: 8.5 },
   tr: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: LINE, paddingVertical: 5, paddingHorizontal: 6 },
   bullet: { fontSize: 8.5, color: MUTED, marginTop: 1.5, paddingLeft: 6 },
   right: { textAlign: "right" },
   totals: { marginLeft: "auto", width: 230, marginTop: 8 },
   totRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 2.5 },
-  grand: { borderTopWidth: 1, borderTopColor: INK, marginTop: 3, paddingTop: 5, fontFamily: "Helvetica-Bold", fontSize: 11 },
-  h2: { fontSize: 10.5, fontFamily: "Helvetica-Bold", marginBottom: 5, marginTop: 4 },
+  grand: { borderTopWidth: 1, borderTopColor: INK, marginTop: 3, paddingTop: 5, fontFamily: BOLD, fontSize: 11 },
+  h2: { fontSize: 10.5, fontFamily: BOLD, marginBottom: 5, marginTop: 4 },
   footer: { position: "absolute", bottom: 24, left: 40, right: 40, flexDirection: "row", justifyContent: "space-between", fontSize: 8, color: MUTED, borderTopWidth: 0.5, borderTopColor: LINE, paddingTop: 6 },
 });
 
@@ -77,7 +78,7 @@ export function DocumentPdf({ doc, biz }: { doc: PdfDocument; biz: PdfBusiness }
           <View style={{ width: 190 }}>
             <Text style={s.title}>{isInvoice ? "INVOICE" : "QUOTATION"}</Text>
             <View style={s.meta}>
-              <Text>No: <Text style={{ fontFamily: "Helvetica-Bold" }}>{doc.number}</Text></Text>
+              <Text>No: <Text style={{ fontFamily: BOLD }}>{doc.number}</Text></Text>
               <Text>Issued: {fmtDate(doc.issue_date)}</Text>
               {dueDate && <Text>{isInvoice ? "Due" : "Valid until"}: {fmtDate(dueDate)}</Text>}
             </View>
@@ -87,9 +88,9 @@ export function DocumentPdf({ doc, biz }: { doc: PdfDocument; biz: PdfBusiness }
 
         {stage && (
           <View style={s.stageBanner}>
-            <Text style={{ fontFamily: "Helvetica-Bold" }}>Invoice for: {stage.label}</Text>
+            <Text style={{ fontFamily: BOLD }}>Invoice for: {stage.label}</Text>
             <Text style={{ marginTop: 2 }}>
-              Amount due now: <Text style={{ fontFamily: "Helvetica-Bold", color: ACCENT }}>{rm(stage.outstanding)}</Text>
+              Amount due now: <Text style={{ fontFamily: BOLD, color: ACCENT }}>{rm(stage.outstanding)}</Text>
               {stage.amount !== stage.outstanding ? `  (stage amount ${rm(stage.amount)})` : ""}
             </Text>
           </View>
@@ -100,7 +101,7 @@ export function DocumentPdf({ doc, biz }: { doc: PdfDocument; biz: PdfBusiness }
             <Text style={s.label}>Bill to</Text>
             {doc.client ? (
               <>
-                <Text style={{ fontFamily: "Helvetica-Bold" }}>{doc.client.display_name}</Text>
+                <Text style={{ fontFamily: BOLD }}>{doc.client.display_name}</Text>
                 {!!doc.client.company && <Text>{doc.client.company}</Text>}
                 {!!doc.client.address && <Text style={s.small}>{doc.client.address}</Text>}
                 {!!doc.client.phone && <Text style={s.small}>{doc.client.phone}</Text>}
@@ -115,7 +116,7 @@ export function DocumentPdf({ doc, biz }: { doc: PdfDocument; biz: PdfBusiness }
               <Text style={s.label}>Event details{doc.category_name ? ` - ${doc.category_name}` : ""}</Text>
               {doc.events.map((e, i) => (
                 <View key={i} style={{ marginBottom: 4 }}>
-                  <Text style={{ fontFamily: "Helvetica-Bold" }}>
+                  <Text style={{ fontFamily: BOLD }}>
                     {e.label ? `${e.label}: ` : ""}{fmtDate(e.event_date)}
                   </Text>
                   {!!timeRange(e.start_time, e.end_time) && <Text style={s.small}>{timeRange(e.start_time, e.end_time)}</Text>}
@@ -136,7 +137,7 @@ export function DocumentPdf({ doc, biz }: { doc: PdfDocument; biz: PdfBusiness }
         {doc.items.map((it, i) => (
           <View key={i} style={s.tr} wrap={false}>
             <View style={{ flex: 1, paddingRight: 8 }}>
-              <Text style={{ fontFamily: "Helvetica-Bold" }}>{it.description}</Text>
+              <Text style={{ fontFamily: BOLD }}>{it.description}</Text>
               {it.inclusions.map((inc, k) => (
                 <Text key={k} style={s.bullet}>{"•"} {inc}</Text>
               ))}
@@ -159,11 +160,11 @@ export function DocumentPdf({ doc, biz }: { doc: PdfDocument; biz: PdfBusiness }
           {isInvoice && doc.paid > 0 && (
             <>
               <View style={s.totRow}><Text>Payments received</Text><Text>- {rm(doc.paid)}</Text></View>
-              <View style={[s.totRow, { fontFamily: "Helvetica-Bold" }]}><Text>Balance due</Text><Text style={{ color: ACCENT }}>{rm(doc.balance)}</Text></View>
+              <View style={[s.totRow, { fontFamily: BOLD }]}><Text>Balance due</Text><Text style={{ color: ACCENT }}>{rm(doc.balance)}</Text></View>
             </>
           )}
           {stage && (
-            <View style={[s.totRow, { backgroundColor: TINT, paddingHorizontal: 6, marginTop: 4, fontFamily: "Helvetica-Bold" }]}>
+            <View style={[s.totRow, { backgroundColor: TINT, paddingHorizontal: 6, marginTop: 4, fontFamily: BOLD }]}>
               <Text>Amount due ({stage.label})</Text><Text style={{ color: ACCENT }}>{rm(amountDue)}</Text>
             </View>
           )}
@@ -184,7 +185,7 @@ export function DocumentPdf({ doc, biz }: { doc: PdfDocument; biz: PdfBusiness }
               const cur = stage?.id === st.id;
               return (
                 <View key={st.id} style={[s.tr, cur ? { backgroundColor: TINT } : {}]}>
-                  <Text style={{ flex: 1, fontFamily: cur ? "Helvetica-Bold" : "Helvetica" }}>{st.label}</Text>
+                  <Text style={{ flex: 1, fontFamily: cur ? BOLD : REG }}>{st.label}</Text>
                   <Text style={[s.right, { width: 80 }]}>{rm(st.amount)}</Text>
                   <Text style={{ width: 80, paddingLeft: 10 }}>{fmtDate(st.due_date)}</Text>
                   <Text style={{ width: 60, color: status === "Paid" ? "#2e7d4f" : INK }}>{status}</Text>
@@ -212,7 +213,7 @@ export function DocumentPdf({ doc, biz }: { doc: PdfDocument; biz: PdfBusiness }
             <Text style={s.label}>Payment details</Text>
             {!!biz.bank_name && <Text>Bank: {biz.bank_name}</Text>}
             {!!biz.bank_account_name && <Text>Account name: {biz.bank_account_name}</Text>}
-            {!!biz.bank_account_no && <Text>Account no: <Text style={{ fontFamily: "Helvetica-Bold" }}>{biz.bank_account_no}</Text></Text>}
+            {!!biz.bank_account_no && <Text>Account no: <Text style={{ fontFamily: BOLD }}>{biz.bank_account_no}</Text></Text>}
             {!!biz.payment_notes && <Text style={[s.small, { marginTop: 3 }]}>{biz.payment_notes}</Text>}
           </View>
         )}

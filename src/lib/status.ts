@@ -1,4 +1,5 @@
 import { round2 } from "./money";
+import { todayKL } from "./dates";
 
 export type InvoiceStatus = "Draft" | "Sent" | "Partially Paid" | "Paid" | "Overdue";
 
@@ -13,8 +14,8 @@ export function invoiceStatus(args: {
   const balance = round2(total - paid);
   if (total > 0 && balance <= 0) return "Paid";
   if (stored === "draft") return "Draft";
-  const today = new Date().toISOString().slice(0, 10);
-  const due = nextDue ? new Date(nextDue).toISOString().slice(0, 10) : null;
+  const today = todayKL();
+  const due = nextDue ? (typeof nextDue === "string" ? nextDue.slice(0, 10) : nextDue.toISOString().slice(0, 10)) : null;
   if (due && due < today) return "Overdue";
   if (paid > 0) return "Partially Paid";
   return "Sent";
