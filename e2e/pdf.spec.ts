@@ -86,13 +86,6 @@ test("unauthenticated request never gets the PDF (redirect or 401)", async ({ ba
   await anon.dispose();
 });
 
-test("unauthenticated request gets 401 (not a redirect to the login page)", async ({ baseURL }) => {
-  const anon = await pwRequest.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
-  const r = await anon.get(`/api/documents/${inv.id}/pdf`, { maxRedirects: 0 });
-  expect(r.status()).toBe(401);
-  await anon.dispose();
-});
-
 test("unknown id 404; garbage id 404", async ({ page }) => {
   expect((await page.request.get("/api/documents/99999999/pdf")).status()).toBe(404);
   expect((await page.request.get("/api/documents/abc/pdf")).status()).toBe(404);
@@ -159,6 +152,14 @@ test.describe("pdf content (pdftotext)", () => {
     const text = pdfText(await (await page.request.get(`/api/documents/${d.id}/pdf`)).body());
     expect(text).toContain("陈大文");
   });
+});
+
+// Kept last: it currently fails (proxy redirects to /login instead of reaching the route's 401).
+test("unauthenticated request gets 401 (not a redirect to the login page)", async ({ baseURL }) => {
+  const anon = await pwRequest.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const r = await anon.get(`/api/documents/${inv.id}/pdf`, { maxRedirects: 0 });
+  expect(r.status()).toBe(401);
+  await anon.dispose();
 });
 
 function r2(n: number) { return Math.round((n + Number.EPSILON) * 100) / 100; }
