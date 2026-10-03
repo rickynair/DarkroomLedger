@@ -542,11 +542,9 @@ export async function recordPayment(docId: number, raw: unknown): Promise<void> 
 /** Summary computed inside a transaction (same connection, sees locks). */
 async function getDocumentWith(c: PoolClient, id: number) {
   const d = (await c.query<DocRow>("select * from documents where id = $1", [id])).rows[0];
-  const [i, s, p] = await Promise.all([
-    c.query<ItemRow>("select * from document_items where document_id = $1", [id]),
-    c.query<StageRowDb>("select * from payment_stages where document_id = $1", [id]),
-    c.query<PaymentRowDb>("select * from payments where document_id = $1 order by paid_date, id", [id]),
-  ]);
+  const i = await c.query<ItemRow>("select * from document_items where document_id = $1", [id]);
+  const s = await c.query<StageRowDb>("select * from payment_stages where document_id = $1", [id]);
+  const p = await c.query<PaymentRowDb>("select * from payments where document_id = $1 order by paid_date, id", [id]);
   return summarize(d, i.rows, s.rows, p.rows);
 }
 
