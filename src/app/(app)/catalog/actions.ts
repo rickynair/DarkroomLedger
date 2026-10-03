@@ -98,8 +98,11 @@ const TermsSchema = z.object({
 export async function saveTerms(formData: FormData) {
   await requireSession();
   const parsed = TermsSchema.safeParse(Object.fromEntries(formData.entries()));
+  const rawId = Number(formData.get("category_id"));
+  const rawSlug = Number.isInteger(rawId) && rawId > 0 ? await slugOf(rawId) : "";
+  const catQ = rawSlug ? `cat=${encodeURIComponent(rawSlug)}&` : "";
   if (!parsed.success) {
-    redirect(`/catalog/terms?error=${encodeURIComponent(parsed.error.issues[0]?.message ?? "Invalid")}`);
+    redirect(`/catalog/terms?${catQ}error=${encodeURIComponent(parsed.error.issues[0]?.message ?? "Invalid")}`);
   }
   const { category_id, body } = parsed.data;
   const slug = await slugOf(category_id);

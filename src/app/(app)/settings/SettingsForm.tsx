@@ -10,6 +10,11 @@ export type Profile = {
 export function SettingsForm({ profile }: { profile: Profile }) {
   const [state, action, pending] = useActionState(saveSettings, null);
   const fe = state?.fieldErrors ?? {};
+  const [vals, setVals] = useState<Record<string, string>>(() => ({
+    name: profile.name, address: profile.address, phone: profile.phone, email: profile.email,
+    bank_name: profile.bank_name, bank_account_name: profile.bank_account_name,
+    bank_account_no: profile.bank_account_no, payment_notes: profile.payment_notes,
+  }));
   const [preview, setPreview] = useState<string | null>(profile.logo_data);
   const [removed, setRemoved] = useState(false);
   const [clientErr, setClientErr] = useState("");
@@ -17,7 +22,7 @@ export function SettingsForm({ profile }: { profile: Profile }) {
   const field = (key: keyof Profile, label: string, o: { type?: string; textarea?: boolean; auto?: string } = {}) => {
     const id = `settings-${key.replace(/_/g, "-")}`;
     const common = {
-      id, name: key, defaultValue: profile[key] ?? "", "data-testid": id, autoComplete: o.auto,
+      id, name: key, value: vals[key] ?? "", onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setVals((p) => ({ ...p, [key]: e.target.value })), "data-testid": id, autoComplete: o.auto,
       "aria-invalid": fe[key] ? true : undefined, "aria-describedby": fe[key] ? `${id}-err` : undefined,
     };
     return (
@@ -32,7 +37,7 @@ export function SettingsForm({ profile }: { profile: Profile }) {
   function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     setClientErr("");
-    if (!f) { setPreview(removed ? null : profile.logo_data); return; }
+    if (!f) { setPreview(profile.logo_data); return; }
     if (f.size > 500 * 1024) { setClientErr("Logo must be 500KB or smaller."); e.target.value = ""; return; }
     if (!["image/png", "image/jpeg", "image/webp"].includes(f.type)) { setClientErr("Logo must be a PNG, JPEG or WebP image."); e.target.value = ""; return; }
     setRemoved(false);
@@ -67,10 +72,10 @@ export function SettingsForm({ profile }: { profile: Profile }) {
             <label htmlFor="settings-logo" className="label !mb-0">Upload logo (PNG, JPEG or WebP, max 500KB)</label>
             <input id="settings-logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp"
               data-testid="settings-logo" onChange={onFile} className="text-sm min-h-11 w-full max-w-full min-w-0 file:mr-3 file:min-h-11 file:px-3 file:rounded-lg file:border file:border-line file:bg-transparent file:text-fg" />
-            {(profile.logo_data || preview) && !removed && (
+            {(profile.logo_data || preview) && (
               <label className="flex items-center gap-2 min-h-11 text-sm">
-                <input type="checkbox" data-testid="settings-logo-remove" className="size-5"
-                  onChange={(e) => { setRemoved(e.target.checked); if (!e.target.checked) setPreview(profile.logo_data); }} />
+                <input type="checkbox" data-testid="settings-logo-remove" className="size-5" checked={removed}
+                  onChange={(e) => setRemoved(e.target.checked)} />
                 Remove logo
               </label>
             )}

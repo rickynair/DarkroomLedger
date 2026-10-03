@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import type { Client } from "@/lib/clients";
 import type { ClientState } from "./actions";
 
@@ -12,10 +12,15 @@ type Props = {
 export function ClientForm({ action, client }: Props) {
   const [state, formAction, pending] = useActionState(action, null);
   const fe = state?.fieldErrors ?? {};
+  const [vals, setVals] = useState<Record<string, string>>(() => ({
+    name: client?.name ?? "", name2: client?.name2 ?? "", company: client?.company ?? "",
+    email: client?.email ?? "", phone: client?.phone ?? "", address: client?.address ?? "",
+  }));
   const field = (key: keyof Client, label: string, opts: { type?: string; required?: boolean; textarea?: boolean; auto?: string } = {}) => {
     const id = `client-${key}`;
     const common = {
-      id, name: key, defaultValue: (client?.[key] as string | null) ?? "",
+      id, name: key, value: vals[key] ?? "",
+      onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setVals((p) => ({ ...p, [key]: e.target.value })),
       "data-testid": id, "aria-invalid": fe[key] ? true : undefined,
       "aria-describedby": fe[key] ? `${id}-err` : undefined, autoComplete: opts.auto,
     };
