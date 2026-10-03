@@ -1,4 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { uid } from "./helpers";
+import { createClient, deleteDoc, fillItem, hydrated, kl, openNewDoc, quickInvoice } from "./docs";
 
 const PAGES = ["/clients", "/clients/new", "/catalog", "/catalog/terms", "/settings"];
 
@@ -73,4 +75,98 @@ test.describe("desktop-layout nav at 1280", () => {
     await expect(page.locator("nav.hidden.md\\:flex")).toBeVisible();
     await expect(page.locator("nav.fixed")).toBeHidden();
   });
+});
+
+test.describe("mobile 390px core flows", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  test.describe.configure({ mode: "serial" });
+  let invId = 0;
+  const overflow = (page: import("@playwright/test").Page) =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+  test("setup invoice", async ({ page }) => {
+    const c = await createClient(page, { name: uid("Mob"), name2: "Phone" });
+    const inv = await quickInvoice(page, {
+      client: c.label, rate: 1500, preset: true, send: true, category: "Wedding Photography",
+      events: [{ label: "Wedding day", date: kl(25), start: "09:00", end: "18:00", venue: "A fairly long venue name for the Grand Ballroom, Kuala Lumpur City Centre" }],
+    });
+    invId = inv.id;
+  });
+
+  for (const path of ["/", "/invoices", "/invoices/new", "/quotes", "/quotes/new"]) {
+    test(`no horizontal overflow on ${path}`, async ({ page }) => {
+      await page.goto(path);
+      await expect(page.locator("main")).toBeVisible();
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test("no horizontal overflow on invoice detail, edit and stage pages", async ({ page }) => {
+    await page.goto(`/invoices/${invId}`);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await page.goto(`/invoices/${invId}/edit`);
+    await hydrated(page);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("new invoice form with chips, stages and events expanded has no overflow", async ({ page }) => {
+    await openNewDoc(page, "invoice", { category: "Wedding Photography" });
+    await page.getByTestId("doc-add-event").click();
+    await page.getByTestId("doc-add-item").click();
+    await page.getByTestId("stage-preset").click();
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("sticky action bar does not hide fields and the Save button is reachable", async ({ page }) => {
+    await openNewDoc(page, "invoice");
+    const bar = page.locator(".action-bar");
+    await expect(bar).toBeVisible();
+    // 1) bar sits above the bottom nav, not under it
+    const nav = (await page.locator("nav.fixed").boundingBox())!;
+    const b0 = (await bar.boundingBox())!;
+    expect(b0.y + b0.height).toBeLessThanOrEqual(nav.y + 1);
+    // 2) a field focused by keyboard/programmatically from the top is not left under the bar
+    for (const id of ["doc-notes", "doc-terms", "doc-tax-rate", "stage-preset"]) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      if (id === "doc-tax-rate") await page.getByTestId("doc-tax-toggle").check();
+      await page.getByTestId(id).focus();
+      await page.waitForTimeout(150);
+      const f = (await page.getByTestId(id).boundingBox())!;
+      const barBox = (await bar.boundingBox())!;
+      const bottomOfField = f.y + f.height;
+      expect(bottomOfField, `${id} is hidden behind the action bar`).toBeLessThanOrEqual(barBox.y + 2);
+    }
+    // 3) at the very bottom, last field is fully above the bar
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const t = (await page.getByTestId("doc-terms").boundingBox())!;
+    const bb = (await bar.boundingBox())!;
+    expect(t.y + t.height).toBeLessThanOrEqual(bb.y + 1);
+    await expect(page.getByTestId("doc-save")).toBeInViewport();
+  });
+
+  test("nav labels: Home instead of Dashboard, icons present, all 6 destinations reachable", async ({ page }) => {
+    await page.goto("/invoices");
+    const bottom = page.locator("nav.fixed");
+    await expect(bottom.getByText("Home", { exact: true })).toBeVisible();
+    await expect(bottom.getByText("Dashboard", { exact: true })).toHaveCount(0);
+    await expect(bottom.locator("svg")).toHaveCount(6);
+    for (const [label, url] of [["Dashboard", /localhost:3100\/$/], ["Invoices", /\/invoices$/], ["Quotes", /\/quotes$/], ["Clients", /\/clients$/], ["Services", /\/catalog$/], ["Settings", /\/settings$/]] as const) {
+      await bottom.getByRole("link", { name: label }).click();
+      await expect(page).toHaveURL(url);
+      await expect(bottom.getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
+    }
+  });
+
+  test("payment form usable on mobile", async ({ page }) => {
+    await page.goto(`/invoices/${invId}`);
+    await page.getByTestId("payment-amount").scrollIntoViewIfNeeded();
+    for (const id of ["payment-amount", "payment-save"]) {
+      await page.getByTestId(id).scrollIntoViewIfNeeded();
+      const b = (await page.getByTestId(id).boundingBox())!;
+      const nav = (await page.locator("nav.fixed").boundingBox())!;
+      expect(b.y + b.height).toBeLessThanOrEqual(nav.y + 1);
+    }
+  });
+
+  test("cleanup", async ({ page }) => { void deleteDoc; void fillItem; });
 });

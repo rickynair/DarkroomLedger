@@ -3,7 +3,7 @@ import { useActionState, useState } from "react";
 import { saveSettings } from "./actions";
 
 export type Profile = {
-  name: string; address: string; phone: string; email: string; logo_data: string | null;
+  name: string; registration_no: string; address: string; phone: string; email: string; logo_data: string | null;
   bank_name: string; bank_account_name: string; bank_account_no: string; payment_notes: string;
 };
 
@@ -11,7 +11,7 @@ export function SettingsForm({ profile }: { profile: Profile }) {
   const [state, action, pending] = useActionState(saveSettings, null);
   const fe = state?.fieldErrors ?? {};
   const [vals, setVals] = useState<Record<string, string>>(() => ({
-    name: profile.name, address: profile.address, phone: profile.phone, email: profile.email,
+    name: profile.name, registration_no: profile.registration_no, address: profile.address, phone: profile.phone, email: profile.email,
     bank_name: profile.bank_name, bank_account_name: profile.bank_account_name,
     bank_account_no: profile.bank_account_no, payment_notes: profile.payment_notes,
   }));
@@ -54,6 +54,7 @@ export function SettingsForm({ profile }: { profile: Profile }) {
       <section className="card grid gap-4 md:grid-cols-2">
         <h2 className="font-semibold md:col-span-2">Business profile</h2>
         <div className="md:col-span-2">{field("name", "Business name", { auto: "organization" })}</div>
+        <div className="md:col-span-2">{field("registration_no", "Business registration no. (SSM)")}</div>
         <div className="md:col-span-2">{field("address", "Address", { textarea: true })}</div>
         {field("phone", "Phone", { type: "tel" })}
         {field("email", "Email", { type: "email" })}

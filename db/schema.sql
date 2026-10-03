@@ -18,6 +18,7 @@ create table if not exists business_profile (
   bank_account_no text not null default '',
   payment_notes text not null default ''
 );
+alter table business_profile add column if not exists registration_no text not null default '';  -- SSM business registration number
 insert into business_profile (id) values (1) on conflict do nothing;
 
 create table if not exists clients (

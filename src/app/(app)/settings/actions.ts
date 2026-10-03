@@ -13,6 +13,7 @@ const TYPES = ["image/png", "image/jpeg", "image/webp"];
 const t = (max: number) => z.string().trim().max(max).default("");
 const schema = z.object({
   name: t(160),
+  registration_no: t(40),
   address: t(600),
   phone: t(40),
   email: z.union([z.literal(""), z.string().trim().max(160).pipe(z.email("Enter a valid email"))]).default(""),
@@ -32,7 +33,7 @@ function sniff(buf: Buffer): string | null {
 
 export async function saveSettings(_: SettingsState, fd: FormData): Promise<SettingsState> {
   await requireSession();
-  const keys = ["name", "address", "phone", "email", "bank_name", "bank_account_name", "bank_account_no", "payment_notes"];
+  const keys = ["name", "registration_no", "address", "phone", "email", "bank_name", "bank_account_name", "bank_account_no", "payment_notes"];
   const r = schema.safeParse(Object.fromEntries(keys.map((k) => [k, String(fd.get(k) ?? "")])));
   const fieldErrors: Record<string, string> = {};
   if (!r.success) for (const i of r.error.issues) fieldErrors[String(i.path[0])] ??= i.message;
@@ -64,11 +65,11 @@ export async function saveSettings(_: SettingsState, fd: FormData): Promise<Sett
 
   const d = r.data;
   await query(
-    `insert into business_profile (id, name, address, phone, email, bank_name, bank_account_name, bank_account_no, payment_notes)
-     values (1,$1,$2,$3,$4,$5,$6,$7,$8)
-     on conflict (id) do update set name=$1, address=$2, phone=$3, email=$4, bank_name=$5,
+    `insert into business_profile (id, name, registration_no, address, phone, email, bank_name, bank_account_name, bank_account_no, payment_notes)
+     values (1,$1,$9,$2,$3,$4,$5,$6,$7,$8)
+     on conflict (id) do update set name=$1, registration_no=$9, address=$2, phone=$3, email=$4, bank_name=$5,
        bank_account_name=$6, bank_account_no=$7, payment_notes=$8`,
-    [d.name, d.address, d.phone, d.email, d.bank_name, d.bank_account_name, d.bank_account_no, d.payment_notes],
+    [d.name, d.address, d.phone, d.email, d.bank_name, d.bank_account_name, d.bank_account_no, d.payment_notes, d.registration_no],
   );
   if (logo !== undefined) await query("update business_profile set logo_data = $1 where id = 1", [logo]);
   revalidatePath("/settings");

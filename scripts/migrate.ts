@@ -41,6 +41,14 @@ async function main() {
     ]);
   }
 
+  // business defaults (only fill blanks, never overwrite what the owner entered)
+  await c.query(
+    `update business_profile set
+       registration_no = case when registration_no = '' then 'JR0180655-P' else registration_no end,
+       email = case when email = '' then 'info.imagegnation@gmail.com' else email end
+     where id = 1`,
+  );
+
   // owner login
   const email = process.env.OWNER_EMAIL?.toLowerCase();
   const password = process.env.OWNER_PASSWORD;
