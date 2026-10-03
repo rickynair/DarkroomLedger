@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { getDocument, todayStr } from "@/lib/documents";
 import { rm } from "@/lib/money";
+import { BusinessHeader } from "../BusinessHeader";
 import { ActionButton } from "../ActionButton";
 import { PaymentForm } from "../PaymentForm";
 import { DocBody, StatusBadge, fmtDate } from "../ui";
@@ -17,6 +18,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const stageLabel = (sid: number | null) => doc.stages.find((s) => s.id === sid)?.label;
   return (
     <div className="grid gap-4 max-w-3xl">
+      <BusinessHeader />
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="page-title" data-testid="doc-number">{doc.number}</h1>
@@ -85,7 +87,10 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                   <span className="font-medium">{rm(p.amount)}</span> · {fmtDate(p.paidDate)}
                   <span className="block text-muted">{[p.method, stageLabel(p.stageId), p.note].filter(Boolean).join(" · ")}</span>
                 </span>
+                <span className="flex gap-2 items-center shrink-0">
+                <a href={`/api/documents/${doc.id}/receipt?payment=${p.id}`} data-testid={`payment-receipt-${p.id}`} className="btn btn-ghost">Receipt</a>
                 <ActionButton action={deletePaymentAction.bind(null, doc.id, p.id)} label="Remove" className="btn btn-ghost btn-danger" confirmText="Remove this payment?" />
+                </span>
               </li>
             ))}
           </ul>

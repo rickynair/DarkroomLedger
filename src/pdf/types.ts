@@ -1,6 +1,7 @@
 /** Shape the PDF renderer needs. The route adapts the documents lib output to this. */
 export type PdfBusiness = {
   name: string;
+  registration_no: string;
   address: string;
   phone: string;
   email: string;

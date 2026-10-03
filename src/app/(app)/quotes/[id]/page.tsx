@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { getDocument } from "@/lib/documents";
+import { BusinessHeader } from "../../invoices/BusinessHeader";
 import { ActionButton } from "../../invoices/ActionButton";
 import { DocBody, StatusBadge, fmtDate } from "../../invoices/ui";
 import { deleteDocumentAction, markSentAction } from "../../invoices/actions";
@@ -16,6 +17,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   const converted = s === "converted";
   return (
     <div className="grid gap-4 max-w-3xl">
+      <BusinessHeader />
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="page-title" data-testid="doc-number">{doc.number}</h1>

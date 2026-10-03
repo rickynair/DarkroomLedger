@@ -18,9 +18,10 @@ test.describe("mobile 390px", () => {
   }
 
   test("login page has no overflow", async ({ browser }) => {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: { cookies: [], origins: [] } });
     const page = await ctx.newPage();
     await page.goto("http://localhost:3100/login");
+    await expect(page.getByRole("heading", { name: "Darkroom Ledger" })).toBeVisible();
     const o = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(o).toBeLessThanOrEqual(0);
     await ctx.close();

@@ -51,7 +51,13 @@ export async function saveSettings(_: SettingsState, fd: FormData): Promise<Sett
       else {
         // Normalise to PNG (keeps transparency; the PDF renderer only draws PNG/JPEG)
         try {
-          const png = await sharp(buf).rotate().trim().resize({ width: 800, withoutEnlargement: true }).png().toBuffer();
+          const norm = (trim: boolean) => {
+            let img = sharp(buf).rotate();
+            if (trim) img = img.trim();
+            return img.resize({ width: 800, withoutEnlargement: true }).png().toBuffer();
+          };
+          // Trimming can fail on uniform/tiny images; fall back to the untrimmed logo.
+          const png = await norm(true).catch(() => norm(false));
           logo = `data:image/png;base64,${png.toString("base64")}`;
         } catch {
           fieldErrors.logo = "That image could not be processed. Try another file.";

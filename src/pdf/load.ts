@@ -6,11 +6,11 @@ import { clientDisplayName } from "@/lib/clients";
 
 export async function getBusiness(): Promise<PdfBusiness> {
   const b = await queryOne<PdfBusiness>(
-    `select name, address, phone, email, logo_data, bank_name, bank_account_name, bank_account_no, payment_notes
+    `select name, registration_no, address, phone, email, logo_data, bank_name, bank_account_name, bank_account_no, payment_notes
      from business_profile where id = 1`,
   );
   return (
-    b ?? { name: "", address: "", phone: "", email: "", logo_data: null, bank_name: "", bank_account_name: "", bank_account_no: "", payment_notes: "" }
+    b ?? { name: "", registration_no: "", address: "", phone: "", email: "", logo_data: null, bank_name: "", bank_account_name: "", bank_account_no: "", payment_notes: "" }
   );
 }
 

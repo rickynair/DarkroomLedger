@@ -68,6 +68,7 @@ export function DocumentPdf({ doc, biz }: { doc: PdfDocument; biz: PdfBusiness }
             )}
             <View style={{ flex: 1 }}>
               <Text style={s.bizName}>{biz.name || "Your Business"}</Text>
+              {!!biz.registration_no?.trim() && <Text style={s.small}>SSM: {biz.registration_no.trim()}</Text>}
               {!!biz.address && <Text style={s.small}>{biz.address}</Text>}
               {!!biz.phone && <Text style={s.small}>{biz.phone}</Text>}
               {!!biz.email && <Text style={s.small}>{biz.email}</Text>}
