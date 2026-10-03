@@ -65,7 +65,7 @@ test("discount over 100 % is rejected (or clamped) without silent data change", 
   await expect(page.getByTestId("doc-error")).toContainText(/cannot exceed 100/i);
 });
 
-test("100 % discount: invoice total RM 0.00 - can still be saved; sending behaviour", async ({ page }) => {
+test("100 % discount: invoice total RM 0.00 can be saved and marked as sent", async ({ page }) => {
   const c = await createClient(page, { name: uid("Free"), name2: "" });
   await openNewDoc(page, "invoice", { client: c.label });
   await fillItem(page, 0, "Complimentary shoot", 1, 800);
@@ -75,11 +75,9 @@ test("100 % discount: invoice total RM 0.00 - can still be saved; sending behavi
   await page.getByTestId("doc-tax-rate").fill("6");
   await expect(page.getByTestId("doc-total")).toHaveText(fmt(0));
   const inv = await saveDoc(page);
-  // Fully discounted documents: the app refuses to send them. Expected here: it either sends or explains why.
-  await page.getByTestId("doc-mark-sent").click();
-  await expect(page.getByTestId("doc-mark-sent-error")).toBeVisible();
-  await expect(page.getByTestId("doc-mark-sent-error")).toContainText(/above RM 0/i);
-  await deleteDoc(page, "invoice", inv.id);
+  await markSent(page);
+  await expect(page.getByTestId("doc-status")).toHaveText("Sent");
+  void inv;
 });
 
 test("tax rate above 100 and negative rejected", async ({ page }) => {

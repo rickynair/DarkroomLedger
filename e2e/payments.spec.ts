@@ -111,10 +111,20 @@ test("due-date boundary uses Malaysia time (due yesterday in KL is Overdue)", as
   const utcToday = new Date().toISOString().slice(0, 10);
   test.skip(utcToday === kl(0), "only differs between 00:00 and 08:00 Malaysia time");
   const client = await createClient(page, { name: uid("TZ"), name2: "" });
-  const inv = await quickInvoice(page, { client: client.label, rate: 100, preset: false, send: true });
-  void inv;
+  await quickInvoice(page, { client: client.label, rate: 100, send: true });
   await page.getByTestId("doc-edit").click();
+  await page.getByTestId("doc-issue-date").fill(kl(-10));
   await page.getByTestId("doc-due-date").fill(kl(-1));
+  await page.getByTestId("doc-save").click();
+  await expect(page.getByTestId("doc-status")).toHaveText("Overdue");
+});
+
+test("sent invoice due 3 days ago (issued 10 days ago) is Overdue regardless of timezone", async ({ page }) => {
+  const client = await createClient(page, { name: uid("Overdue3"), name2: "" });
+  await quickInvoice(page, { client: client.label, rate: 100, send: true });
+  await page.getByTestId("doc-edit").click();
+  await page.getByTestId("doc-issue-date").fill(kl(-10));
+  await page.getByTestId("doc-due-date").fill(kl(-3));
   await page.getByTestId("doc-save").click();
   await expect(page.getByTestId("doc-status")).toHaveText("Overdue");
 });
