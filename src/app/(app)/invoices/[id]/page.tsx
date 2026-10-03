@@ -1,0 +1,107 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireSession } from "@/lib/auth";
+import { getDocument, todayStr } from "@/lib/documents";
+import { rm } from "@/lib/money";
+import { ActionButton } from "../ActionButton";
+import { PaymentForm } from "../PaymentForm";
+import { DocBody, StatusBadge, fmtDate } from "../ui";
+import { deleteDocumentAction, deletePaymentAction, issueStageAction, markSentAction } from "../actions";
+
+export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
+  await requireSession();
+  const { id } = await params;
+  const doc = await getDocument(Number(id));
+  if (!doc || doc.docType !== "invoice") notFound();
+  const draft = doc.storedStatus === "draft";
+  const stageLabel = (sid: number | null) => doc.stages.find((s) => s.id === sid)?.label;
+  return (
+    <div className="grid gap-4 max-w-3xl">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="page-title" data-testid="doc-number">{doc.number}</h1>
+          <p className="text-sm text-muted">{doc.clientName || "No client"}{doc.client?.company ? ` · ${doc.client.company}` : ""}</p>
+          {doc.categoryName && <p className="text-sm text-muted">{doc.categoryName}</p>}
+          {doc.convertedFromId && <p className="text-sm text-muted">From quote <Link className="text-amber underline" href={`/quotes/${doc.convertedFromId}`}>{doc.convertedFromNumber}</Link></p>}
+        </div>
+        <StatusBadge status={doc.status} />
+      </div>
+
+      <section className="card grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+        <Stat k="Issued" v={fmtDate(doc.issueDate)} />
+        <Stat k="Due" v={fmtDate(doc.dueDate)} />
+        <Stat k="Paid" v={rm(doc.paid)} testid="doc-paid" />
+        <Stat k="Balance" v={rm(doc.balance)} testid="doc-balance" />
+      </section>
+
+      <div className="flex flex-wrap gap-2 items-start">
+        <Link href={`/invoices/${doc.id}/edit`} data-testid="doc-edit" className="btn btn-ghost">Edit</Link>
+        {draft && <ActionButton action={markSentAction.bind(null, doc.id)} label="Mark as sent" testid="doc-mark-sent" />}
+        <a href={`/api/documents/${doc.id}/pdf`} data-testid="doc-pdf" className="btn btn-ghost">Download PDF</a>
+        {draft && <ActionButton action={deleteDocumentAction.bind(null, doc.id)} label="Delete" testid="doc-delete" className="btn btn-danger" confirmText="Delete this draft invoice?" />}
+      </div>
+
+      <DocBody doc={doc} />
+
+      {doc.stages.length > 0 && (
+        <section className="card grid gap-3" data-testid="stage-table">
+          <h2 className="font-semibold">Payment schedule</h2>
+          <ul className="grid gap-3">
+            {doc.stages.map((s, n) => (
+              <li key={s.id} className="border border-line rounded-lg p-3 grid gap-2 text-sm" data-testid={`stage-row-${n}`}>
+                <div className="flex justify-between gap-3">
+                  <span className="font-medium">{s.label}{s.amountType === "percent" ? ` (${s.amountValue}%)` : ""}</span>
+                  <span>{rm(s.amount)}</span>
+                </div>
+                <div className="flex justify-between text-muted">
+                  <span>Due {fmtDate(s.dueDate)}</span>
+                  <span>
+                    Paid {rm(s.paid)} · <span className={s.outstanding > 0 ? "text-amber" : "text-ok"} data-testid={`stage-outstanding-${n}`}>{s.outstanding > 0 ? `${rm(s.outstanding)} outstanding` : "Settled"}</span>
+                  </span>
+                </div>
+                {!draft && (
+                  <div className="flex flex-wrap gap-2 items-center">
+                    {s.issued && <span className="badge badge-sent">Issued</span>}
+                    {s.issued ? (
+                      <Link href={`/invoices/${doc.id}/stage/${s.id}`} className="btn btn-ghost" data-testid={`stage-view-${n}`}>View stage invoice</Link>
+                    ) : (
+                      <ActionButton action={issueStageAction.bind(null, doc.id, s.id)} label="Issue stage invoice" className="btn btn-ghost" testid={`stage-issue-${n}`} />
+                    )}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="card grid gap-3" data-testid="payments">
+        <h2 className="font-semibold">Payments</h2>
+        {doc.payments.length === 0 ? <p className="text-sm text-muted">No payments recorded yet.</p> : (
+          <ul className="grid gap-2">
+            {doc.payments.map((p) => (
+              <li key={p.id} className="flex items-center justify-between gap-3 text-sm" data-testid={`payment-row-${p.id}`}>
+                <span>
+                  <span className="font-medium">{rm(p.amount)}</span> · {fmtDate(p.paidDate)}
+                  <span className="block text-muted">{[p.method, stageLabel(p.stageId), p.note].filter(Boolean).join(" · ")}</span>
+                </span>
+                <ActionButton action={deletePaymentAction.bind(null, doc.id, p.id)} label="Remove" className="btn btn-ghost btn-danger" confirmText="Remove this payment?" />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {draft ? (
+        <p className="text-sm text-muted">Mark the invoice as sent to start recording payments.</p>
+      ) : doc.balance > 0 ? (
+        <PaymentForm docId={doc.id} today={todayStr()} balance={doc.balance} stages={doc.stages} />
+      ) : (
+        <p className="text-sm text-ok" data-testid="fully-paid">Fully paid. Thank you!</p>
+      )}
+    </div>
+  );
+}
+const Stat = ({ k, v, testid }: { k: string; v: string; testid?: string }) => (
+  <div><div className="text-muted text-xs">{k}</div><div className="font-semibold" data-testid={testid}>{v}</div></div>
+);
