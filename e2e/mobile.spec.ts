@@ -42,6 +42,7 @@ test.describe("mobile 390px", () => {
     for (const [label, url] of [["Services", /\/catalog/], ["Settings", /\/settings/], ["Clients", /\/clients/]] as const) {
       await bottom.getByRole("link", { name: label }).click();
       await expect(page).toHaveURL(url);
+      await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
     }
     // nav items are tappable (>= 40px high) and within viewport
     for (const a of await bottom.getByRole("link").all()) {
@@ -94,7 +95,7 @@ test.describe("mobile 390px core flows", () => {
     invId = inv.id;
   });
 
-  for (const path of ["/", "/invoices", "/invoices/new", "/quotes", "/quotes/new"]) {
+  for (const path of ["/invoices", "/invoices/new", "/quotes", "/quotes/new"]) {
     test(`no horizontal overflow on ${path}`, async ({ page }) => {
       await page.goto(path);
       await expect(page.locator("main")).toBeVisible();
@@ -147,13 +148,16 @@ test.describe("mobile 390px core flows", () => {
 
   test("nav labels: Home instead of Dashboard, icons present, all 6 destinations reachable", async ({ page }) => {
     await page.goto("/invoices");
+    // Next's dev-only indicator sits over the first tab; hide it so clicks reach the app.
+    await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
     const bottom = page.locator("nav.fixed");
     await expect(bottom.getByText("Home", { exact: true })).toBeVisible();
     await expect(bottom.getByText("Dashboard", { exact: true })).toHaveCount(0);
     await expect(bottom.locator("svg")).toHaveCount(6);
-    for (const [label, url] of [["Dashboard", /localhost:3100\/$/], ["Invoices", /\/invoices$/], ["Quotes", /\/quotes$/], ["Clients", /\/clients$/], ["Services", /\/catalog$/], ["Settings", /\/settings$/]] as const) {
+    for (const [label, url] of [["Invoices", /\/invoices$/], ["Quotes", /\/quotes$/], ["Clients", /\/clients$/], ["Services", /\/catalog$/], ["Settings", /\/settings$/], ["Dashboard", /localhost:3100\/$/]] as const) {
       await bottom.getByRole("link", { name: label }).click();
       await expect(page).toHaveURL(url);
+      await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
       await expect(bottom.getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
     }
   });
@@ -170,4 +174,18 @@ test.describe("mobile 390px core flows", () => {
   });
 
   test("cleanup", async ({ page }) => { void deleteDoc; void fillItem; });
+});
+
+// Separate (non-serial) so a failure here does not hide the other checks above.
+test.describe("mobile dashboard", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  test("no horizontal overflow on / with a long couple name", async ({ page }) => {
+    const c = await createClient(page, { name: "Muhammad Aiman bin Abdullah " + Date.now(), name2: "Nur Aisyah binti Rahman" });
+    const inv = await quickInvoice(page, { client: c.label, rate: 100, events: [{ label: "Nikah", date: kl(5), venue: "Masjid" }] });
+    await page.goto("/");
+    await expect(page.getByTestId(`invoice-row-${inv.id}`)).toBeVisible();
+    const o = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(o).toBeLessThanOrEqual(0);
+    await deleteDoc(page, "invoice", inv.id);
+  });
 });

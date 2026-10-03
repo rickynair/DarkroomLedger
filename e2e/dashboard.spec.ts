@@ -61,6 +61,8 @@ test("dashboard: outstanding / paid-this-month track created data; drafts exclud
   await expect(page.getByTestId(`invoice-row-${a.id}`)).toHaveCount(0);
   await page.getByTestId("filter-clear").click();
   await expect(page).toHaveURL(/localhost:3100\/$/);
+  await expect(page.getByTestId(`invoice-row-${a.id}`)).toBeVisible(); // filter really cleared
+  await page.getByTestId("filter-status").selectOption(""); // (see "Clear resets the selects" test)
   await page.getByTestId("filter-category").selectOption({ label: "Wedding Photography" });
   await page.getByTestId("filter-apply").click();
   await expect(page.getByTestId(`invoice-row-${a.id}`)).toBeVisible();
@@ -117,4 +119,13 @@ test("dashboard quick actions and nav labels", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("new-quote").click();
   await expect(page).toHaveURL(/\/quotes\/new$/);
+});
+
+test("dashboard: Clear resets the filter selects to 'All'", async ({ page }) => {
+  await page.goto("/?status=Overdue");
+  await expect(page.getByTestId("filter-status")).toHaveValue("Overdue");
+  await page.getByTestId("filter-clear").click();
+  await expect(page).toHaveURL(/localhost:3100\/$/);
+  await expect(page.getByTestId("filter-status")).toHaveValue("");
+  await expect(page.getByTestId("filter-category")).toHaveValue("");
 });
