@@ -21,7 +21,7 @@ const GigSchema = z.object({
   shooter_role: z.enum(["Main", "2nd Shooter"], { error: "Choose Main or 2nd Shooter" }),
   payment_amount: z.string().trim().regex(/^\d{1,9}(\.\d{1,2})?$/, "Payment must be an amount like 800 or 800.50"),
   paid: z.boolean(),
-  paid_date: optDate,
+  paid_date: optDate.optional(),
   photos_handover: z.enum(["Incomplete", "Complete"], { error: "Choose Complete or Incomplete" }),
   next_action: z.string().trim().max(500).default(""),
   due_date: optDate,

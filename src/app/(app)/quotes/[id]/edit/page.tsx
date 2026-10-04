@@ -17,7 +17,7 @@ export default async function EditQuotePage({ params }: { params: Promise<{ id: 
         <Link href={`/quotes/${doc.id}`} className="btn btn-ghost">Back to quote</Link>
       </div>
     );
-  const data = await loadFormData();
+  const data = await loadFormData(doc.categoryId);
   return (
     <div className="grid gap-4 max-w-3xl">
       <h1 className="page-title">Edit {doc.number}</h1>

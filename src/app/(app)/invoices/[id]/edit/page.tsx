@@ -9,7 +9,7 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
   const { id } = await params;
   const doc = await getDocument(Number(id));
   if (!doc || doc.docType !== "invoice") notFound();
-  const data = await loadFormData();
+  const data = await loadFormData(doc.categoryId);
   return (
     <div className="grid gap-4 max-w-3xl">
       <h1 className="page-title">Edit {doc.number}</h1>

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { getBooking } from "@/lib/bookings";
-import { listCategories } from "@/lib/catalog";
+import { listAllCategories, listCategories } from "@/lib/catalog";
 import { clientLabel, listClients } from "@/lib/clients";
 import { BookingForm } from "../../BookingForm";
 
@@ -10,7 +10,12 @@ export default async function EditBookingPage({ params }: { params: Promise<{ id
   const { id } = await params;
   const b = await getBooking(Number(id));
   if (!b) notFound();
-  const [clients, categories] = await Promise.all([listClients(), listCategories()]);
+  const [clients, activeCats] = await Promise.all([listClients(), listCategories()]);
+  const categories = [...activeCats];
+  if (b.categoryId && !categories.some((c) => c.id === b.categoryId)) {
+    const kept = (await listAllCategories()).find((c) => c.id === b.categoryId);
+    if (kept) categories.push(kept);
+  }
   return (
     <div className="grid gap-4 max-w-3xl">
       <h1 className="page-title">Edit booking</h1>

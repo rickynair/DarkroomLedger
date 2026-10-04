@@ -154,7 +154,7 @@ test.describe("mobile 390px core flows", () => {
     const bottom = page.locator("nav.fixed");
     await expect(bottom.getByText("Home", { exact: true })).toBeVisible();
     await expect(bottom.getByText("Dashboard", { exact: true })).toHaveCount(0);
-    await expect(bottom.locator("svg")).toHaveCount(5 + 1);
+    await expect(bottom.locator("svg")).toHaveCount(4 + 1); // 4 link tabs + More
     await expect(bottom.getByRole("link")).toHaveCount(4);
     for (const [label, url] of [["Bookings", /\/bookings$/], ["Clients", /\/clients$/], ["Invoices", /\/invoices$/], ["Home", /localhost:3100\/$/]] as const) {
       await bottom.getByRole("link", { name: label }).click();

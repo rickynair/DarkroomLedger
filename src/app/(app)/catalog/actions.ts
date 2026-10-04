@@ -70,7 +70,7 @@ export async function toggleItem(formData: FormData) {
   await requireSession();
   const { id } = IdSchema.parse(Object.fromEntries(formData.entries()));
   const r = await queryOne<{ slug: string }>(
-    `update catalog_items i set active = not active from categories c
+    `update catalog_items i set active = not i.active from categories c
      where i.id=$1 and c.id=i.category_id returning c.slug`,
     [id],
   );

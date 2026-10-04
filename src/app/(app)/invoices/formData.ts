@@ -1,12 +1,17 @@
-import { getCatalogForCategory, getTerms, listCategories } from "@/lib/catalog";
+import { getCatalogForCategory, getTerms, listAllCategories, listCategories } from "@/lib/catalog";
 import { clientLabel, listClients } from "@/lib/clients";
 import { listBookingOptions } from "@/lib/bookings";
 
 export type CatChip = { id: number; kind: "package" | "unit" | "addon"; name: string; price: number; unitLabel: string | null; inclusions: string[] };
 export type CatalogMap = Record<number, { terms: string; chips: CatChip[] }>;
 
-export async function loadFormData() {
-  const [clients, categories, bookings] = await Promise.all([listClients(), listCategories(), listBookingOptions()]);
+export async function loadFormData(keepCategoryId?: number | null) {
+  const [clients, activeCats, bookings] = await Promise.all([listClients(), listCategories(), listBookingOptions()]);
+  const categories = [...activeCats];
+  if (keepCategoryId && !categories.some((c) => c.id === keepCategoryId)) {
+    const kept = (await listAllCategories()).find((c) => c.id === keepCategoryId);
+    if (kept) categories.push(kept);
+  }
   const catalogs: CatalogMap = {};
   await Promise.all(
     categories.map(async (c) => {

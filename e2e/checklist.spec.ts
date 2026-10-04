@@ -14,6 +14,10 @@ const ALL = [
 const NO_ALBUM = ALL.filter(([k]) => !k.startsWith("album_"));
 const steps = (p: Page) => p.locator('[data-testid^="checklist-step-"]');
 const step = (p: Page, k: string) => p.getByTestId(`checklist-step-${k}`);
+/** Tick/untick and wait for the server action to finish (otherwise a quick reload can cancel it). */
+async function setStep(p: Page, k: string, on: boolean) {
+  await Promise.all([p.waitForResponse((r) => r.request().method() === "POST"), step(p, k).setChecked(on)]);
+}
 const progress = (p: Page) => p.getByTestId("checklist-progress");
 
 test.describe.configure({ mode: "serial" });
@@ -23,16 +27,16 @@ test("without album: 11 steps in order, progress n/m, tick/untick persists", asy
   await expect(steps(page)).toHaveCount(11);
   await expect(page.getByTestId("checklist").locator("li label span")).toHaveText(NO_ALBUM.map(([, l]) => l));
   await expect(progress(page)).toHaveText("0/11");
-  await step(page, "prep_shoot").check();
+  await setStep(page, "prep_shoot", true);
   await expect(progress(page)).toHaveText("1/11");
-  await step(page, "shoot_event").check();
+  await setStep(page, "shoot_event", true);
   await expect(progress(page)).toHaveText("2/11");
   await page.reload();
   await expect(step(page, "prep_shoot")).toBeChecked();
   await expect(step(page, "shoot_event")).toBeChecked();
   await expect(step(page, "backup_card")).not.toBeChecked();
   await expect(progress(page)).toHaveText("2/11");
-  await step(page, "prep_shoot").uncheck();
+  await setStep(page, "prep_shoot", false);
   await expect(progress(page)).toHaveText("1/11");
   await page.reload();
   await expect(step(page, "prep_shoot")).not.toBeChecked();
@@ -42,7 +46,7 @@ test("without album: 11 steps in order, progress n/m, tick/untick persists", asy
   await expect(page.getByTestId(`booking-card-progress-${id}`)).toHaveText("1/11");
   // tick all -> Complete
   await page.goto(`/bookings/${id}`);
-  for (const [k] of NO_ALBUM) if (!(await step(page, k).isChecked())) await step(page, k).check();
+  for (const [k] of NO_ALBUM) if (!(await step(page, k).isChecked())) await setStep(page, k, true);
   await expect(progress(page)).toHaveText("Complete");
   await page.reload();
   await expect(progress(page)).toHaveText("Complete");
@@ -50,7 +54,7 @@ test("without album: 11 steps in order, progress n/m, tick/untick persists", asy
   await expect(page.getByTestId(`booking-card-progress-${id}`)).toHaveText("Complete");
   // untick one -> back to 10/11
   await page.goto(`/bookings/${id}`);
-  await step(page, "deliver_final").uncheck();
+  await setStep(page, "deliver_final", false);
   await expect(progress(page)).toHaveText("10/11");
   await deleteBooking(page, id);
 });
@@ -60,10 +64,10 @@ test("with album: 17 steps; album steps appear/disappear with the album flag and
   await expect(steps(page)).toHaveCount(17);
   await expect(page.getByTestId("checklist").locator("li label span")).toHaveText(ALL.map(([, l]) => l));
   await expect(progress(page)).toHaveText("0/17");
-  await step(page, "album_layouts").check();
-  await step(page, "edit_photos").check();
+  await setStep(page, "album_layouts", true);
+  await setStep(page, "edit_photos", true);
   await expect(progress(page)).toHaveText("2/17");
-  for (const [k] of ALL) if (!(await step(page, k).isChecked())) await step(page, k).check();
+  for (const [k] of ALL) if (!(await step(page, k).isChecked())) await setStep(page, k, true);
   await expect(progress(page)).toHaveText("Complete");
   // switch the album off: only applicable steps count (all 11 ticked -> still Complete)
   await page.goto(`/bookings/${id}/edit`);
@@ -74,7 +78,7 @@ test("with album: 17 steps; album steps appear/disappear with the album flag and
   await expect(steps(page)).toHaveCount(11);
   await expect(progress(page)).toHaveText("Complete");
   // untick a non-album step, then switch the album on again: ticked album steps are remembered
-  await step(page, "backup_card").uncheck();
+  await setStep(page, "backup_card", false);
   await expect(progress(page)).toHaveText("10/11");
   await page.goto(`/bookings/${id}/edit`);
   await hydrated(page, "booking-form");
@@ -112,10 +116,10 @@ test("suggestion to tick 'Invoice sent' only once a linked invoice is sent", asy
   await page.reload();
   await expect(page.getByTestId("checklist-suggest")).toHaveCount(0);
   // unticking it manually brings the suggestion back (invoice is still sent)
-  await step(page, "invoice_sent").uncheck();
+  await setStep(page, "invoice_sent", false);
   await expect(page.getByTestId("checklist-suggest")).toBeVisible();
   // manual tick also hides it
-  await step(page, "invoice_sent").check();
+  await setStep(page, "invoice_sent", true);
   await expect(page.getByTestId("checklist-suggest")).toHaveCount(0);
   void deleteDoc; void openNewDoc;
 });
