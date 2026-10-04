@@ -40,7 +40,9 @@
     ".next-ux/types/**/*.ts",
     ".next-ux/dev/types/**/*.ts",
     ".next-rcpt/types/**/*.ts",
-    ".next-rcpt/dev/types/**/*.ts"
+    ".next-rcpt/dev/types/**/*.ts",
+    ".next-gig/types/**/*.ts",
+    ".next-gig/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

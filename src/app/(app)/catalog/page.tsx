@@ -25,9 +25,14 @@ export default async function CatalogPage({ searchParams }: { searchParams: SP }
     <div className="grid gap-5">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <h1 className="page-title">Services &amp; packages</h1>
-        <Link href={`/catalog/terms?cat=${cat.slug}`} className="btn btn-ghost text-sm whitespace-nowrap" data-testid="terms-link">
-          Terms &amp; conditions
-        </Link>
+        <div className="flex gap-2 flex-wrap">
+          <Link href={sp.manage ? `/catalog?cat=${cat.slug}` : `/catalog?manage=1&cat=${cat.slug}`} className="btn btn-ghost text-sm whitespace-nowrap" data-testid="cat-manage-open">
+            {sp.manage ? "Close categories" : "Manage categories"}
+          </Link>
+          <Link href={`/catalog/terms?cat=${cat.slug}`} className="btn btn-ghost text-sm whitespace-nowrap" data-testid="terms-link">
+            Terms &amp; conditions
+          </Link>
+        </div>
       </div>
       <CategoryTabs cats={cats} current={cat.slug} base="/catalog" />
 
@@ -35,7 +40,9 @@ export default async function CatalogPage({ searchParams }: { searchParams: SP }
       {sp.saved && <p role="status" className="text-ok text-sm" data-testid="catalog-saved">Saved.</p>}
       {sp.deleted && <p role="status" className="text-ok text-sm">Deleted.</p>}
 
-      <h2 className="text-lg font-semibold -mb-2 text-muted">{cat.name}</h2>
+      {sp.manage && <ManageCategories cats={cats} prefillName={sp.name} />}
+
+      <h2 className="text-lg font-semibold -mb-2 text-muted">{cat.name}{!cat.active && <span className="badge badge-draft ml-2">Hidden</span>}</h2>
       {SECTIONS.map((s) => (
         <section key={s.kind} aria-labelledby={`h-${s.kind}`} className="grid gap-3" data-testid={`section-${s.kind}`}>
           <div>

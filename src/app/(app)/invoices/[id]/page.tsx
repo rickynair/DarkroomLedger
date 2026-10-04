@@ -4,6 +4,7 @@ import { requireSession } from "@/lib/auth";
 import { getDocument, todayStr } from "@/lib/documents";
 import { rm } from "@/lib/money";
 import { BusinessHeader } from "../BusinessHeader";
+import { createBookingFromDocumentAction } from "../../bookings/actions";
 import { ActionButton } from "../ActionButton";
 import { PaymentForm } from "../PaymentForm";
 import { DocBody, StatusBadge, fmtDate } from "../ui";
@@ -39,6 +40,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
       <div className="flex flex-wrap gap-2 items-start">
         <Link href={`/invoices/${doc.id}/edit`} data-testid="doc-edit" className="btn btn-ghost">Edit</Link>
         {draft && <ActionButton action={markSentAction.bind(null, doc.id)} label="Mark as sent" testid="doc-mark-sent" />}
+        {doc.bookingId ? (
+          <Link href={`/bookings/${doc.bookingId}`} data-testid="doc-booking-link" className="btn btn-ghost">Booking: {doc.bookingTitle}</Link>
+        ) : (
+          <ActionButton action={createBookingFromDocumentAction.bind(null, doc.id)} label="Create booking from this invoice" testid="doc-create-booking" className="btn btn-ghost" />
+        )}
         <a href={`/api/documents/${doc.id}/pdf`} data-testid="doc-pdf" className="btn btn-ghost">Download PDF</a>
         {draft && <ActionButton action={deleteDocumentAction.bind(null, doc.id)} label="Delete" testid="doc-delete" className="btn btn-danger" confirmText="Delete this draft invoice?" />}
       </div>

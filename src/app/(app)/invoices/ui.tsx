@@ -40,7 +40,7 @@ export function DocBody({ doc }: { doc: DocumentFull }) {
           {doc.items.map((i) => (
             <li key={i.id} className="text-sm">
               <div className="flex justify-between gap-3">
-                <span className="font-medium">{i.description}</span>
+                <span className="font-medium">{i.description}{i.customised && <span className="badge badge-sent ml-2 align-middle" data-testid="doc-item-customised">Customised</span>}</span>
                 <span className="shrink-0">{rm(i.amount)}</span>
               </div>
               <div className="text-muted">{i.qty} × {rm(i.rate)}</div>

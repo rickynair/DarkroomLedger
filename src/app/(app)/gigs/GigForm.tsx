@@ -25,7 +25,7 @@ export function GigForm({ gig }: { gig?: Gig }) {
   const set = (k: keyof typeof BLANK) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setV((p) => ({ ...p, [k]: e.target.value }));
   const fe = state.fieldErrors ?? {};
-  const Err = ({ k }: { k: string }) => (fe[k] ? <p className="text-bad text-xs mt-1" role="alert">{fe[k]}</p> : null);
+  const err = (k: string) => (fe[k] ? <p className="text-bad text-xs mt-1" role="alert">{fe[k]}</p> : null);
 
   return (
     <form
@@ -43,7 +43,7 @@ export function GigForm({ gig }: { gig?: Gig }) {
         <div>
           <label className="label" htmlFor="g-name">Job name</label>
           <input id="g-name" name="name" className="input" value={v.name} onChange={set("name")} maxLength={200} data-testid="gig-name" />
-          <Err k="name" />
+          {err("name")}
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
@@ -59,7 +59,7 @@ export function GigForm({ gig }: { gig?: Gig }) {
           <div>
             <label className="label" htmlFor="g-date">Shoot date</label>
             <input id="g-date" name="shoot_date" type="date" className="input" value={v.shoot_date} onChange={set("shoot_date")} data-testid="gig-date" />
-            <Err k="shoot_date" />
+            {err("shoot_date")}
           </div>
           <div>
             <label className="label" htmlFor="g-time">Shoot time</label>
@@ -82,7 +82,7 @@ export function GigForm({ gig }: { gig?: Gig }) {
           <div>
             <label className="label" htmlFor="g-amt">Payment (RM)</label>
             <input id="g-amt" name="payment_amount" className="input" inputMode="decimal" value={v.payment_amount} onChange={set("payment_amount")} data-testid="gig-amount" />
-            <Err k="payment_amount" />
+            {err("payment_amount")}
           </div>
         </div>
       </div>
@@ -97,7 +97,7 @@ export function GigForm({ gig }: { gig?: Gig }) {
           <div>
             <label className="label" htmlFor="g-pd">Paid date (defaults to today)</label>
             <input id="g-pd" name="paid_date" type="date" className="input" value={v.paid_date} onChange={set("paid_date")} data-testid="gig-paid-date" />
-            <Err k="paid_date" />
+            {err("paid_date")}
           </div>
         )}
         <div>
@@ -117,7 +117,7 @@ export function GigForm({ gig }: { gig?: Gig }) {
           <div>
             <label className="label" htmlFor="g-dd">Due date</label>
             <input id="g-dd" name="due_date" type="date" className="input" value={v.due_date} onChange={set("due_date")} data-testid="gig-due-date" />
-            <Err k="due_date" />
+            {err("due_date")}
           </div>
           <div>
             <label className="label" htmlFor="g-dt">Due time</label>

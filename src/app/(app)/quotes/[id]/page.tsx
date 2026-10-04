@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { getDocument } from "@/lib/documents";
 import { BusinessHeader } from "../../invoices/BusinessHeader";
+import { createBookingFromDocumentAction } from "../../bookings/actions";
 import { ActionButton } from "../../invoices/ActionButton";
 import { DocBody, StatusBadge, fmtDate } from "../../invoices/ui";
 import { deleteDocumentAction, markSentAction } from "../../invoices/actions";
@@ -34,6 +35,11 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
         {s === "sent" && <ActionButton action={setQuoteStatusAction.bind(null, doc.id, "accepted")} label="Mark accepted" testid="quote-accept" className="btn btn-ghost" />}
         {s === "sent" && <ActionButton action={setQuoteStatusAction.bind(null, doc.id, "declined")} label="Mark declined" testid="quote-decline" className="btn btn-ghost" />}
         {s === "declined" && <ActionButton action={setQuoteStatusAction.bind(null, doc.id, "draft")} label="Reopen as draft" testid="quote-reopen" className="btn btn-ghost" />}
+        {doc.bookingId ? (
+          <Link href={`/bookings/${doc.bookingId}`} data-testid="doc-booking-link" className="btn btn-ghost">Booking: {doc.bookingTitle}</Link>
+        ) : (
+          <ActionButton action={createBookingFromDocumentAction.bind(null, doc.id)} label="Create booking from this quote" testid="doc-create-booking" className="btn btn-ghost" />
+        )}
         <a href={`/api/documents/${doc.id}/pdf`} data-testid="doc-pdf" className="btn btn-ghost">Download PDF</a>
         {!converted && s !== "declined" && <ActionButton action={convertQuoteAction.bind(null, doc.id)} label="Convert to invoice" testid="quote-convert" />}
         {!converted && <ActionButton action={deleteDocumentAction.bind(null, doc.id)} label="Delete" testid="doc-delete" className="btn btn-danger" confirmText="Delete this quote?" />}

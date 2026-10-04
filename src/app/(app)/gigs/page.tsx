@@ -31,7 +31,7 @@ export default async function GigsPage({ searchParams }: { searchParams: SP }) {
     if (month) p.set("month", String(month));
     if (year) p.set("year", String(year));
     p.set("sort", sort);
-    for (const [k, v] of Object.entries(o)) v === null ? p.delete(k) : p.set(k, v);
+    for (const [k, v] of Object.entries(o)) { if (v === null) p.delete(k); else p.set(k, v); }
     return `/gigs?${p}`;
   };
 

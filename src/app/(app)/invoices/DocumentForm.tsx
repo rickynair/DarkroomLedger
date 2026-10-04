@@ -6,11 +6,11 @@ import { saveDocumentAction } from "./actions";
 import type { CatalogMap } from "./formData";
 
 type Ev = { k: number; label: string; eventDate: string; startTime: string; endTime: string; venue: string };
-type It = { k: number; description: string; qty: string; rate: string; inclusions: string[]; catalogItemId: number | null };
+type It = { k: number; description: string; qty: string; rate: string; inclusions: string[]; catalogItemId: number | null; customised: boolean };
 type St = { k: number; id: number | null; label: string; amountType: "percent" | "amount"; amountValue: string; dueDate: string };
 
 export type FormInitial = {
-  clientId: number | null; categoryId: number | null; issueDate: string; dueDate: string;
+  clientId: number | null; categoryId: number | null; bookingId: number | null; issueDate: string; dueDate: string;
   events: Omit<Ev, "k">[]; items: Omit<It, "k">[];
   discountType: "percent" | "amount"; discountValue: string; taxEnabled: boolean; taxRate: string;
   notes: string; termsText: string; stages: Omit<St, "k">[];
@@ -30,10 +30,10 @@ const strip = <T extends { k: number }>(o: T): Omit<T, "k"> => {
 };
 
 export function DocumentForm({
-  type, id, number, initial, clients, categories, catalogs,
+  type, id, number, initial, clients, categories, catalogs, bookings = [],
 }: {
   type: "invoice" | "quote"; id: number | null; number: string | null; initial: FormInitial;
-  clients: { id: number; label: string }[]; categories: { id: number; name: string }[]; catalogs: CatalogMap;
+  clients: { id: number; label: string }[]; categories: { id: number; name: string }[]; catalogs: CatalogMap; bookings?: { id: number; label: string }[];
 }) {
   const isInvoice = type === "invoice";
   const action = saveDocumentAction.bind(null, type, id);
@@ -43,6 +43,7 @@ export function DocumentForm({
 
   const [clientId, setClientId] = useState<number | null>(initial.clientId);
   const [categoryId, setCategoryId] = useState<number | null>(initial.categoryId);
+  const [bookingId, setBookingId] = useState<number | null>(initial.bookingId);
   const [issueDate, setIssueDate] = useState(initial.issueDate);
   const [dueDate, setDueDate] = useState(initial.dueDate);
   const [dueTouched, setDueTouched] = useState(id != null); // existing documents keep their saved due date
@@ -57,7 +58,7 @@ export function DocumentForm({
   const dueBefore = !!dueDate && !!issueDate && dueDate < issueDate;
   const [events, setEvents] = useState<Ev[]>(() => initial.events.map((e, i) => ({ ...e, k: i })));
   const [items, setItems] = useState<It[]>(() =>
-    (initial.items.length ? initial.items : [{ description: "", qty: "1", rate: "", inclusions: [], catalogItemId: null }]).map((e, i) => ({ ...e, k: 100 + i })));
+    (initial.items.length ? initial.items : [{ description: "", qty: "1", rate: "", inclusions: [], catalogItemId: null, customised: false }]).map((e, i) => ({ ...e, k: 100 + i })));
   const [discountType, setDiscountType] = useState(initial.discountType);
   const [discountValue, setDiscountValue] = useState(initial.discountValue);
   const [taxEnabled, setTaxEnabled] = useState(initial.taxEnabled);
@@ -88,7 +89,7 @@ export function DocumentForm({
   function addChip(chip: CatalogMap[number]["chips"][number]) {
     const line: Omit<It, "k"> = {
       description: chip.name, qty: "1", rate: String(chip.price),
-      inclusions: chip.kind === "package" ? chip.inclusions : [], catalogItemId: chip.id,
+      inclusions: chip.kind === "package" ? chip.inclusions : [], catalogItemId: chip.id, customised: false,
     };
     setItems((cur) => {
       const blank = cur.length === 1 && !cur[0].description.trim() && !cur[0].rate;
@@ -97,6 +98,9 @@ export function DocumentForm({
   }
 
   const upItem = (k: number, p: Partial<It>) => setItems((c) => c.map((i) => (i.k === k ? { ...i, ...p } : i)));
+  /** Editing description, rate or inclusions of a catalog-derived line marks it as customised. */
+  const editItem = (k: number, p: Partial<It>) =>
+    setItems((c) => c.map((i) => (i.k === k ? { ...i, ...p, customised: i.customised || i.catalogItemId != null } : i)));
   const upEv = (k: number, p: Partial<Ev>) => setEvents((c) => c.map((i) => (i.k === k ? { ...i, ...p } : i)));
   const upSt = (k: number, p: Partial<St>) => setStages((c) => c.map((i) => (i.k === k ? { ...i, ...p } : i)));
 
@@ -110,7 +114,7 @@ export function DocumentForm({
   }
 
   const payload = JSON.stringify({
-    clientId, categoryId, issueDate, dueDate,
+    clientId, categoryId, bookingId, issueDate, dueDate,
     events: events.filter((e) => e.eventDate || e.label || e.venue).map(strip),
     items: items.filter((i) => i.description.trim() || i.rate).map(strip),
     discountType, discountValue, taxEnabled, taxRate, notes, termsText: terms,
@@ -147,6 +151,15 @@ export function DocumentForm({
             {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </div>
+        {(bookings.length > 0 || bookingId) && (
+          <div className="md:col-span-2">
+            <label htmlFor="doc-booking" className="label">Booking (optional)</label>
+            <select id="doc-booking" data-testid="doc-booking" className="select" value={bookingId ?? ""} onChange={(e) => setBookingId(e.target.value ? Number(e.target.value) : null)}>
+              <option value="">No booking</option>
+              {bookings.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+            </select>
+          </div>
+        )}
         <div>
           <label htmlFor="doc-issue-date" className="label">Issue date</label>
           <input id="doc-issue-date" data-testid="doc-issue-date" type="date" className="input" value={issueDate} onChange={(e) => changeIssue(e.target.value)} required />
@@ -224,7 +237,7 @@ export function DocumentForm({
           <div key={it.k} className="grid gap-3 border border-line rounded-lg p-3 grid-cols-2 md:grid-cols-[1fr_6rem_8rem_auto]" data-testid={`doc-item-${n}`}>
             <div className="col-span-2 md:col-span-1">
               <label htmlFor={`it-desc-${n}`} className="label">Description</label>
-              <input id={`it-desc-${n}`} data-testid={`doc-item-desc-${n}`} className="input" value={it.description} onChange={(e) => upItem(it.k, { description: e.target.value })} />
+              <input id={`it-desc-${n}`} data-testid={`doc-item-desc-${n}`} className="input" value={it.description} onChange={(e) => editItem(it.k, { description: e.target.value })} />
             </div>
             <div>
               <label htmlFor={`it-qty-${n}`} className="label">Qty</label>
@@ -232,23 +245,32 @@ export function DocumentForm({
             </div>
             <div>
               <label htmlFor={`it-rate-${n}`} className="label">Rate (RM)</label>
-              <input id={`it-rate-${n}`} data-testid={`doc-item-rate-${n}`} type="number" inputMode="decimal" min="0" step="0.01" className="input" value={it.rate} onChange={(e) => upItem(it.k, { rate: e.target.value })} />
+              <input id={`it-rate-${n}`} data-testid={`doc-item-rate-${n}`} type="number" inputMode="decimal" min="0" step="0.01" className="input" value={it.rate} onChange={(e) => editItem(it.k, { rate: e.target.value })} />
             </div>
             <div className="col-span-2 md:col-span-1 flex items-end justify-between gap-3">
               <span className="text-sm font-semibold min-h-11 flex items-center" data-testid={`doc-item-amount-${n}`}>{rm((Number(it.qty) || 0) * (Number(it.rate) || 0))}</span>
               <button type="button" className="btn btn-ghost btn-danger" aria-label={`Remove line ${n + 1}`} data-testid={`doc-item-remove-${n}`}
-                onClick={() => setItems((c) => (c.length > 1 ? c.filter((i) => i.k !== it.k) : [{ ...c[0], description: "", rate: "", qty: "1", inclusions: [], catalogItemId: null }]))}>Remove</button>
+                onClick={() => setItems((c) => (c.length > 1 ? c.filter((i) => i.k !== it.k) : [{ ...c[0], description: "", rate: "", qty: "1", inclusions: [], catalogItemId: null, customised: false }]))}>Remove</button>
             </div>
+            {it.customised && (
+              <p className="col-span-2 md:col-span-4"><span className="badge badge-sent" data-testid={`doc-item-customised-${n}`}>Customised</span></p>
+            )}
             {it.inclusions.length > 0 && (
               <ul className="col-span-2 md:col-span-4 list-disc pl-5 text-sm text-muted" data-testid={`doc-item-inclusions-${n}`}>
                 {it.inclusions.map((x, i) => <li key={i}>{x}</li>)}
               </ul>
             )}
+            <details className="col-span-2 md:col-span-4 text-sm">
+              <summary className="cursor-pointer min-h-11 flex items-center text-muted">Edit inclusions</summary>
+              <label htmlFor={`it-inc-${n}`} className="label">One inclusion per line</label>
+              <textarea id={`it-inc-${n}`} data-testid={`doc-item-inclusions-edit-${n}`} rows={4} className="textarea"
+                value={it.inclusions.join("\n")} onChange={(e) => editItem(it.k, { inclusions: e.target.value.split("\n") })} />
+            </details>
           </div>
         ))}
         <div>
           <button type="button" className="btn btn-ghost" data-testid="doc-add-item"
-            onClick={() => setItems((c) => [...c, { k: nk(), description: "", qty: "1", rate: "", inclusions: [], catalogItemId: null }])}>+ Add line</button>
+            onClick={() => setItems((c) => [...c, { k: nk(), description: "", qty: "1", rate: "", inclusions: [], catalogItemId: null, customised: false }])}>+ Add line</button>
         </div>
       </section>
 

@@ -11,7 +11,6 @@ export const BOOKING_STATUSES = ["enquiry", "confirmed", "shot", "editing", "del
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
 const hhmm = (v: string | null) => (v ? v.slice(0, 5) : null);
-const num = (v: unknown) => Number(v ?? 0);
 
 /* ----------------------------- validation ------------------------------ */
 
