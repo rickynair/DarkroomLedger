@@ -2,13 +2,16 @@ import { test, expect, type Page } from "@playwright/test";
 
 const hideDevOverlay = (p: Page) => p.addStyleTag({ content: "nextjs-portal{display:none!important}" });
 const overflow = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-const more = (p: Page) => p.getByTestId("nav-more");
-const sheet = (p: Page) => p.getByTestId("nav-more-sheet");
 const bottom = (p: Page) => p.locator("nav.fixed");
 const top = (p: Page) => p.locator("header nav");
-const focusedTestId = (p: Page) => p.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.textContent?.trim() ?? "");
+const gear = (p: Page) => p.getByTestId("settings-gear");
+const ask = (p: Page) => p.getByTestId("assistant-open");
 
-test.describe("More sheet (390px)", () => {
+const TABS = ["Home", "Bookings", "Earnings", "Invoices", "Clients"];
+const TAB_URLS = [/localhost:3100\/$/, /\/bookings$/, /\/earnings$/, /\/invoices$/, /\/clients$/];
+const APP_PAGES = ["/", "/bookings", "/bookings?tab=freelance", "/bookings/new", "/earnings", "/earnings?view=year", "/invoices", "/quotes", "/clients", "/catalog", "/gigs/new", "/settings"];
+
+test.describe("mobile bottom bar (390px)", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test.beforeEach(async ({ page }) => {
@@ -16,183 +19,164 @@ test.describe("More sheet (390px)", () => {
     await hideDevOverlay(page);
   });
 
-  test("bottom bar: 4 tabs + More, top bar hidden", async ({ page }) => {
+  test("5 tabs Home/Bookings/Earnings/Invoices/Clients, no More button, top bar hidden", async ({ page }) => {
     await expect(bottom(page)).toBeVisible();
     await expect(top(page)).toBeHidden();
-    await expect(bottom(page).getByRole("link")).toHaveText(["Home", "Bookings", "Invoices", "Clients"]);
-    await expect(more(page)).toBeVisible();
-    await expect(more(page)).toHaveText("More");
-    await expect(more(page)).toHaveAttribute("aria-expanded", "false");
-    await expect(sheet(page)).toHaveCount(0);
-    for (const el of [...(await bottom(page).getByRole("link").all()), more(page)]) {
+    await expect(bottom(page).getByRole("link")).toHaveText(TABS);
+    await expect(bottom(page).locator("svg")).toHaveCount(5);
+    await expect(page.getByTestId("nav-more")).toHaveCount(0);
+    await expect(page.getByTestId("nav-more-sheet")).toHaveCount(0);
+    await expect(bottom(page).getByRole("button")).toHaveCount(0);
+    for (const el of await bottom(page).getByRole("link").all()) {
       const b = (await el.boundingBox())!;
       expect(b.height).toBeGreaterThanOrEqual(44);
       expect(b.x).toBeGreaterThanOrEqual(0);
       expect(b.x + b.width).toBeLessThanOrEqual(390.5);
+      expect(b.width).toBeGreaterThanOrEqual(70); // five equal columns
     }
   });
 
-  test("opens with Quotes, Services, Gigs, Settings and Log out; moves focus into the sheet", async ({ page }) => {
-    await more(page).click();
-    await expect(sheet(page)).toBeVisible();
-    await expect(sheet(page)).toHaveAttribute("role", "dialog");
-    await expect(sheet(page)).toHaveAttribute("aria-modal", "true");
-    await expect(more(page)).toHaveAttribute("aria-expanded", "true");
-    await expect(sheet(page).getByRole("link")).toHaveText([/Quotes/, /Services/, /Gigs/, /Settings/]);
-    await expect(page.getByTestId("nav-more-logout")).toBeVisible();
-    await expect(page.getByTestId("nav-more-logout")).toHaveText(/Log out/);
-    await expect.poll(() => focusedTestId(page)).toBe("Close"); // first focusable element: the Close button
-    const b = (await sheet(page).boundingBox())!;
-    expect(b.x).toBeGreaterThanOrEqual(0);
-    expect(b.x + b.width).toBeLessThanOrEqual(390.5);
-    expect(b.y + b.height).toBeLessThanOrEqual(844.5);
-    for (const l of await sheet(page).getByRole("link").all()) expect((await l.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    expect(await overflow(page)).toBeLessThanOrEqual(0);
-  });
-
-  test("Escape closes and focus returns to More", async ({ page }) => {
-    await more(page).click();
-    await expect(sheet(page)).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(sheet(page)).toHaveCount(0);
-    await expect(more(page)).toBeFocused();
-    await expect(more(page)).toHaveAttribute("aria-expanded", "false");
-    // reopen works and Escape again works
-    await more(page).click();
-    await expect(sheet(page)).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(sheet(page)).toHaveCount(0);
-  });
-
-  test("backdrop tap closes and focus returns to More", async ({ page }) => {
-    await more(page).click();
-    await expect(sheet(page)).toBeVisible();
-    await page.mouse.click(195, 80); // above the sheet
-    await expect(sheet(page)).toHaveCount(0);
-    await expect(more(page)).toBeFocused();
-    expect(page.url()).toMatch(/\/invoices$/); // the backdrop tap must not click through to the page
-  });
-
-  test("Close button closes and focus returns to More", async ({ page }) => {
-    await more(page).click();
-    await sheet(page).getByRole("button", { name: "Close" }).click();
-    await expect(sheet(page)).toHaveCount(0);
-    await expect(more(page)).toBeFocused();
-  });
-
-  test("Tab key is trapped inside the sheet (forward and backward)", async ({ page }) => {
-    await more(page).click();
-    await expect.poll(() => focusedTestId(page)).toBe("Close");
-    await page.keyboard.press("Shift+Tab");
-    await expect.poll(() => focusedTestId(page)).toBe("nav-more-logout");
-    await page.keyboard.press("Tab");
-    await expect.poll(() => focusedTestId(page)).toBe("Close");
-    for (let i = 0; i < 12; i++) {
-      await page.keyboard.press("Tab");
-      expect(await sheet(page).evaluate((s) => s.contains(document.activeElement))).toBe(true);
-    }
-  });
-
-  for (const [id, url, h1] of [
-    ["quotes", /\/quotes$/, "Quotes"], ["services", /\/catalog$/, /Services/], ["gigs", /\/gigs$/, /Freelance jobs/], ["settings", /\/settings$/, "Settings"],
-  ] as const) {
-    test(`More > ${id} navigates and closes the sheet`, async ({ page }) => {
-      await more(page).click();
-      await page.getByTestId(`nav-more-${id}`).click();
-      await expect(page).toHaveURL(url);
-      await expect(page.getByRole("heading", { level: 1 })).toContainText(h1);
-      await expect(sheet(page)).toHaveCount(0);
+  test("every tab navigates and becomes the current page", async ({ page }) => {
+    for (const [i, label] of TABS.entries()) {
+      await bottom(page).getByRole("link", { name: label }).click();
+      await expect(page).toHaveURL(TAB_URLS[i]);
       await hideDevOverlay(page);
-      // More shows as active while on one of its pages, and the entry is marked current
-      await expect(more(page)).toHaveClass(/text-amber/);
-      await more(page).click();
-      await expect(page.getByTestId(`nav-more-${id}`)).toHaveAttribute("aria-current", "page");
-      await page.keyboard.press("Escape");
-    });
-  }
-
-  test("More is not highlighted on primary pages", async ({ page }) => {
-    await expect(more(page)).not.toHaveClass(/text-amber/);
-    await expect(bottom(page).getByRole("link", { name: "Invoices" })).toHaveAttribute("aria-current", "page");
+      for (const other of TABS) {
+        const l = bottom(page).getByRole("link", { name: other });
+        if (other === label) await expect(l).toHaveAttribute("aria-current", "page");
+        else await expect(l).not.toHaveAttribute("aria-current", "page");
+      }
+    }
   });
 
-  test("sheet closes by itself when the route changes (browser back)", async ({ page }) => {
-    await page.goto("/gigs");
-    await hideDevOverlay(page);
-    await more(page).click();
-    await expect(sheet(page)).toBeVisible();
-    await page.goBack();
-    await expect(sheet(page)).toHaveCount(0);
+  test("related pages keep their tab highlighted; Services and Settings highlight none", async ({ page }) => {
+    const cur = async (path: string) => {
+      await page.goto(path);
+      return bottom(page).locator("a[aria-current=page]").allInnerTexts().then((a) => a.map((t) => t.trim()));
+    };
+    expect(await cur("/quotes")).toEqual(["Invoices"]); // Invoices | Quotes share one tab
+    expect(await cur("/quotes/new")).toEqual(["Invoices"]);
+    expect(await cur("/bookings?tab=freelance")).toEqual(["Bookings"]);
+    expect(await cur("/gigs/new")).toEqual(["Bookings"]); // freelance job form belongs to Bookings
+    expect(await cur("/earnings?view=year")).toEqual(["Earnings"]);
+    expect(await cur("/catalog")).toEqual([]);
+    expect(await cur("/settings")).toEqual([]);
+    expect(await cur("/")).toEqual(["Home"]);
   });
 
-  test("Log out from the sheet ends the session", async ({ browser }) => {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: { cookies: [], origins: [] } });
-    const page = await ctx.newPage();
-    await page.goto("/login");
-    await page.getByLabel("Email").fill("owner@darkroom.test");
-    await page.getByLabel("Password").fill("develop-1234");
-    await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page).not.toHaveURL(/\/login/);
-    await hideDevOverlay(page);
-    await more(page).click();
-    await page.getByTestId("nav-more-logout").click();
-    await expect(page).toHaveURL(/\/login/);
-    await page.goto("/clients");
-    await expect(page).toHaveURL(/\/login/);
-    await ctx.close();
+  test("header has Ask (icon only) and Settings gear on every page; no Log out in the header", async ({ page }) => {
+    for (const path of APP_PAGES) {
+      await page.goto(path);
+      await hideDevOverlay(page);
+      await expect(ask(page), path).toBeVisible();
+      await expect(gear(page), path).toBeVisible();
+      await expect(ask(page)).toHaveAccessibleName("Ask Darkroom");
+      await expect(ask(page).getByText("Ask", { exact: true })).toBeHidden(); // label hidden below lg: icon only
+      await expect(gear(page)).toHaveAccessibleName("Settings");
+      await expect(gear(page)).toHaveAttribute("href", "/settings");
+      for (const el of [ask(page), gear(page)]) {
+        const b = (await el.boundingBox())!;
+        expect(b.height).toBeGreaterThanOrEqual(44);
+        expect(b.width).toBeGreaterThanOrEqual(44);
+        expect(b.x + b.width).toBeLessThanOrEqual(390.5);
+      }
+      await expect(page.locator("header").getByRole("button", { name: "Log out" })).toHaveCount(0);
+    }
   });
 
-  test("no horizontal overflow on app pages, with the sheet open and closed", async ({ page }) => {
-    for (const path of ["/", "/bookings", "/bookings/new", "/invoices", "/quotes", "/clients", "/catalog", "/catalog?manage=1", "/gigs", "/gigs/new", "/settings"]) {
+  test("Settings gear opens Settings, where Log out lives", async ({ page }) => {
+    await gear(page).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
+    await expect(page.getByTestId("settings-logout")).toBeVisible();
+  });
+
+  test("Ask button opens the assistant dialog and Close dismisses it", async ({ page }) => {
+    await ask(page).click();
+    await expect(page.getByTestId("assistant-panel")).toBeVisible();
+    await expect(page.getByTestId("assistant-panel")).toHaveAttribute("role", "dialog");
+    await page.getByTestId("assistant-close").click();
+    await expect(page.getByTestId("assistant-panel")).toHaveCount(0);
+  });
+
+  test("Quotes and Services are reached from Home tiles (they have no tab)", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("tile-quotes").click();
+    await expect(page).toHaveURL(/\/quotes$/);
+    await page.goto("/");
+    await page.getByTestId("tile-services").click();
+    await expect(page).toHaveURL(/\/catalog$/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/Services/);
+  });
+
+  test("no horizontal overflow on any app page", async ({ page }) => {
+    for (const path of APP_PAGES) {
       await page.goto(path);
       await expect(page.locator("main")).toBeVisible();
-      expect(await overflow(page), `closed ${path}`).toBeLessThanOrEqual(0);
+      expect(await overflow(page), path).toBeLessThanOrEqual(0);
     }
-    await page.goto("/gigs");
-    await hideDevOverlay(page);
-    await more(page).click();
-    await expect(sheet(page)).toBeVisible();
-    expect(await overflow(page)).toBeLessThanOrEqual(0);
   });
 
   test("last page content is not hidden by the bottom bar", async ({ page }) => {
-    await page.goto("/bookings/new");
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    const save = (await page.getByTestId("booking-save").boundingBox())!;
-    const nav = (await bottom(page).boundingBox())!;
-    expect(save.y + save.height).toBeLessThanOrEqual(nav.y + 1);
+    for (const [path, id] of [["/bookings/new", "booking-save"], ["/gigs/new", "gig-save"], ["/settings", "settings-save"]] as const) {
+      await page.goto(path);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      const save = (await page.getByTestId(id).boundingBox())!;
+      const nav = (await bottom(page).boundingBox())!;
+      expect(save.y + save.height, path).toBeLessThanOrEqual(nav.y + 1);
+    }
   });
 });
 
 test.describe("breakpoints", () => {
-  test("1280px: top bar with all 8 links, no bottom bar, no More", async ({ page }) => {
+  test("1280px: top bar with 7 links (incl. Quotes and Services), no bottom bar, no More", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto("/gigs");
+    await page.goto("/earnings");
     await expect(top(page)).toBeVisible();
-    await expect(top(page).getByRole("link")).toHaveText(["Home", "Bookings", "Invoices", "Quotes", "Clients", "Services", "Gigs", "Settings"]);
-    await expect(top(page).getByRole("link", { name: "Gigs" })).toHaveAttribute("aria-current", "page");
+    await expect(top(page).getByRole("link")).toHaveText(["Home", "Bookings", "Earnings", "Invoices", "Quotes", "Clients", "Services"]);
+    await expect(top(page).getByRole("link", { name: "Earnings" })).toHaveAttribute("aria-current", "page");
     await expect(top(page).getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current", "page");
     await expect(bottom(page)).toBeHidden();
-    await expect(more(page)).toBeHidden();
+    await expect(page.getByTestId("nav-more")).toHaveCount(0);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
+    // desktop shows the Ask label next to its icon; the gear sits on the right
+    await expect(ask(page).getByText("Ask", { exact: true })).toBeVisible();
+    await expect(gear(page)).toBeVisible();
     await top(page).getByRole("link", { name: "Bookings" }).click();
     await expect(page).toHaveURL(/\/bookings$/);
+    await expect(top(page).getByRole("link", { name: "Bookings" })).toHaveAttribute("aria-current", "page");
     await page.goto("/");
     await expect(top(page).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Log out" })).toHaveCount(0); // moved to Settings
   });
 
-  test("1024px (lg): top bar already shows, no overflow in the header", async ({ page }) => {
+  test("1280px: Invoices and Quotes are separate top-bar entries and highlight independently", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/quotes");
+    await expect(top(page).getByRole("link", { name: "Quotes" })).toHaveAttribute("aria-current", "page");
+    await expect(top(page).getByRole("link", { name: "Invoices" })).not.toHaveAttribute("aria-current", "page");
+    await page.goto("/invoices");
+    await expect(top(page).getByRole("link", { name: "Invoices" })).toHaveAttribute("aria-current", "page");
+    await expect(top(page).getByRole("link", { name: "Quotes" })).not.toHaveAttribute("aria-current", "page");
+    await page.goto("/catalog");
+    await expect(top(page).getByRole("link", { name: "Services" })).toHaveAttribute("aria-current", "page");
+  });
+
+  test("1024px (lg): top bar already shows with Ask + gear, no overflow in the header", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto("/");
     await expect(top(page)).toBeVisible();
     await expect(bottom(page)).toBeHidden();
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     const links = await top(page).getByRole("link").all();
-    const right = (await top(page).boundingBox())!;
-    expect(right.x + right.width).toBeLessThanOrEqual(1024);
+    expect(links).toHaveLength(7);
     for (const l of links) { const b = (await l.boundingBox())!; expect(b.x + b.width).toBeLessThanOrEqual(1024); }
-    await expect(page.getByRole("button", { name: "Log out" })).toBeInViewport();
+    await expect(ask(page)).toBeInViewport({ ratio: 1 });
+    await expect(gear(page)).toBeInViewport({ ratio: 1 });
+    // the nav must not run into the Ask button
+    const lastLink = (await links[links.length - 1].boundingBox())!;
+    const askBox = (await ask(page).boundingBox())!;
+    expect(lastLink.x + lastLink.width).toBeLessThanOrEqual(askBox.x);
   });
 
   test("1023px: bottom bar", async ({ page }) => {
@@ -200,39 +184,32 @@ test.describe("breakpoints", () => {
     await page.goto("/");
     await expect(bottom(page)).toBeVisible();
     await expect(top(page)).toBeHidden();
+    await expect(bottom(page).getByRole("link")).toHaveCount(5);
+    await expect(ask(page).getByText("Ask", { exact: true })).toBeHidden();
   });
 
-  test("800px (tablet): bottom bar with More, top bar hidden, content not covered, sheet works", async ({ page }) => {
+  test("800px (tablet): bottom bar, top bar hidden, content not covered", async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 900 });
     await page.goto("/gigs/new");
     await hideDevOverlay(page);
     await expect(bottom(page)).toBeVisible();
     await expect(top(page)).toBeHidden();
-    await expect(more(page)).toBeVisible();
+    await expect(bottom(page).getByRole("link")).toHaveText(TABS);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     const save = (await page.getByTestId("gig-save").boundingBox())!;
     const nav = (await bottom(page).boundingBox())!;
     expect(save.y + save.height).toBeLessThanOrEqual(nav.y + 1);
-    await more(page).click();
-    await expect(sheet(page)).toBeVisible();
-    await page.getByTestId("nav-more-settings").click();
+    await gear(page).click();
     await expect(page).toHaveURL(/\/settings$/);
-    // the sheet is a full-width bottom sheet but stays within the viewport
-    await hideDevOverlay(page);
-    await more(page).click();
-    const b = (await sheet(page).boundingBox())!;
-    expect(b.x + b.width).toBeLessThanOrEqual(800.5);
-    await page.keyboard.press("Escape");
   });
 
-  test("resizing from phone to desktop while the sheet is open hides it", async ({ page }) => {
+  test("resizing from phone to desktop swaps the bottom bar for the top bar", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/clients");
-    await hideDevOverlay(page);
-    await more(page).click();
-    await expect(sheet(page)).toBeVisible();
+    await expect(bottom(page)).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 800 });
-    await expect(sheet(page)).toBeHidden();
+    await expect(bottom(page)).toBeHidden();
+    await expect(top(page)).toBeVisible();
   });
 });

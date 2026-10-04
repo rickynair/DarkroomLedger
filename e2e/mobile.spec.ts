@@ -1,8 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { uid } from "./helpers";
 import { createClient, deleteDoc, fillItem, hydrated, kl, openNewDoc, quickInvoice } from "./docs";
+import { createBooking, deleteBooking } from "./bk";
+import { sql } from "./dbx";
 
-const PAGES = ["/clients", "/clients/new", "/catalog", "/catalog/terms", "/settings"];
+const PAGES = ["/", "/clients", "/clients/new", "/catalog", "/catalog/terms", "/settings", "/earnings", "/earnings?view=year", "/bookings", "/bookings?tab=freelance", "/gigs/new"];
 
 test.describe("mobile 390px", () => {
   test.use({ viewport: { width: 390, height: 844 } });
@@ -146,7 +148,7 @@ test.describe("mobile 390px core flows", () => {
     await expect(page.getByTestId("doc-save")).toBeInViewport();
   });
 
-  test("nav labels: Home instead of Dashboard, 5 tabs + More, all destinations reachable", async ({ page }) => {
+  test("nav labels: Home instead of Dashboard, exactly 5 tabs (no More), all destinations reachable", async ({ page }) => {
     await page.goto("/invoices");
     // Next's dev-only indicator sits over the first tab; hide it so clicks reach the app.
     const hideDev = () => page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
@@ -154,21 +156,23 @@ test.describe("mobile 390px core flows", () => {
     const bottom = page.locator("nav.fixed");
     await expect(bottom.getByText("Home", { exact: true })).toBeVisible();
     await expect(bottom.getByText("Dashboard", { exact: true })).toHaveCount(0);
-    await expect(bottom.locator("svg")).toHaveCount(4 + 1); // 4 link tabs + More
-    await expect(bottom.getByRole("link")).toHaveCount(4);
-    for (const [label, url] of [["Bookings", /\/bookings$/], ["Clients", /\/clients$/], ["Invoices", /\/invoices$/], ["Home", /localhost:3100\/$/]] as const) {
+    await expect(bottom.getByText("More", { exact: true })).toHaveCount(0);
+    await expect(bottom.locator("svg")).toHaveCount(5);
+    await expect(bottom.getByRole("link")).toHaveText(["Home", "Bookings", "Earnings", "Invoices", "Clients"]);
+    for (const [label, url] of [["Bookings", /\/bookings$/], ["Earnings", /\/earnings$/], ["Clients", /\/clients$/], ["Invoices", /\/invoices$/], ["Home", /localhost:3100\/$/]] as const) {
       await bottom.getByRole("link", { name: label }).click();
       await expect(page).toHaveURL(url);
       await hideDev();
       await expect(bottom.getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
     }
-    for (const [id, url] of [["quotes", /\/quotes$/], ["services", /\/catalog$/], ["gigs", /\/gigs$/], ["settings", /\/settings$/]] as const) {
-      await page.getByTestId("nav-more").click();
-      await page.getByTestId(`nav-more-${id}`).click();
+    // Quotes and Services moved to Home tiles, Settings to the header gear
+    for (const [tile, url] of [["quotes", /\/quotes$/], ["services", /\/catalog$/]] as const) {
+      await page.goto("/");
+      await page.getByTestId(`tile-${tile}`).click();
       await expect(page).toHaveURL(url);
-      await expect(page.getByTestId("nav-more-sheet")).toHaveCount(0);
-      await hideDev();
     }
+    await page.getByTestId("settings-gear").click();
+    await expect(page).toHaveURL(/\/settings$/);
   });
 
   test("payment form usable on mobile", async ({ page }) => {
@@ -186,15 +190,37 @@ test.describe("mobile 390px core flows", () => {
 });
 
 // Separate (non-serial) so a failure here does not hide the other checks above.
-test.describe("mobile dashboard", () => {
+test.describe("mobile home", () => {
   test.use({ viewport: { width: 390, height: 844 } });
-  test("no horizontal overflow on / with a long couple name", async ({ page }) => {
+  test("no horizontal overflow on / with an overdue invoice, a late booking and a big amount", async ({ page }) => {
     const c = await createClient(page, { name: "Muhammad Aiman bin Abdullah " + Date.now(), name2: "Nur Aisyah binti Rahman" });
-    const inv = await quickInvoice(page, { client: c.label, rate: 100, events: [{ label: "Nikah", date: kl(5), venue: "Masjid" }] });
+    const inv = await quickInvoice(page, { client: c.label, rate: 987654.32 });
+    await page.getByTestId("doc-edit").click();
+    await page.getByTestId("doc-issue-date").fill(kl(-20));
+    await page.getByTestId("doc-due-date").fill(kl(-5));
+    await page.getByTestId("doc-save").click();
+    await page.waitForURL(new RegExp(`/invoices/${inv.id}$`));
+    await page.getByTestId("doc-mark-sent").click();
+    await expect(page.getByTestId("doc-status")).toHaveText("Overdue");
+    const bk = await createBooking(page, { title: "Late mobile " + Date.now(), status: "confirmed", dueDate: kl(-2) });
     await page.goto("/");
-    await expect(page.getByTestId(`invoice-row-${inv.id}`)).toBeVisible();
+    await expect(page.getByTestId("home-overdue")).toBeVisible();
+    await expect(page.getByTestId("tile-invoices-badge")).toBeVisible();
+    await expect(page.getByTestId("tile-bookings-badge")).toBeVisible();
     const o = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(o).toBeLessThanOrEqual(0);
-    await deleteDoc(page, "invoice", inv.id);
+    // tiles stay inside the viewport and are comfortably tappable; the New invoice button is not hidden behind the bar
+    for (const id of ["bookings", "earnings", "invoices", "quotes", "clients", "services"]) {
+      const b = (await page.getByTestId(`tile-${id}`).boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width).toBeLessThanOrEqual(390.5);
+      expect(b.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const btn = (await page.getByTestId("new-invoice").boundingBox())!;
+    const nav = (await page.locator("nav.fixed").boundingBox())!;
+    expect(btn.y + btn.height).toBeLessThanOrEqual(nav.y + 1);
+    await deleteBooking(page, bk);
+    await sql("delete from documents where id = $1", [inv.id]); // sent invoices cannot be deleted in the UI; keep shared data tidy
   });
 });

@@ -108,6 +108,13 @@ test("booking validation: title required, end after start, values kept", async (
   await deleteBooking(page, Number(page.url().match(/(\d+)$/)![1]));
 });
 
+/** The status/category selects live in a collapsed "Filters" disclosure. */
+async function openFilters(page: import("@playwright/test").Page) {
+  const open = await page.getByTestId("booking-filters").evaluate((s) => (s.parentElement as HTMLDetailsElement).open);
+  if (!open) await page.getByTestId("booking-filters").click();
+  await expect(page.getByTestId("booking-filter-status")).toBeVisible();
+}
+
 test("booking list: search, status and category filters, empty state", async ({ page }) => {
   const tag = uid("Filt");
   const a = await createClient(page, { name: uid("FiltA"), name2: "", company: `Co${Date.now()}` });
@@ -116,7 +123,7 @@ test("booking list: search, status and category filters, empty state", async ({ 
   const id2 = await createBooking(page, { title: `${tag} beta`, client: b.label, category: "Corporate Events", status: "shot" });
   await page.goto("/bookings");
   await page.getByTestId("booking-search").fill(tag);
-  await page.getByRole("button", { name: "Filter" }).click();
+  await page.getByRole("button", { name: "Search" }).click();
   await expect(page.getByTestId(`booking-card-${id1}`)).toBeVisible();
   await expect(page.getByTestId(`booking-card-${id2}`)).toBeVisible();
   // by client name, second name and company, case-insensitive
@@ -129,22 +136,32 @@ test("booking list: search, status and category filters, empty state", async ({ 
   await expect(page.getByTestId(`booking-card-${id1}`)).toBeVisible();
   // status filter through the UI
   await page.goto(`/bookings?q=${encodeURIComponent(tag)}`);
+  await expect(page.getByTestId("booking-filter-status")).toBeHidden(); // collapsed by default
+  await openFilters(page);
   await page.getByTestId("booking-filter-status").selectOption("shot");
-  await page.getByRole("button", { name: "Filter" }).click();
+  await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByTestId(`booking-card-${id2}`)).toBeVisible();
   await expect(page.getByTestId(`booking-card-${id1}`)).toHaveCount(0);
+  // an active filter keeps the disclosure open, says so in its label, and keeps its value
+  await expect(page.getByTestId("booking-filters")).toContainText("(on)");
+  await expect(page.getByTestId("booking-filter-status")).toBeVisible();
   await expect(page.getByTestId("booking-filter-status")).toHaveValue("shot");
   await expect(page.getByTestId("booking-search")).toHaveValue(tag);
   // category filter
   await page.getByTestId("booking-filter-status").selectOption("");
   await page.getByTestId("booking-filter-category").selectOption({ label: "Wedding Photography" });
-  await page.getByRole("button", { name: "Filter" }).click();
+  await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByTestId(`booking-card-${id1}`)).toBeVisible();
   await expect(page.getByTestId(`booking-card-${id2}`)).toHaveCount(0);
   // combined mismatch -> empty
+  await openFilters(page);
   await page.getByTestId("booking-filter-status").selectOption("shot");
-  await page.getByRole("button", { name: "Filter" }).click();
+  await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByTestId("bookings-empty")).toContainText("No bookings match");
+  // Clear filters resets everything
+  await page.getByTestId("booking-clear").click();
+  await expect(page).toHaveURL(/\/bookings$/);
+  await expect(page.getByTestId("booking-search")).toHaveValue("");
   // wildcard characters are literal
   await page.goto("/bookings?q=%25_%25");
   await expect(page.getByTestId("bookings-empty")).toBeVisible();
@@ -196,8 +213,8 @@ test("booking -> new invoice prefilled; financials n/m follow draft, sent, paid;
   await expect(page.getByTestId("booking-balance")).toHaveText(fmt(600));
   // list card shows invoiced / paid and balance
   await page.goto(`/bookings?q=${encodeURIComponent(title)}`);
-  await expect(page.getByTestId(`booking-card-${id}`)).toContainText(`${fmt(1000)} / ${fmt(400)}`);
-  await expect(page.getByTestId(`booking-card-${id}`)).toContainText(fmt(600));
+  // (compact rows show only what is left to collect; invoiced / paid are on the booking page, checked above)
+  await expect(page.getByTestId(`booking-card-${id}`)).toContainText(`${fmt(600)} to collect`);
 
   // quote for the booking: prefilled too, and never counted
   await page.goto(`/bookings/${id}`);

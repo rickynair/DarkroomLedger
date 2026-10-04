@@ -9,7 +9,8 @@ const row = (p: Page, name: string) =>
 const rowId = async (p: Page, name: string) => Number((await row(p, name).getAttribute("data-testid"))!.replace("category-row-", ""));
 const tabs = (p: Page) => p.locator('nav[aria-label="Categories"] a').allInnerTexts();
 const tabNames = async (p: Page) => (await tabs(p)).map((t) => t.trim());
-const opts = (l: import("@playwright/test").Locator) => l.locator("option").allInnerTexts();
+// textContent, not innerText: the Bookings filter selects sit in a collapsed <details>, where innerText is empty
+const opts = (l: import("@playwright/test").Locator) => l.locator("option").evaluateAll((os) => os.map((o) => o.textContent ?? ""));
 
 async function addCategory(p: Page, name: string) {
   await p.goto(MANAGE);
@@ -87,8 +88,7 @@ test("add category: appears in tabs, pickers; duplicate / blank / long names rej
   expect(await opts(page.getByTestId("booking-category"))).toContain(name);
   await page.goto("/bookings");
   expect(await opts(page.getByTestId("booking-filter-category"))).toContain(name);
-  await page.goto("/");
-  expect(await opts(page.getByTestId("filter-category"))).toContain(name);
+  // (the Home dashboard category filter no longer exists; the Bookings filter above is the remaining list filter)
 
   // duplicate (case-insensitive) rejected, name kept in the input
   await page.goto(MANAGE);
@@ -156,7 +156,8 @@ test("reorder: up/down change tab order and picker order; ends are disabled", as
   expect(after[before.length - 1]).toBe(before[before.length - 2]);
   await page.goto("/bookings/new");
   const picker = (await opts(page.getByTestId("booking-category"))).slice(1).map((t) => t.trim());
-  expect(picker.indexOf(name)).toBe(after.indexOf(name));
+  // same relative order (hidden categories are in the tabs but not in the picker, so compare only the common ones)
+  expect(picker.filter((n) => after.includes(n)).indexOf(name)).toBe(after.filter((n) => picker.includes(n)).indexOf(name));
   await page.goto(MANAGE);
   await page.getByTestId(`category-down-${id}`).click();
   await expect.poll(() => tabNames(page)).toEqual(before);
@@ -200,8 +201,6 @@ test("hide: gone from pickers, still visible to manage; documents and bookings k
   expect(await opts(page.getByTestId("booking-category"))).not.toContain(name);
   await page.goto("/bookings");
   expect(await opts(page.getByTestId("booking-filter-category"))).not.toContain(name);
-  await page.goto("/");
-  expect(await opts(page.getByTestId("filter-category"))).not.toContain(name);
   // the settings screen still lists it
   await page.goto(MANAGE);
   await expect(row(page, name)).toHaveCount(1);
