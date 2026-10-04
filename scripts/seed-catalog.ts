@@ -73,6 +73,31 @@ const DATA: Record<string, Cat> = {
     ],
     addons: [["Extra hour", 250], ["Backstage coverage", 300], ["Photo prints set", 150], express, travel],
   },
+  corporate: {
+    pkgs: [
+      ["Half-day Event Coverage", 1800, ["4 hours coverage", "1 photographer", "150 edited photos", "Online gallery", "5 working days delivery"]],
+      ["Full-day Conference", 3800, ["8 hours coverage", "2 photographers", "400 edited photos", "Speaker, audience and networking shots", "Online gallery"]],
+      ["Corporate Headshots / Portrait Day", 2200, ["Up to 4 hours on-site studio setup", "Up to 25 staff headshots", "1 retouched photo per person", "Online gallery"]],
+    ],
+    units: [
+      ["Headshot", 90, "per headshot", "Retouched professional portrait"],
+      ["Additional edited photo", 12, "per edited photo"],
+      ["Additional coverage", 350, "per hour"],
+    ],
+    addons: [["Extra hour", 350], ["Second photographer", 600], ["Same-day express edits", 400, "20 edited photos delivered within the event day"], ["Videography teaser", 1200, "60-second highlight reel"], travel],
+  },
+  award: {
+    pkgs: [
+      ["Awards Night Standard", 2800, ["5 hours coverage", "1 photographer", "250 edited photos", "Stage and winner shots", "Online gallery"]],
+      ["Gala Premium", 5500, ["7 hours coverage", "2 photographers", "450 edited photos", "Red-carpet arrivals", "Stage and winner shots", "Table group shots", "Online gallery", "Prints (20 x 5R)"]],
+      ["Highlights Express", 1500, ["2 hours coverage", "1 photographer", "80 edited photos", "Key moments and winners", "Delivery within 48 hours"]],
+    ],
+    units: [
+      ["Table portrait", 40, "per table", "Group photo per table"],
+      ["Additional edited photo", 12, "per edited photo"],
+    ],
+    addons: [["Second photographer", 600], ["Same-night photo slideshow", 500, "Slideshow screened during the event"], ["Photo prints set", 200], travel],
+  },
 };
 
 async function main() {
@@ -82,17 +107,14 @@ async function main() {
   const c = new Client({ connectionString: url, ssl: local ? false : { rejectUnauthorized: false } });
   await c.connect();
   try {
-    const count = Number((await c.query("select count(*) from catalog_items")).rows[0].count);
-    if (count > 0) {
-      console.log(`catalog_items already has ${count} rows; skipping seed.`);
-      return;
-    }
     const cats = (await c.query("select id, slug from categories")).rows as { id: number; slug: string }[];
     await c.query("begin");
     let n = 0;
     for (const cat of cats) {
       const d = DATA[cat.slug];
       if (!d) continue;
+      const has = Number((await c.query("select count(*) from catalog_items where category_id=$1", [cat.id])).rows[0].count);
+      if (has > 0) continue; // never touch categories that already have items
       const ins = async (kind: string, name: string, price: number, desc: string, unit: string | null, inc: string[], sort: number) => {
         await c.query(
           `insert into catalog_items (category_id, kind, name, description, price, unit_label, inclusions, sort)
@@ -106,7 +128,7 @@ async function main() {
       for (const [i, a] of d.addons.entries()) await ins("addon", a[0], a[1], a[2] ?? "", null, [], i);
     }
     await c.query("commit");
-    console.log(`Seeded ${n} catalog items.`);
+    console.log(n ? `Seeded ${n} catalog items.` : "Nothing to seed: every sample category already has items.");
   } catch (e) {
     await c.query("rollback").catch(() => {});
     throw e;

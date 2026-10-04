@@ -108,6 +108,7 @@ const money = (label: string) => z.coerce.number({ error: `${label} must be a nu
 export const documentInputSchema = z.object({
   clientId: z.number().int().positive().nullable().optional().transform((v) => v ?? null),
   categoryId: z.number().int().positive().nullable().optional().transform((v) => v ?? null),
+  bookingId: z.number().int().positive().nullable().optional().transform((v) => v ?? null),
   issueDate: dateStr,
   dueDate: optDate,
   events: z
@@ -129,6 +130,7 @@ export const documentInputSchema = z.object({
         rate: money("Rate").min(0, "Rate cannot be negative"),
         inclusions: z.array(z.string().trim().max(300)).max(60).default([]),
         catalogItemId: z.number().int().positive().nullable().optional().transform((v) => v ?? null),
+        customised: z.boolean().optional().default(false),
       }),
     )
     .min(1, "Add at least one line item")
@@ -161,12 +163,13 @@ const FIELD_LABEL: Record<string, string> = {
   label: "label", eventDate: "date", startTime: "start time", endTime: "end time", venue: "venue",
   description: "description", qty: "quantity", rate: "rate", inclusions: "inclusions",
   amountValue: "amount", amountType: "amount type",
+  crew: "crew", title: "title", status: "status", amendmentRounds: "amendment rounds", dueTime: "due time (AM/PM)", bookingId: "booking",
 };
 const DATE_FIELDS = new Set(["issueDate", "dueDate", "eventDate"]);
 const TIME_FIELDS = new Set(["startTime", "endTime"]);
 
 /** Turn a zod issue into a short, human message (no raw paths or zod wording). */
-function friendlyIssue(issue: z.core.$ZodIssue): string {
+export function friendlyIssue(issue: z.core.$ZodIssue): string {
   const i = issue as unknown as {
     code: string; path: (string | number)[]; origin?: string; maximum?: number | bigint;
     minimum?: number | bigint; inclusive?: boolean; format?: string;
@@ -238,6 +241,7 @@ type DocRow = {
   status: string;
   client_id: number | null;
   category_id: number | null;
+  booking_id: number | null;
   issue_date: string;
   due_date: string | null;
   discount_type: "percent" | "amount";
@@ -250,13 +254,13 @@ type DocRow = {
   converted_to_id: number | null;
   created_at: Date;
 };
-type ItemRow = { id: number; document_id: number; position: number; description: string; qty: string; rate: string; inclusions: unknown; catalog_item_id: number | null };
+type ItemRow = { id: number; document_id: number; position: number; description: string; qty: string; rate: string; inclusions: unknown; catalog_item_id: number | null; customised: boolean };
 type StageRowDb = { id: number; document_id: number; position: number; label: string; amount_type: "percent" | "amount"; amount_value: string; due_date: string | null; issued: boolean };
 type PaymentRowDb = { id: number; document_id: number; stage_id: number | null; paid_date: string; amount: string; method: string; note: string };
 type EventRowDb = { id: number; document_id: number; label: string; event_date: string; start_time: string | null; end_time: string | null; venue: string };
 
 export type DocEvent = { id: number; label: string; eventDate: string; startTime: string | null; endTime: string | null; venue: string };
-export type DocItem = { id: number; position: number; description: string; qty: number; rate: number; amount: number; inclusions: string[]; catalogItemId: number | null };
+export type DocItem = { id: number; position: number; description: string; qty: number; rate: number; amount: number; inclusions: string[]; catalogItemId: number | null; customised: boolean };
 export type DocStage = {
   id: number; position: number; label: string; amountType: "percent" | "amount"; amountValue: number;
   dueDate: string | null; issued: boolean; amount: number; paid: number; outstanding: number;
@@ -268,7 +272,7 @@ const mapItem = (r: ItemRow): DocItem => ({
   id: r.id, position: r.position, description: r.description, qty: num(r.qty), rate: num(r.rate),
   amount: round2(num(r.qty) * num(r.rate)),
   inclusions: Array.isArray(r.inclusions) ? (r.inclusions as unknown[]).map(String) : [],
-  catalogItemId: r.catalog_item_id,
+  catalogItemId: r.catalog_item_id, customised: r.customised,
 });
 
 function summarize(d: DocRow, itemRows: ItemRow[], stageRows: StageRowDb[], payRows: PaymentRowDb[]) {
@@ -308,6 +312,7 @@ export type DocumentFull = ReturnType<typeof summarize> & {
   id: number; docType: DocType; number: string; storedStatus: string;
   clientId: number | null; client: Client | null; clientName: string;
   categoryId: number | null; categoryName: string | null;
+  bookingId: number | null; bookingTitle: string | null;
   issueDate: string; dueDate: string | null;
   discountType: "percent" | "amount"; discountValue: number; taxEnabled: boolean; taxRate: number;
   notes: string; termsText: string;
@@ -320,7 +325,7 @@ export async function getDocument(id: number): Promise<DocumentFull | null> {
   if (!Number.isInteger(id)) return null;
   const d = await queryOne<DocRow>("select * from documents where id = $1", [id]);
   if (!d) return null;
-  const [itemRows, stageRows, payRows, eventRows, client, cat, links] = await Promise.all([
+  const [itemRows, stageRows, payRows, eventRows, client, cat, links, booking] = await Promise.all([
     query<ItemRow>("select * from document_items where document_id = $1 order by position, id", [id]),
     query<StageRowDb>("select * from payment_stages where document_id = $1 order by position, id", [id]),
     query<PaymentRowDb>("select * from payments where document_id = $1 order by paid_date, id", [id]),
@@ -332,6 +337,7 @@ export async function getDocument(id: number): Promise<DocumentFull | null> {
     query<{ id: number; number: string }>("select id, number from documents where id = any($1::int[])", [
       [d.converted_from_id, d.converted_to_id].filter((x): x is number => x != null),
     ]),
+    d.booking_id ? queryOne<{ title: string }>("select title from bookings where id = $1", [d.booking_id]) : Promise.resolve(null),
   ]);
   const s = summarize(d, itemRows, stageRows, payRows);
   return {
@@ -339,6 +345,7 @@ export async function getDocument(id: number): Promise<DocumentFull | null> {
     id: d.id, docType: d.doc_type, number: d.number, storedStatus: d.status,
     clientId: d.client_id, client, clientName: client ? clientDisplayName(client) : "",
     categoryId: d.category_id, categoryName: cat?.name ?? null,
+    bookingId: d.booking_id, bookingTitle: booking?.title ?? null,
     issueDate: d.issue_date, dueDate: d.due_date,
     discountType: d.discount_type, discountValue: num(d.discount_value),
     taxEnabled: d.tax_enabled, taxRate: num(d.tax_rate), notes: d.notes, termsText: d.terms_text,
@@ -353,6 +360,7 @@ export async function getDocument(id: number): Promise<DocumentFull | null> {
 }
 
 export type DocumentListRow = {
+  bookingId: number | null;
   id: number; docType: DocType; number: string; storedStatus: string; status: string;
   clientId: number | null; clientName: string; categoryId: number | null; categoryName: string | null;
   issueDate: string; dueDate: string | null; nextDue: string | null;
@@ -360,14 +368,20 @@ export type DocumentListRow = {
 };
 
 export async function listDocuments(opts: {
-  type: DocType;
+  type?: DocType;
   categoryId?: number | null;
+  bookingIds?: number[];
   status?: string | null;
   search?: string | null;
   clientId?: number | null;
 }): Promise<DocumentListRow[]> {
-  const params: unknown[] = [opts.type];
-  let where = "d.doc_type = $1";
+  const params: unknown[] = [];
+  let where = "true";
+  if (opts.type) { params.push(opts.type); where += ` and d.doc_type = $${params.length}`; }
+  if (opts.bookingIds) {
+    if (!opts.bookingIds.length) return [];
+    params.push(opts.bookingIds); where += ` and d.booking_id = any($${params.length}::int[])`;
+  }
   if (opts.categoryId) { params.push(opts.categoryId); where += ` and d.category_id = $${params.length}`; }
   if (opts.clientId) { params.push(opts.clientId); where += ` and d.client_id = $${params.length}`; }
   const q = opts.search?.trim();
@@ -400,7 +414,7 @@ export async function listDocuments(opts: {
     const s = summarize(d, gi.get(d.id) ?? [], gs.get(d.id) ?? [], gp.get(d.id) ?? []);
     if (want && s.status.toLowerCase() !== want) continue;
     out.push({
-      id: d.id, docType: d.doc_type, number: d.number, storedStatus: d.status, status: s.status,
+      bookingId: d.booking_id, id: d.id, docType: d.doc_type, number: d.number, storedStatus: d.status, status: s.status,
       clientId: d.client_id, clientName: d.c_name ? clientDisplayName({ name: d.c_name, name2: d.c_name2 }) : "",
       categoryId: d.category_id, categoryName: d.category_name,
       issueDate: d.issue_date, dueDate: d.due_date, nextDue: s.nextDue,
@@ -447,8 +461,8 @@ async function insertChildren(c: PoolClient, docId: number, d: Pick<DocumentInpu
   let pos = 0;
   for (const it of d.items)
     await c.query(
-      "insert into document_items (document_id, position, description, qty, rate, inclusions, catalog_item_id) values ($1,$2,$3,$4,$5,$6::jsonb,$7)",
-      [docId, pos++, it.description, it.qty, it.rate, JSON.stringify(it.inclusions.filter(Boolean)), it.catalogItemId],
+      "insert into document_items (document_id, position, description, qty, rate, inclusions, catalog_item_id, customised) values ($1,$2,$3,$4,$5,$6::jsonb,$7,$8)",
+      [docId, pos++, it.description, it.qty, it.rate, JSON.stringify(it.inclusions.filter(Boolean)), it.catalogItemId, it.customised],
     );
 }
 
@@ -466,15 +480,19 @@ export async function saveDocument(type: DocType, id: number | null, raw: unknow
   });
   const stages = type === "invoice" ? d.stages : [];
   return tx(async (c) => {
+    if (d.bookingId != null) {
+      const b = await c.query("select 1 from bookings where id = $1", [d.bookingId]);
+      if (!b.rowCount) throw new DocError("That booking no longer exists.");
+    }
     let docId = id;
     let number: string;
     if (docId == null) {
       number = await nextNumber(c, type);
       const r = await c.query<{ id: number }>(
         `insert into documents (doc_type, number, status, client_id, category_id, issue_date, due_date,
-           discount_type, discount_value, tax_enabled, tax_rate, notes, terms_text)
-         values ($1,$2,'draft',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id`,
-        [type, number, d.clientId, d.categoryId, d.issueDate, d.dueDate, d.discountType, d.discountValue, d.taxEnabled, d.taxRate, d.notes, d.termsText],
+           discount_type, discount_value, tax_enabled, tax_rate, notes, terms_text, booking_id)
+         values ($1,$2,'draft',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning id`,
+        [type, number, d.clientId, d.categoryId, d.issueDate, d.dueDate, d.discountType, d.discountValue, d.taxEnabled, d.taxRate, d.notes, d.termsText, d.bookingId],
       );
       docId = r.rows[0].id;
     } else {
@@ -495,8 +513,8 @@ export async function saveDocument(type: DocType, id: number | null, raw: unknow
       }
       await c.query(
         `update documents set client_id=$2, category_id=$3, issue_date=$4, due_date=$5, discount_type=$6,
-           discount_value=$7, tax_enabled=$8, tax_rate=$9, notes=$10, terms_text=$11 where id=$1`,
-        [docId, d.clientId, d.categoryId, d.issueDate, d.dueDate, d.discountType, d.discountValue, d.taxEnabled, d.taxRate, d.notes, d.termsText],
+           discount_value=$7, tax_enabled=$8, tax_rate=$9, notes=$10, terms_text=$11, booking_id=$12 where id=$1`,
+        [docId, d.clientId, d.categoryId, d.issueDate, d.dueDate, d.discountType, d.discountValue, d.taxEnabled, d.taxRate, d.notes, d.termsText, d.bookingId],
       );
       await c.query("delete from document_events where document_id = $1", [docId]);
       await c.query("delete from document_items where document_id = $1", [docId]);
@@ -630,13 +648,14 @@ export async function convertQuoteToInvoice(quoteId: number): Promise<number> {
     if (!q || q.doc_type !== "quote") throw new DocError("Quote not found.");
     if (q.status === "converted" || q.converted_to_id) throw new DocError("This quote has already been converted to an invoice.");
     if (q.status === "declined") throw new DocError("A declined quote can't be converted. Reopen it first.");
+    const bookingId = q.booking_id ?? (await createBookingForDocument(c, q));
     const number = await nextNumber(c, "invoice");
     const today = todayStr();
     const ins = await c.query<{ id: number }>(
       `insert into documents (doc_type, number, status, client_id, category_id, issue_date, due_date,
-         discount_type, discount_value, tax_enabled, tax_rate, notes, terms_text, converted_from_id)
-       values ('invoice',$1,'draft',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id`,
-      [number, q.client_id, q.category_id, today, addDaysStr(today, 14), q.discount_type, q.discount_value, q.tax_enabled, q.tax_rate, q.notes, q.terms_text, quoteId],
+         discount_type, discount_value, tax_enabled, tax_rate, notes, terms_text, converted_from_id, booking_id)
+       values ('invoice',$1,'draft',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning id`,
+      [number, q.client_id, q.category_id, today, addDaysStr(today, 14), q.discount_type, q.discount_value, q.tax_enabled, q.tax_rate, q.notes, q.terms_text, quoteId, bookingId],
     );
     const newId = ins.rows[0].id;
     await c.query(
@@ -645,11 +664,50 @@ export async function convertQuoteToInvoice(quoteId: number): Promise<number> {
       [newId, quoteId],
     );
     await c.query(
-      `insert into document_items (document_id, position, description, qty, rate, inclusions, catalog_item_id)
-       select $1, position, description, qty, rate, inclusions, catalog_item_id from document_items where document_id = $2`,
+      `insert into document_items (document_id, position, description, qty, rate, inclusions, catalog_item_id, customised)
+       select $1, position, description, qty, rate, inclusions, catalog_item_id, customised from document_items where document_id = $2`,
       [newId, quoteId],
     );
     await c.query("update documents set status = 'converted', converted_to_id = $2 where id = $1", [quoteId, newId]);
     return newId;
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Bookings link                                                       */
+/* ------------------------------------------------------------------ */
+
+/** Creates a booking from a document row (client, category, events) and links the document. Runs on the caller's tx. */
+async function createBookingForDocument(c: PoolClient, d: { id: number; client_id: number | null; category_id: number | null }): Promise<number> {
+  const cl = d.client_id
+    ? (await c.query<{ name: string; name2: string | null }>("select name, name2 from clients where id = $1", [d.client_id])).rows[0]
+    : null;
+  const cat = d.category_id
+    ? (await c.query<{ name: string }>("select name from categories where id = $1", [d.category_id])).rows[0]
+    : null;
+  const title = [cl ? clientDisplayName(cl) : "", cat?.name ?? ""].filter(Boolean).join(" - ") || "New booking";
+  const b = await c.query<{ id: number }>(
+    "insert into bookings (client_id, category_id, title, status) values ($1,$2,$3,'confirmed') returning id",
+    [d.client_id, d.category_id, title],
+  );
+  const bid = b.rows[0].id;
+  await c.query(
+    `insert into booking_events (booking_id, position, label, event_date, start_time, end_time, venue)
+     select $1, row_number() over (order by event_date, id) - 1, label, event_date, start_time, end_time, venue
+     from document_events where document_id = $2`,
+    [bid, d.id],
+  );
+  await c.query("update documents set booking_id = $2 where id = $1", [d.id, bid]);
+  return bid;
+}
+
+/** "Create booking from this invoice/quote": returns the new booking id. */
+export async function createBookingFromDocument(docId: number): Promise<number> {
+  return tx(async (c) => {
+    const r = await c.query<DocRow>("select * from documents where id = $1 for update", [docId]);
+    const d = r.rows[0];
+    if (!d) throw new DocError("Document not found.");
+    if (d.booking_id) throw new DocError("This document already belongs to a booking.");
+    return createBookingForDocument(c, d);
   });
 }

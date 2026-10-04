@@ -115,3 +115,98 @@ export async function saveTerms(formData: FormData) {
   revalidatePath("/catalog/terms");
   redirect(`/catalog/terms?cat=${encodeURIComponent(slug)}&saved=1`);
 }
+
+/* ---------------------------- categories ---------------------------- */
+
+const slugify = (s: string) =>
+  s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "category";
+
+function manageUrl(params: Record<string, string>) {
+  const q = new URLSearchParams({ manage: "1", ...params });
+  return `/catalog?${q.toString()}`;
+}
+
+const CatName = z.string().trim().min(1, "Category name is required").max(60, "Category name is too long (max 60 characters)");
+
+async function normalizeSort(order: number[]) {
+  for (let i = 0; i < order.length; i++) await query("update categories set sort=$1 where id=$2", [i + 1, order[i]]);
+}
+
+export async function addCategory(formData: FormData) {
+  await requireSession();
+  const parsed = CatName.safeParse(formData.get("name"));
+  if (!parsed.success) redirect(manageUrl({ error: parsed.error.issues[0].message }));
+  const name = parsed.data;
+  const dup = await queryOne("select 1 from categories where lower(name) = lower($1)", [name]);
+  if (dup) redirect(manageUrl({ error: `A category named "${name}" already exists`, name }));
+  const base = slugify(name);
+  let slug = base;
+  for (let n = 2; await queryOne("select 1 from categories where slug=$1", [slug]); n++) slug = `${base}-${n}`;
+  const row = await queryOne<{ id: number }>(
+    `insert into categories (slug, name, sort, active)
+     values ($1,$2,coalesce((select max(sort)+1 from categories),1),true) returning id`,
+    [slug, name],
+  );
+  await query(
+    `insert into terms (category_id, body)
+     select $1, coalesce((select body from terms t join categories c on c.id=t.category_id where c.slug='wedding'), '')
+     on conflict do nothing`,
+    [row!.id],
+  );
+  revalidatePath("/", "layout");
+  redirect(manageUrl({ saved: "1", cat: slug }));
+}
+
+export async function renameCategory(formData: FormData) {
+  await requireSession();
+  const id = Number(formData.get("id"));
+  const parsed = CatName.safeParse(formData.get("name"));
+  if (!Number.isInteger(id)) redirect(manageUrl({ error: "Category not found" }));
+  if (!parsed.success) redirect(manageUrl({ error: parsed.error.issues[0].message }));
+  const dup = await queryOne("select 1 from categories where lower(name)=lower($1) and id<>$2", [parsed.data, id]);
+  if (dup) redirect(manageUrl({ error: `A category named "${parsed.data}" already exists` }));
+  await query("update categories set name=$1 where id=$2", [parsed.data, id]);
+  revalidatePath("/", "layout");
+  redirect(manageUrl({ saved: "1" }));
+}
+
+export async function moveCategory(formData: FormData) {
+  await requireSession();
+  const id = Number(formData.get("id"));
+  const dir = formData.get("dir") === "up" ? -1 : 1;
+  const rows = await query<{ id: number }>("select id from categories order by sort, id");
+  const order = rows.map((r) => r.id);
+  const i = order.indexOf(id);
+  const j = i + dir;
+  if (i >= 0 && j >= 0 && j < order.length) {
+    [order[i], order[j]] = [order[j], order[i]];
+    await normalizeSort(order);
+  }
+  revalidatePath("/", "layout");
+  redirect(manageUrl({}));
+}
+
+export async function toggleCategory(formData: FormData) {
+  await requireSession();
+  const id = Number(formData.get("id"));
+  if (Number.isInteger(id)) await query("update categories set active = not active where id=$1", [id]);
+  revalidatePath("/", "layout");
+  redirect(manageUrl({}));
+}
+
+export async function deleteCategory(formData: FormData) {
+  await requireSession();
+  const id = Number(formData.get("id"));
+  if (!Number.isInteger(id)) redirect(manageUrl({ error: "Category not found" }));
+  const used = await queryOne<{ items: string; docs: string; bookings: string }>(
+    `select (select count(*) from catalog_items where category_id=$1)::text items,
+            (select count(*) from documents where category_id=$1)::text docs,
+            (select count(*) from bookings where category_id=$1)::text bookings`,
+    [id],
+  );
+  if (used && (Number(used.items) || Number(used.docs) || Number(used.bookings)))
+    redirect(manageUrl({ error: "This category has services, documents or bookings, so it can't be deleted. Hide it instead." }));
+  await query("delete from categories where id=$1", [id]);
+  revalidatePath("/", "layout");
+  redirect(manageUrl({ deleted: "1" }));
+}

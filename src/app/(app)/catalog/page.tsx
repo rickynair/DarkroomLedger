@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth";
-import { getCategoryBySlug, listAllItemsForCategory, listCategories, type CatalogKind } from "@/lib/catalog";
+import { getCategoryBySlug, listAllCategories, listAllItemsForCategory, type CatalogKind } from "@/lib/catalog";
 import { CategoryTabs } from "./CategoryTabs";
 import { ItemCard, ItemForm } from "./ItemCard";
+import { ManageCategories } from "./ManageCategories";
 
-type SP = Promise<{ cat?: string; error?: string; saved?: string; deleted?: string }>;
+type SP = Promise<{ cat?: string; error?: string; saved?: string; deleted?: string; manage?: string; name?: string }>;
 
 const SECTIONS: { kind: CatalogKind; key: "packages" | "units" | "addons"; title: string; hint: string; empty: string }[] = [
   { kind: "package", key: "packages", title: "Packages", hint: "Fixed price with a list of inclusions.", empty: "No packages yet." },
@@ -15,7 +16,7 @@ const SECTIONS: { kind: CatalogKind; key: "packages" | "units" | "addons"; title
 export default async function CatalogPage({ searchParams }: { searchParams: SP }) {
   await requireSession();
   const sp = await searchParams;
-  const cats = await listCategories();
+  const cats = await listAllCategories();
   const cat = (await getCategoryBySlug(sp.cat)) ?? cats[0];
   if (!cat) return <p className="text-muted">No categories found. Run npm run db:migrate.</p>;
   const data = await listAllItemsForCategory(cat.id);

@@ -17,7 +17,7 @@ export function CategoryTabs({ cats, current, base }: { cats: Category[]; curren
                   : "border-line text-muted hover:text-fg"
               }`}
             >
-              {c.name.replace(" Photography", "")}
+              {c.name.replace(" Photography", "")}{!c.active ? " (hidden)" : ""}
             </Link>
           </li>
         ))}

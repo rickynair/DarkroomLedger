@@ -1,0 +1,75 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { requireSession } from "@/lib/auth";
+import { query } from "@/lib/db";
+import { todayKL } from "@/lib/dates";
+
+export type GigFormState = { error?: string; fieldErrors?: Record<string, string> };
+
+const optDate = z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date")]).transform((v) => v || null);
+const ampm = z.enum(["", "AM", "PM"], { error: "Choose AM, PM or leave blank" });
+
+const GigSchema = z.object({
+  name: z.string().trim().min(1, "Job name is required").max(200, "Job name is too long"),
+  owner_name: z.string().trim().max(200).default(""),
+  owner_contact: z.string().trim().max(200).default(""),
+  shoot_date: optDate,
+  shoot_time: ampm,
+  location: z.string().trim().max(300).default(""),
+  shooter_role: z.enum(["Main", "2nd Shooter"], { error: "Choose Main or 2nd Shooter" }),
+  payment_amount: z.string().trim().regex(/^\d{1,9}(\.\d{1,2})?$/, "Payment must be an amount like 800 or 800.50"),
+  paid: z.boolean(),
+  paid_date: optDate,
+  photos_handover: z.enum(["Incomplete", "Complete"], { error: "Choose Complete or Incomplete" }),
+  next_action: z.string().trim().max(500).default(""),
+  due_date: optDate,
+  due_time: ampm,
+  notes: z.string().trim().max(4000).default(""),
+});
+
+export async function saveGig(_prev: GigFormState, formData: FormData): Promise<GigFormState> {
+  await requireSession();
+  const raw = Object.fromEntries(formData.entries());
+  const parsed = GigSchema.safeParse({ ...raw, paid: formData.get("paid") === "on" });
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const i of parsed.error.issues) fieldErrors[String(i.path[0])] ??= i.message;
+    return { error: Object.values(fieldErrors)[0], fieldErrors };
+  }
+  const d = parsed.data;
+  const paidDate = d.paid ? d.paid_date ?? todayKL() : null;
+  const idRaw = formData.get("id");
+  const id = idRaw ? Number(idRaw) : null;
+  const vals = [d.name, d.owner_name, d.owner_contact, d.shoot_date, d.shoot_time, d.location, d.shooter_role,
+    d.payment_amount, d.paid, paidDate, d.photos_handover, d.next_action, d.due_date, d.due_time, d.notes];
+  if (id) {
+    const r = await query(
+      `update freelance_gigs set name=$1, owner_name=$2, owner_contact=$3, shoot_date=$4, shoot_time=$5, location=$6,
+         shooter_role=$7, payment_amount=$8, paid=$9, paid_date=$10, photos_handover=$11, next_action=$12,
+         due_date=$13, due_time=$14, notes=$15, updated_at=now() where id=$16 returning id`,
+      [...vals, id],
+    );
+    if (!r.length) return { error: "This job no longer exists." };
+  } else {
+    await query(
+      `insert into freelance_gigs (name, owner_name, owner_contact, shoot_date, shoot_time, location, shooter_role,
+         payment_amount, paid, paid_date, photos_handover, next_action, due_date, due_time, notes)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+      vals,
+    );
+  }
+  revalidatePath("/gigs");
+  revalidatePath("/");
+  redirect("/gigs?saved=1");
+}
+
+export async function deleteGig(formData: FormData) {
+  await requireSession();
+  const id = Number(formData.get("id"));
+  if (Number.isInteger(id)) await query("delete from freelance_gigs where id=$1", [id]);
+  revalidatePath("/gigs");
+  revalidatePath("/");
+  redirect("/gigs?deleted=1");
+}

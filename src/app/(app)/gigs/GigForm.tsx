@@ -1,0 +1,141 @@
+"use client";
+import { useActionState, useState, startTransition } from "react";
+import Link from "next/link";
+import { saveGig, type GigFormState } from "./actions";
+import type { Gig } from "@/lib/gigs";
+
+const BLANK = {
+  name: "", owner_name: "", owner_contact: "", shoot_date: "", shoot_time: "", location: "",
+  shooter_role: "Main", payment_amount: "", paid: false, paid_date: "", photos_handover: "Incomplete",
+  next_action: "", due_date: "", due_time: "", notes: "",
+};
+
+export function GigForm({ gig }: { gig?: Gig }) {
+  const [state, action, pending] = useActionState<GigFormState, FormData>(saveGig, {});
+  const [v, setV] = useState({
+    ...BLANK,
+    ...(gig && {
+      name: gig.name, owner_name: gig.owner_name, owner_contact: gig.owner_contact, shoot_date: gig.shoot_date ?? "",
+      shoot_time: gig.shoot_time, location: gig.location, shooter_role: gig.shooter_role,
+      payment_amount: gig.payment_amount.toFixed(2), paid: gig.paid, paid_date: gig.paid_date ?? "",
+      photos_handover: gig.photos_handover, next_action: gig.next_action, due_date: gig.due_date ?? "",
+      due_time: gig.due_time, notes: gig.notes,
+    }),
+  });
+  const set = (k: keyof typeof BLANK) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+    setV((p) => ({ ...p, [k]: e.target.value }));
+  const fe = state.fieldErrors ?? {};
+  const Err = ({ k }: { k: string }) => (fe[k] ? <p className="text-bad text-xs mt-1" role="alert">{fe[k]}</p> : null);
+
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        startTransition(() => action(fd));
+      }}
+    >
+      {gig && <input type="hidden" name="id" value={gig.id} />}
+      {state.error && <p role="alert" className="card border-bad text-bad text-sm" data-testid="gig-error">{state.error}</p>}
+
+      <div className="card grid gap-3">
+        <div>
+          <label className="label" htmlFor="g-name">Job name</label>
+          <input id="g-name" name="name" className="input" value={v.name} onChange={set("name")} maxLength={200} data-testid="gig-name" />
+          <Err k="name" />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="g-owner">Hired by (owner name)</label>
+            <input id="g-owner" name="owner_name" className="input" value={v.owner_name} onChange={set("owner_name")} data-testid="gig-owner" />
+          </div>
+          <div>
+            <label className="label" htmlFor="g-contact">Owner contact</label>
+            <input id="g-contact" name="owner_contact" className="input" value={v.owner_contact} onChange={set("owner_contact")} data-testid="gig-contact" />
+          </div>
+        </div>
+        <div className="grid gap-3 grid-cols-2">
+          <div>
+            <label className="label" htmlFor="g-date">Shoot date</label>
+            <input id="g-date" name="shoot_date" type="date" className="input" value={v.shoot_date} onChange={set("shoot_date")} data-testid="gig-date" />
+            <Err k="shoot_date" />
+          </div>
+          <div>
+            <label className="label" htmlFor="g-time">Shoot time</label>
+            <select id="g-time" name="shoot_time" className="select" value={v.shoot_time} onChange={set("shoot_time")} data-testid="gig-time">
+              <option value="">-</option><option>AM</option><option>PM</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label className="label" htmlFor="g-loc">Location</label>
+          <input id="g-loc" name="location" className="input" value={v.location} onChange={set("location")} data-testid="gig-location" />
+        </div>
+        <div className="grid gap-3 grid-cols-2">
+          <div>
+            <label className="label" htmlFor="g-role">Role</label>
+            <select id="g-role" name="shooter_role" className="select" value={v.shooter_role} onChange={set("shooter_role")} data-testid="gig-role">
+              <option>Main</option><option>2nd Shooter</option>
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="g-amt">Payment (RM)</label>
+            <input id="g-amt" name="payment_amount" className="input" inputMode="decimal" value={v.payment_amount} onChange={set("payment_amount")} data-testid="gig-amount" />
+            <Err k="payment_amount" />
+          </div>
+        </div>
+      </div>
+
+      <div className="card grid gap-3">
+        <label className="flex items-center gap-3 min-h-11">
+          <input type="checkbox" name="paid" className="size-5 accent-[var(--accent)]" checked={v.paid}
+            onChange={(e) => setV((p) => ({ ...p, paid: e.target.checked }))} data-testid="gig-paid" />
+          <span>Paid</span>
+        </label>
+        {v.paid && (
+          <div>
+            <label className="label" htmlFor="g-pd">Paid date (defaults to today)</label>
+            <input id="g-pd" name="paid_date" type="date" className="input" value={v.paid_date} onChange={set("paid_date")} data-testid="gig-paid-date" />
+            <Err k="paid_date" />
+          </div>
+        )}
+        <div>
+          <label className="label" htmlFor="g-ho">Photos handover</label>
+          <select id="g-ho" name="photos_handover" className="select" value={v.photos_handover} onChange={set("photos_handover")} data-testid="gig-handover">
+            <option>Incomplete</option><option>Complete</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="card grid gap-3">
+        <div>
+          <label className="label" htmlFor="g-na">Next action</label>
+          <input id="g-na" name="next_action" className="input" value={v.next_action} onChange={set("next_action")} data-testid="gig-next-action" />
+        </div>
+        <div className="grid gap-3 grid-cols-2">
+          <div>
+            <label className="label" htmlFor="g-dd">Due date</label>
+            <input id="g-dd" name="due_date" type="date" className="input" value={v.due_date} onChange={set("due_date")} data-testid="gig-due-date" />
+            <Err k="due_date" />
+          </div>
+          <div>
+            <label className="label" htmlFor="g-dt">Due time</label>
+            <select id="g-dt" name="due_time" className="select" value={v.due_time} onChange={set("due_time")} data-testid="gig-due-time">
+              <option value="">-</option><option>AM</option><option>PM</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label className="label" htmlFor="g-notes">Notes</label>
+          <textarea id="g-notes" name="notes" className="textarea" rows={4} value={v.notes} onChange={set("notes")} data-testid="gig-notes" />
+        </div>
+      </div>
+
+      <div className="flex gap-3">
+        <button className="btn flex-1 sm:flex-none" disabled={pending} data-testid="gig-save">{pending ? "Saving..." : gig ? "Save changes" : "Add job"}</button>
+        <Link href="/gigs" className="btn btn-ghost">Cancel</Link>
+      </div>
+    </form>
+  );
+}
