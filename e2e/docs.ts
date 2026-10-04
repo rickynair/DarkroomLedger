@@ -45,7 +45,7 @@ export async function createClient(page: Page, o: { name?: string; name2?: strin
   if (o.company) await page.getByTestId("client-company").fill(o.company);
   await page.getByTestId("client-save").click();
   await expect(page).toHaveURL(/\/clients$/);
-  return { name, name2, label: (name2 ? `${name} & ${name2}` : name) + (o.company ? ` (${o.company})` : ""), display: name2 ? `${name} & ${name2}` : name };
+  return { name, name2, company: o.company, label: (name2 ? `${name} & ${name2}` : name) + (o.company ? ` (${o.company})` : ""), display: name2 ? `${name} & ${name2}` : name };
 }
 
 export async function createCatalogItem(

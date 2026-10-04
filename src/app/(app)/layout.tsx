@@ -3,6 +3,8 @@ import { requireSession, destroySession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import { Nav } from "@/components/Nav";
+import { AssistantHeaderButton, AssistantLauncher } from "@/components/assistant/AssistantLauncher";
+import { assistantConfigured } from "@/lib/assistant/llm";
 import { APP_NAME, TAGLINE } from "@/lib/brand";
 
 async function logout() {
@@ -25,11 +27,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </span>
           </Link>
           <div className="flex-1"><Nav variant="top" /></div>
+          <AssistantHeaderButton />
           <form action={logout}><button className="text-xs text-muted hover:text-fg min-h-11 px-2">Log out</button></form>
         </div>
       </header>
       <main className="mx-auto w-full max-w-5xl px-4 py-5 pb-24 md:pb-8 flex-1">{children}</main>
       <Nav variant="bottom" />
+      <AssistantLauncher enabled={assistantConfigured()} />
     </>
   );
 }

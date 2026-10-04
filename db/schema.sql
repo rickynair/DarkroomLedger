@@ -249,3 +249,30 @@ create table if not exists freelance_gigs (
   updated_at timestamptz not null default now()
 );
 create index if not exists freelance_gigs_date on freelance_gigs(shoot_date);
+
+-- ============================================================================
+-- v1.7 assistant ("Ask Darkroom"): proposals are written only after the owner confirms
+-- ============================================================================
+create table if not exists assistant_proposals (
+  id uuid primary key default gen_random_uuid(),
+  user_id int not null,
+  kind text not null,
+  payload jsonb not null,
+  summary jsonb not null,
+  status text not null default 'pending' check (status in ('pending','confirmed','cancelled','expired')),
+  result_ref text,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default (now() + interval '1 hour')
+);
+create index if not exists assistant_proposals_user on assistant_proposals(user_id, status);
+
+create table if not exists assistant_usage (
+  id serial primary key,
+  created_at timestamptz not null default now(),
+  user_id int not null,
+  model text not null,
+  input_tokens int not null default 0,
+  output_tokens int not null default 0,
+  cache_read_tokens int not null default 0
+);
+create index if not exists assistant_usage_user_time on assistant_usage(user_id, created_at);

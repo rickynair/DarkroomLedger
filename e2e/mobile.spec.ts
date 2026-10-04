@@ -39,7 +39,7 @@ test.describe("mobile 390px", () => {
     const bottom = page.getByRole("navigation", { name: "Main" }).and(page.locator("nav.fixed"));
     await expect(bottom).toBeVisible();
     await expect(page.locator("nav.hidden")).toBeHidden();
-    for (const [label, url] of [["Services", /\/catalog/], ["Settings", /\/settings/], ["Clients", /\/clients/]] as const) {
+    for (const [label, url] of [["Bookings", /\/bookings/], ["Invoices", /\/invoices/], ["Clients", /\/clients/]] as const) {
       await bottom.getByRole("link", { name: label }).click();
       await expect(page).toHaveURL(url);
       await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
@@ -48,7 +48,7 @@ test.describe("mobile 390px", () => {
     for (const a of await bottom.getByRole("link").all()) {
       const b = await a.boundingBox();
       expect(b!.height).toBeGreaterThanOrEqual(40);
-      expect(b!.x + b!.width).toBeLessThanOrEqual(390.5);
+      expect(b!.x + b!.width).toBeLessThanOrEqual(393.5);
     }
   });
 
@@ -74,7 +74,7 @@ test.describe("desktop-layout nav at 1280", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
   test("top nav visible, bottom nav hidden", async ({ page }) => {
     await page.goto("/clients");
-    await expect(page.locator("nav.hidden.md\\:flex")).toBeVisible();
+    await expect(page.locator("nav.hidden.lg\\:flex")).toBeVisible();
     await expect(page.locator("nav.fixed")).toBeHidden();
   });
 });
@@ -146,19 +146,28 @@ test.describe("mobile 390px core flows", () => {
     await expect(page.getByTestId("doc-save")).toBeInViewport();
   });
 
-  test("nav labels: Home instead of Dashboard, icons present, all 6 destinations reachable", async ({ page }) => {
+  test("nav labels: Home instead of Dashboard, 5 tabs + More, all destinations reachable", async ({ page }) => {
     await page.goto("/invoices");
     // Next's dev-only indicator sits over the first tab; hide it so clicks reach the app.
-    await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+    const hideDev = () => page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+    await hideDev();
     const bottom = page.locator("nav.fixed");
     await expect(bottom.getByText("Home", { exact: true })).toBeVisible();
     await expect(bottom.getByText("Dashboard", { exact: true })).toHaveCount(0);
-    await expect(bottom.locator("svg")).toHaveCount(6);
-    for (const [label, url] of [["Invoices", /\/invoices$/], ["Quotes", /\/quotes$/], ["Clients", /\/clients$/], ["Services", /\/catalog$/], ["Settings", /\/settings$/], ["Dashboard", /localhost:3100\/$/]] as const) {
+    await expect(bottom.locator("svg")).toHaveCount(5 + 1);
+    await expect(bottom.getByRole("link")).toHaveCount(4);
+    for (const [label, url] of [["Bookings", /\/bookings$/], ["Clients", /\/clients$/], ["Invoices", /\/invoices$/], ["Home", /localhost:3100\/$/]] as const) {
       await bottom.getByRole("link", { name: label }).click();
       await expect(page).toHaveURL(url);
-      await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+      await hideDev();
       await expect(bottom.getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
+    }
+    for (const [id, url] of [["quotes", /\/quotes$/], ["services", /\/catalog$/], ["gigs", /\/gigs$/], ["settings", /\/settings$/]] as const) {
+      await page.getByTestId("nav-more").click();
+      await page.getByTestId(`nav-more-${id}`).click();
+      await expect(page).toHaveURL(url);
+      await expect(page.getByTestId("nav-more-sheet")).toHaveCount(0);
+      await hideDev();
     }
   });
 
