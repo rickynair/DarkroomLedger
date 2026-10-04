@@ -13,7 +13,7 @@ for (const m of blocks) {
     ["on-accent/accent-solid", t["on-accent"], t["accent-solid"], 4.5], ["on-accent/accent-hover", t["on-accent"], t["accent-hover"], 4.5],
     ["accent/bg", t.accent, t.bg, 3], ["accent/surface", t.accent, t.surface, 3],
     ["amber/surface", t.amber, t.surface, 4.5], ["amber/surface-2", t.amber, t["surface-2"], 4.5], ["ok/surface", t.ok, t.surface, 4.5], ["bad/surface", t.bad, t.surface, 4.5], ["bad-text/surface", t["bad-text"], t.surface, 4.5],
-    ["partial/surface", t.partial, t.surface, 4.5], ["draft/surface", t.draft, t.surface, 4.5], ["placeholder/surface-2", t.placeholder, t["surface-2"], 3],
+    ["partial/surface", t.partial, t.surface, 4.5], ["draft/surface", t.draft, t.surface, 4.5], ["placeholder/surface-2", t.placeholder, t["surface-2"], 4.5],
     ["border/bg", t.border, t.bg, 1.15], ["chart-a/surface", t["chart-a"], t.surface, 3], ["chart-b/surface", t["chart-b"], t.surface, 3],
   ];
   const fails = checks.filter(([, a, b, min]) => cr(a, b) < min);

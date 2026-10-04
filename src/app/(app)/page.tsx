@@ -22,7 +22,7 @@ export default async function Home() {
       line: s.invoicesOpen ? `${plural(s.invoicesOpen, "unpaid invoice")}` : "All paid up", badge: s.overdueCount, badgeLabel: "overdue" },
     { href: "/quotes", id: "quotes", label: "Quotations", icon: ICON.quotes, line: s.quotesWaiting ? `${s.quotesWaiting} awaiting reply` : "Nothing waiting" },
     { href: "/clients", id: "clients", label: "Clients", icon: ICON.clients, line: plural(s.clients, "client") },
-    { href: "/catalog", id: "services", label: "Services", icon: ICON.services, line: `${s.services} packages & services` },
+    { href: "/catalog", id: "services", label: "Services", icon: ICON.services, line: s.services ? `${s.services} packages & services` : "Add your first service" },
   ];
 
   return (

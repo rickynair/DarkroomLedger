@@ -153,10 +153,10 @@ async function FreelanceTab({ sp }: { sp: SP }) {
     <>
       {sp.saved && <p role="status" className="text-ok text-sm" data-testid="gigs-saved">Saved.</p>}
       {sp.deleted && <p role="status" className="text-ok text-sm">Job deleted.</p>}
-      <section className="grid grid-cols-3 gap-3" aria-label="Freelance totals">
+      <section className="grid grid-cols-2 gap-3" aria-label="Freelance totals">
         <div className="card min-w-0 !p-3"><div className="label">To collect</div><div className="font-bold text-amber break-words" data-testid="gigs-unpaid-total">{rm(all.unpaid)}</div></div>
         <div className="card min-w-0 !p-3"><div className="label">This month</div><div className="font-bold break-words" data-testid="gigs-month-total">{rm(thisMonth.total)}</div></div>
-        <div className="card min-w-0 !p-3"><div className="label">Jobs</div><div className="font-bold" data-testid="gigs-count">{all.count}</div></div>
+        <p className="col-span-2 text-xs text-muted -mt-1" data-testid="gigs-count">{all.count} job{all.count === 1 ? "" : "s"} in total</p>
       </section>
       <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter freelance jobs">
         <Link href={href({ filter: "", ym: "" })} className={chip(!filtered)} data-testid="gigs-chip-all">All</Link>

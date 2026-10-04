@@ -32,7 +32,7 @@ export function EarningsChart({ bars, selected, caption }: { bars: Bar[]; select
         <span className="font-bold">{fmt(cur.mine + cur.freelance)}</span>
         <span className="text-xs text-muted w-full">My jobs {fmt(cur.mine)} · Freelance {fmt(cur.freelance)}</span>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="group" aria-label={caption}>
+      <div className="overflow-x-auto max-w-xl w-full mx-auto"><svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" style={{ minWidth: bars.length > 7 ? bars.length * 44 + 40 : undefined }} role="group" aria-label={`${caption}. Select a month for its figures.`}>
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
             <line x1={L} x2={W - R} y1={y(max * f)} y2={y(max * f)} stroke="var(--border)" strokeWidth="1" />
@@ -48,8 +48,8 @@ export function EarningsChart({ bars, selected, caption }: { bars: Bar[]; select
           return (
             <g key={b.key} role="button" tabIndex={0} data-testid={`bar-${b.key}`} onClick={() => setPick(b.key)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPick(b.key); } }}
-              aria-label={`${b.label}: ${fmt(total)}. My jobs ${fmt(b.mine)}, Freelance ${fmt(b.freelance)}`} aria-pressed={on} style={{ cursor: "pointer", outline: "none" }}>
-              <rect x={L + slot * i} y={T} width={slot} height={ph + B} fill={on ? "var(--surface-2)" : "transparent"} rx="4" />
+              aria-label={`${b.label}: ${fmt(total)}. My jobs ${fmt(b.mine)}, Freelance ${fmt(b.freelance)}`} aria-pressed={on} className="chart-bar" style={{ cursor: "pointer" }}>
+              <rect x={L + slot * i} y={T} width={slot} height={ph + B} fill={on ? "var(--surface-2)" : "transparent"} stroke={on ? "var(--border)" : "none"} rx="4" />
               {b.mine > 0 && <rect x={x} y={y(b.mine)} width={bw} height={Math.max(hMine, 1)} rx={b.freelance > 0 ? 0 : 4} fill="var(--chart-a)" />}
               {b.freelance > 0 && <rect x={x} y={y(b.mine + b.freelance)} width={bw} height={Math.max(hFree - (b.mine > 0 ? GAP : 0), 1)} rx="4" fill="var(--chart-b)" />}
               {total === 0 && <rect x={x} y={T + ph - 2} width={bw} height="2" fill="var(--border)" />}
@@ -57,7 +57,7 @@ export function EarningsChart({ bars, selected, caption }: { bars: Bar[]; select
             </g>
           );
         })}
-      </svg>
+      </svg></div>
       <ul className="flex gap-4 text-xs text-muted list-none p-0 m-0" aria-label="Legend">
         <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: "var(--chart-a)" }} /> My jobs</li>
         <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: "var(--chart-b)" }} /> Freelance</li>

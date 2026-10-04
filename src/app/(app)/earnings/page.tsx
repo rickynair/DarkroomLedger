@@ -9,12 +9,13 @@ import { EarningsChart } from "./EarningsChart";
 
 type SP = Promise<{ view?: string; m?: string; y?: string }>;
 
-const Trend = ({ now, before, vs }: { now: number; before: number; vs: string }) => {
+const Trend = ({ now, before, vs, partial }: { now: number; before: number; vs: string; partial?: boolean }) => {
+  if (partial) return <span className="text-xs text-muted" data-testid="earnings-trend">Month in progress · {rm(before)} in {vs}</span>;
   const c = pctChange(now, before);
   if (!c) return <span className="text-xs text-muted" data-testid="earnings-trend">No earnings {vs} to compare</span>;
   return (
     <span className="text-xs text-muted" data-testid="earnings-trend">
-      <span className={c.pct >= 0 ? "text-ok font-semibold" : "text-amber font-semibold"}>{c.label}</span> vs {vs}
+      <span className={c.pct >= 0 ? "text-ok font-semibold" : "text-badtext font-semibold"}>{c.label}</span> vs {vs}
     </span>
   );
 };
@@ -59,8 +60,8 @@ export default async function EarningsPage({ searchParams }: { searchParams: SP 
         <h2 className="font-semibold">Still to collect</h2>
         <span className="font-bold text-amber" data-testid="earnings-collect-total">{rm(collect.total)}</span>
       </div>
-      <div className="flex justify-between text-sm"><Link href="/invoices" className="text-muted hover:text-fg underline-offset-2 hover:underline">Invoices</Link><span>{rm(collect.invoices)}{collect.overdue > 0 && <span className="text-badtext"> · {rm(collect.overdue)} overdue</span>}</span></div>
-      <div className="flex justify-between text-sm"><Link href="/bookings?tab=freelance&filter=unpaid" className="text-muted hover:text-fg underline-offset-2 hover:underline">Freelance jobs</Link><span>{rm(collect.freelance)}</span></div>
+      <div className="flex justify-between text-sm"><Link href="/invoices" className="text-muted hover:text-fg underline-offset-2 hover:underline min-h-11 inline-flex items-center">Invoices</Link><span>{rm(collect.invoices)}{collect.overdue > 0 && <span className="text-badtext"> · {rm(collect.overdue)} overdue</span>}</span></div>
+      <div className="flex justify-between text-sm"><Link href="/bookings?tab=freelance&filter=unpaid" className="text-muted hover:text-fg underline-offset-2 hover:underline min-h-11 inline-flex items-center">Freelance jobs</Link><span>{rm(collect.freelance)}</span></div>
     </section>
   );
 
@@ -83,7 +84,7 @@ export default async function EarningsPage({ searchParams }: { searchParams: SP 
         <section className="card grid gap-1" aria-label="Received">
           <div className="label !mb-0">Received</div>
           <div className="text-2xl font-bold" data-testid="earnings-received">{rm(cur.total)}</div>
-          <Trend now={cur.total} before={prev.total} vs={monthLabel(prevYm)} />
+          <Trend now={cur.total} before={prev.total} vs={monthLabel(prevYm)} partial={ym === nowYm} />
         </section>
         <section className="card"><EarningsChart key={ym} caption={`Money received, last 7 months to ${monthLabel(ym)}`} selected={ym}
           bars={rows.map((r) => ({ key: r.ym, label: monthLabel(r.ym), mine: r.mine, freelance: r.freelance }))} /></section>

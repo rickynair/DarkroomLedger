@@ -21,7 +21,7 @@
   --bad-text: #ff7a76;
   --partial: #d9c36a;
   --draft: #b3aaa3;
-  --placeholder: #8a827b;
+  --placeholder: #928a83;
   --danger-border: #5a2d2b;
   --chart-a: #3987e5;
   --chart-b: #d95926;
@@ -121,7 +121,7 @@
   --bad-text: #ff7a76;
   --partial: #d9c36a;
   --draft: #b0b0b0;
-  --placeholder: #858585;
+  --placeholder: #919191;
   --danger-border: #5a2d2b;
   --chart-a: #3987e5;
   --chart-b: #d95926;
@@ -146,10 +146,10 @@
   --bad-text: #b3261e;
   --partial: #7a6200;
   --draft: #675d54;
-  --placeholder: #80766c;
+  --placeholder: #6b6159;
   --danger-border: #e3b0ac;
   --chart-a: #2a78d6;
-  --chart-b: #eb6834;
+  --chart-b: #d9541f;
 }
 
 [data-theme="daylight"] {
@@ -171,10 +171,10 @@
   --bad-text: #b3261e;
   --partial: #7a6200;
   --draft: #4f5f74;
-  --placeholder: #74839a;
+  --placeholder: #5d6c82;
   --danger-border: #e3b0ac;
   --chart-a: #2a78d6;
-  --chart-b: #eb6834;
+  --chart-b: #d9541f;
 }
 
 [data-theme="sage"] {
@@ -196,10 +196,10 @@
   --bad-text: #b3261e;
   --partial: #7a6200;
   --draft: #506052;
-  --placeholder: #738575;
+  --placeholder: #5a6b5a;
   --danger-border: #e3b0ac;
   --chart-a: #2a78d6;
-  --chart-b: #eb6834;
+  --chart-b: #d9541f;
 }
 
 [data-theme="rose"] {
@@ -221,10 +221,10 @@
   --bad-text: #b3261e;
   --partial: #7a6200;
   --draft: #6a555b;
-  --placeholder: #86717a;
+  --placeholder: #725d66;
   --danger-border: #e3b0ac;
   --chart-a: #2a78d6;
-  --chart-b: #eb6834;
+  --chart-b: #d9541f;
 }
 
 [data-theme="sand"] {
@@ -246,10 +246,10 @@
   --bad-text: #b3261e;
   --partial: #7a6200;
   --draft: #5f5a42;
-  --placeholder: #7f7a60;
+  --placeholder: #6b664d;
   --danger-border: #e3b0ac;
   --chart-a: #2a78d6;
-  --chart-b: #eb6834;
+  --chart-b: #d9541f;
 }
 
 @theme inline {
@@ -327,3 +327,6 @@ input[type="date"]::-webkit-calendar-picker-indicator, input[type="time"]::-webk
 .badge-draft { color: var(--draft); }
 .page-title { font-size: 1.5rem; font-weight: 700; letter-spacing: -.01em; line-height: 1.2; text-wrap: balance; }
 main { overflow-wrap: anywhere; }
+
+.chart-bar { outline: none; }
+.chart-bar:focus-visible > rect:first-child { stroke: var(--amber); stroke-width: 2; }
