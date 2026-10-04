@@ -3,6 +3,7 @@ import { requireSession } from "@/lib/auth";
 import { rm } from "@/lib/money";
 import { todayKL } from "@/lib/dates";
 import { homeSummary } from "@/components/dashboard/data";
+import { queryOne } from "@/lib/db";
 import { Icon, ICON } from "@/components/icons";
 import { fmtDate } from "./invoices/ui";
 
@@ -10,7 +11,10 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 export default async function Home() {
   await requireSession();
-  const s = await homeSummary();
+  const [s, brand] = await Promise.all([
+    homeSummary(),
+    queryOne<{ name: string; logo_len: number | null }>("select name, length(logo_data) as logo_len from business_profile where id = 1"),
+  ]);
   const today = new Date(`${todayKL()}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
   const tiles: { href: string; id: string; label: string; icon: string; line: string; badge?: number; badgeLabel?: string }[] = [
@@ -28,6 +32,11 @@ export default async function Home() {
   return (
     <div className="grid gap-5 min-w-0">
       <header>
+        {brand?.logo_len ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={`/business-logo?v=${brand.logo_len}`} alt={brand.name || "Your business logo"} data-testid="home-logo"
+            className="h-14 w-auto max-w-[80%] object-contain object-left mb-3" />
+        ) : null}
         <p className="text-sm text-muted" data-testid="home-date">{today}</p>
         <h1 className="page-title">Home</h1>
       </header>
