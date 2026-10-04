@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { THEMES, type ThemeId } from "@/lib/themes";
 import { setTheme } from "./actions";
 
@@ -8,14 +8,16 @@ export function ThemePicker({ initial }: { initial: ThemeId }) {
   const [error, setError] = useState("");
   const [, start] = useTransition();
 
+  // Apply instantly; the server call is what makes it follow you to other devices.
+  useEffect(() => { document.documentElement.dataset.theme = cur; }, [cur]);
+
   function pick(id: ThemeId) {
     const prev = cur;
     setCur(id);
     setError("");
-    document.documentElement.dataset.theme = id; // instant; the server call makes it follow you to other devices
     start(async () => {
       const r = await setTheme(id).catch(() => ({ ok: false }));
-      if (!r.ok) { setCur(prev); document.documentElement.dataset.theme = prev; setError("Couldn't save your theme. Please try again."); }
+      if (!r.ok) { setCur(prev); setError("Couldn't save your theme. Please try again."); }
     });
   }
 

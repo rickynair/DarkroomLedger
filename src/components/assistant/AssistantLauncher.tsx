@@ -12,9 +12,6 @@ type Msg = { role: "user" | "assistant"; text: string; hist?: string; card?: Car
 const CHIPS = ["Invoice a client for a package", "Record a payment", "What's outstanding this month?"];
 const EVENT = "assistant:open";
 
-function subscribeWide(cb: () => void) { const m = window.matchMedia("(min-width: 1024px)"); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); }
-const useWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedia("(min-width: 1024px)").matches, () => false);
-
 type SR = { lang: string; interimResults: boolean; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null; start(): void; stop(): void };
 const srCtor = (): (new () => SR) | null => {
   const w = window as unknown as { SpeechRecognition?: new () => SR; webkitSpeechRecognition?: new () => SR };
