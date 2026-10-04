@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import "./globals.css";
 import { APP_NAME, TAGLINE } from "@/lib/brand";
+import { currentTheme } from "@/lib/theme";
+import { THEMES } from "@/lib/themes";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 
@@ -10,11 +12,16 @@ export const metadata: Metadata = {
   description: "Invoices and quotations for photographers.",
 };
 
-export const viewport: Viewport = { themeColor: "#0f0e0e", width: "device-width", initialScale: 1 };
+export async function generateViewport(): Promise<Viewport> {
+  const id = await currentTheme();
+  const t = THEMES.find((x) => x.id === id)!;
+  return { themeColor: t.bg, width: "device-width", initialScale: 1 };
+}
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const theme = await currentTheme();
   return (
-    <html lang="en" className={`${geistSans.variable} h-full antialiased`}>
+    <html lang="en" data-theme={theme} className={`${geistSans.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );

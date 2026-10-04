@@ -1,5 +1,7 @@
 import { query } from "@/lib/db";
 import { listDocuments, todayStr } from "@/lib/documents";
+import { listBookings } from "@/lib/bookings";
+import { receivedByMonth } from "@/lib/earnings";
 
 export async function paidThisMonth(): Promise<number> {
   const today = todayStr();
@@ -39,4 +41,50 @@ export async function upcomingEvents(limit = 6): Promise<UpcomingEvent[]> {
      limit $2`,
     [todayStr(), limit],
   );
+}
+
+export type HomeSummary = {
+  received: number;
+  overdueCount: number; overdueAmount: number;
+  bookingsActive: number; bookingsNext: { title: string; date: string } | null; bookingsLate: number;
+  invoicesOpen: number; invoicesBalance: number;
+  quotesWaiting: number;
+  clients: number;
+  services: number;
+};
+
+const ACTIVE = ["enquiry", "confirmed", "shot", "editing"];
+
+/** Everything the Home launcher shows: one short status line per module, a badge only when action is needed. */
+export async function homeSummary(): Promise<HomeSummary> {
+  const ym = todayStr().slice(0, 7);
+  const today = todayStr();
+  const [month, invoices, quotes, bookings, counts] = await Promise.all([
+    receivedByMonth(ym, ym),
+    listDocuments({ type: "invoice" }),
+    listDocuments({ type: "quote" }),
+    listBookings(),
+    query<{ clients: string; services: string }>(
+      `select (select count(*) from clients)::text clients, (select count(*) from catalog_items where active)::text services`,
+    ),
+  ]);
+  const open = invoices.filter((r) => r.storedStatus !== "draft" && r.storedStatus !== "void" && r.balance > 0);
+  const overdue = open.filter((r) => r.status === "Overdue");
+  const live = bookings.filter((b) => ACTIVE.includes(b.status));
+  const next = live
+    .filter((b) => b.nextEventDate && b.nextEventDate >= today)
+    .sort((a, b) => a.nextEventDate!.localeCompare(b.nextEventDate!))[0];
+  return {
+    received: month[0].total,
+    overdueCount: overdue.length,
+    overdueAmount: overdue.reduce((s, r) => s + r.balance, 0),
+    bookingsActive: live.length,
+    bookingsNext: next ? { title: next.title, date: next.nextEventDate! } : null,
+    bookingsLate: live.filter((b) => b.dueDate && b.dueDate < today).length,
+    invoicesOpen: open.length,
+    invoicesBalance: open.reduce((s, r) => s + r.balance, 0),
+    quotesWaiting: quotes.filter((q) => q.status === "Sent").length,
+    clients: Number(counts[0]?.clients ?? 0),
+    services: Number(counts[0]?.services ?? 0),
+  };
 }

@@ -5,6 +5,8 @@ create table if not exists users (
   password_hash text not null,
   created_at timestamptz not null default now()
 );
+-- v1.8: per-account UI theme (follows the owner across devices)
+alter table users add column if not exists theme text not null default 'darkroom';
 
 create table if not exists business_profile (
   id int primary key default 1 check (id = 1),

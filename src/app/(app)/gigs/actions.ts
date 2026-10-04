@@ -60,16 +60,17 @@ export async function saveGig(_prev: GigFormState, formData: FormData): Promise<
       vals,
     );
   }
-  revalidatePath("/gigs");
+  revalidatePath("/bookings");
   revalidatePath("/");
-  redirect("/gigs?saved=1");
+  revalidatePath("/earnings");
+  redirect("/bookings?tab=freelance&saved=1");
 }
 
 export async function deleteGig(formData: FormData) {
   await requireSession();
   const id = Number(formData.get("id"));
   if (Number.isInteger(id)) await query("delete from freelance_gigs where id=$1", [id]);
-  revalidatePath("/gigs");
+  revalidatePath("/bookings");
   revalidatePath("/");
-  redirect("/gigs?deleted=1");
+  redirect("/bookings?tab=freelance&deleted=1");
 }

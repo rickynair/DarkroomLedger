@@ -25,6 +25,7 @@ export function GigForm({ gig }: { gig?: Gig }) {
   const set = (k: keyof typeof BLANK) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setV((p) => ({ ...p, [k]: e.target.value }));
   const fe = state.fieldErrors ?? {};
+  const moreOpen = !!(gig && (gig.owner_contact || gig.location || gig.next_action || gig.due_date || gig.notes || gig.photos_handover === "Complete")) || !!(fe.due_date || fe.paid_date);
   const err = (k: string) => (fe[k] ? <p className="text-bad text-xs mt-1" role="alert">{fe[k]}</p> : null);
 
   return (
@@ -45,15 +46,9 @@ export function GigForm({ gig }: { gig?: Gig }) {
           <input id="g-name" name="name" className="input" value={v.name} onChange={set("name")} maxLength={200} data-testid="gig-name" />
           {err("name")}
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label className="label" htmlFor="g-owner">Hired by (owner name)</label>
-            <input id="g-owner" name="owner_name" className="input" value={v.owner_name} onChange={set("owner_name")} data-testid="gig-owner" />
-          </div>
-          <div>
-            <label className="label" htmlFor="g-contact">Owner contact</label>
-            <input id="g-contact" name="owner_contact" className="input" value={v.owner_contact} onChange={set("owner_contact")} data-testid="gig-contact" />
-          </div>
+        <div>
+          <label className="label" htmlFor="g-owner">Hired by (owner name)</label>
+          <input id="g-owner" name="owner_name" className="input" value={v.owner_name} onChange={set("owner_name")} data-testid="gig-owner" />
         </div>
         <div className="grid gap-3 grid-cols-2">
           <div>
@@ -68,10 +63,6 @@ export function GigForm({ gig }: { gig?: Gig }) {
             </select>
           </div>
         </div>
-        <div>
-          <label className="label" htmlFor="g-loc">Location</label>
-          <input id="g-loc" name="location" className="input" value={v.location} onChange={set("location")} data-testid="gig-location" />
-        </div>
         <div className="grid gap-3 grid-cols-2">
           <div>
             <label className="label" htmlFor="g-role">Role</label>
@@ -85,9 +76,6 @@ export function GigForm({ gig }: { gig?: Gig }) {
             {err("payment_amount")}
           </div>
         </div>
-      </div>
-
-      <div className="card grid gap-3">
         <label className="flex items-center gap-3 min-h-11">
           <input type="checkbox" name="paid" className="size-5 accent-[var(--accent)]" checked={v.paid}
             onChange={(e) => setV((p) => ({ ...p, paid: e.target.checked }))} data-testid="gig-paid" />
@@ -100,15 +88,27 @@ export function GigForm({ gig }: { gig?: Gig }) {
             {err("paid_date")}
           </div>
         )}
+      </div>
+
+      <details className="card" open={moreOpen}>
+        <summary className="font-semibold cursor-pointer min-h-11 flex items-center" data-testid="gig-more">More details</summary>
+      <div className="grid gap-3 mt-2">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="g-contact">Owner contact</label>
+            <input id="g-contact" name="owner_contact" className="input" value={v.owner_contact} onChange={set("owner_contact")} data-testid="gig-contact" />
+          </div>
+          <div>
+            <label className="label" htmlFor="g-loc">Location</label>
+            <input id="g-loc" name="location" className="input" value={v.location} onChange={set("location")} data-testid="gig-location" />
+          </div>
+        </div>
         <div>
           <label className="label" htmlFor="g-ho">Photos handover</label>
           <select id="g-ho" name="photos_handover" className="select" value={v.photos_handover} onChange={set("photos_handover")} data-testid="gig-handover">
             <option>Incomplete</option><option>Complete</option>
           </select>
         </div>
-      </div>
-
-      <div className="card grid gap-3">
         <div>
           <label className="label" htmlFor="g-na">Next action</label>
           <input id="g-na" name="next_action" className="input" value={v.next_action} onChange={set("next_action")} data-testid="gig-next-action" />
@@ -131,10 +131,11 @@ export function GigForm({ gig }: { gig?: Gig }) {
           <textarea id="g-notes" name="notes" className="textarea" rows={4} value={v.notes} onChange={set("notes")} data-testid="gig-notes" />
         </div>
       </div>
+      </details>
 
       <div className="flex gap-3">
         <button className="btn flex-1 sm:flex-none" disabled={pending} data-testid="gig-save">{pending ? "Saving..." : gig ? "Save changes" : "Add job"}</button>
-        <Link href="/gigs" className="btn btn-ghost">Cancel</Link>
+        <Link href="/bookings?tab=freelance" className="btn btn-ghost">Cancel</Link>
       </div>
     </form>
   );

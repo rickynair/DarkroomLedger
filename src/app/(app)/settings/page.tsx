@@ -1,9 +1,15 @@
+import Link from "next/link";
 import { requireSession } from "@/lib/auth";
 import { queryOne } from "@/lib/db";
+import { currentTheme } from "@/lib/theme";
+import { logoutAction } from "@/components/nav-actions";
 import { SettingsForm, type Profile } from "./SettingsForm";
+import { ThemePicker } from "./ThemePicker";
+import { PasswordForm } from "./PasswordForm";
 
 export default async function SettingsPage() {
-  await requireSession();
+  const session = await requireSession();
+  const theme = await currentTheme();
   const profile = (await queryOne<Profile>(
     `select name, registration_no, address, phone, email, logo_data, bank_name, bank_account_name, bank_account_no, payment_notes
      from business_profile where id = 1`,
@@ -14,7 +20,32 @@ export default async function SettingsPage() {
   return (
     <div className="grid gap-4 max-w-2xl">
       <h1 className="page-title">Settings</h1>
+
+      <section className="card grid gap-3" aria-labelledby="set-theme">
+        <h2 id="set-theme" className="font-semibold">Theme</h2>
+        <ThemePicker initial={theme} />
+      </section>
+
+      <section className="card grid gap-3" aria-labelledby="set-account">
+        <h2 id="set-account" className="font-semibold">Account</h2>
+        <p className="text-sm text-muted">Signed in as <span className="text-fg" data-testid="settings-account-email">{session.email}</span></p>
+        <details>
+          <summary className="cursor-pointer min-h-11 flex items-center text-sm" data-testid="settings-password-toggle">Change password</summary>
+          <div className="pt-2"><PasswordForm /></div>
+        </details>
+        <form action={logoutAction}>
+          <button type="submit" className="btn btn-ghost w-full sm:w-auto text-badtext" data-testid="settings-logout">Log out</button>
+        </form>
+      </section>
+
       <SettingsForm profile={profile} />
+
+      <section className="card grid gap-3" aria-labelledby="set-more">
+        <h2 id="set-more" className="font-semibold">Documents &amp; data</h2>
+        <Link href="/catalog/terms" className="btn btn-ghost justify-start" data-testid="settings-terms">Edit terms &amp; conditions</Link>
+        <a href="/settings/backup" className="btn btn-ghost justify-start" data-testid="settings-backup" download>Download my data (backup)</a>
+        <p className="text-xs text-muted">The backup is a JSON file with your clients, documents, bookings and freelance jobs. It does not include passwords.</p>
+      </section>
     </div>
   );
 }

@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
+import { cookies } from "next/headers";
+import { THEME_COOKIE, isTheme } from "@/lib/themes";
 import { queryOne } from "@/lib/db";
 import { createSession, getSession } from "@/lib/auth";
 import { Logo } from "@/components/Logo";
@@ -9,14 +11,15 @@ async function login(formData: FormData) {
   "use server";
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
-  const user = await queryOne<{ id: number; email: string; password_hash: string }>(
-    "select id, email, password_hash from users where email = $1",
+  const user = await queryOne<{ id: number; email: string; password_hash: string; theme?: string }>(
+    "select * from users where email = $1",
     [email],
   );
   if (!user || !(await bcrypt.compare(password, user.password_hash))) {
     redirect("/login?error=1");
   }
   await createSession(user.id, user.email);
+  if (isTheme(user.theme)) (await cookies()).set(THEME_COOKIE, user.theme, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
   redirect("/");
 }
 

@@ -1,15 +1,69 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth";
-import { listBookings, BOOKING_STATUSES } from "@/lib/bookings";
+import { listBookings, BOOKING_STATUSES, type BookingListRow } from "@/lib/bookings";
 import { listCategories } from "@/lib/catalog";
+import { gigTotals, listGigs, type Gig } from "@/lib/gigs";
+import { addMonths, currentYm, isYm, monthLabel } from "@/lib/earnings";
+import { todayKL } from "@/lib/dates";
 import { rm } from "@/lib/money";
 import { fmtDate } from "../invoices/ui";
 
+type SP = { tab?: string; q?: string; status?: string; category?: string; filter?: string; ym?: string; saved?: string; deleted?: string };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const FINISHED = ["delivered", "closed", "cancelled"];
+const chip = (on: boolean) =>
+  `min-h-11 px-3 inline-flex items-center rounded-full border text-sm whitespace-nowrap ${on ? "border-amber text-amber bg-surface2 font-semibold" : "border-line text-muted"}`;
 
-export default async function BookingsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; category?: string }> }) {
+export default async function BookingsPage({ searchParams }: { searchParams: Promise<SP> }) {
   await requireSession();
   const sp = await searchParams;
+  const freelance = sp.tab === "freelance";
+  return (
+    <div className="grid gap-4 min-w-0">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="page-title">Bookings</h1>
+        {freelance
+          ? <Link href="/gigs/new" className="btn" data-testid="gigs-new">New job</Link>
+          : <Link href="/bookings/new" data-testid="booking-new" className="btn">New booking</Link>}
+      </div>
+      <div role="tablist" aria-label="Job type" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface2 border border-line">
+        {[{ k: "", label: "My jobs" }, { k: "freelance", label: "Freelance" }].map((t) => {
+          const on = (t.k === "freelance") === freelance;
+          return (
+            <Link key={t.k} role="tab" aria-selected={on} href={t.k ? "/bookings?tab=freelance" : "/bookings"} data-testid={`tab-${t.k || "mine"}`}
+              className={`min-h-11 grid place-items-center rounded-lg text-sm font-semibold ${on ? "bg-accent-solid text-[color:var(--on-accent)]" : "text-muted"}`}>
+              {t.label}
+            </Link>
+          );
+        })}
+      </div>
+      {freelance ? <FreelanceTab sp={sp} /> : <MyJobsTab sp={sp} />}
+    </div>
+  );
+}
+
+function BookingRow({ b }: { b: BookingListRow }) {
+  return (
+    <li>
+      <Link href={`/bookings/${b.id}`} data-testid={`booking-card-${b.id}`} className="card block !py-3 hover:bg-surface2">
+        <div className="flex items-start justify-between gap-3">
+          <span className="font-semibold break-words min-w-0">{b.title}</span>
+          <span className="badge shrink-0" data-testid={`booking-card-status-${b.id}`}>{cap(b.status)}</span>
+        </div>
+        <div className="text-sm text-muted mt-0.5 break-words">
+          {b.clientName || "No client"}{b.categoryName && ` · ${b.categoryName}`}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted mt-1.5">
+          <span>{b.nextEventDate ? fmtDate(b.nextEventDate) : "No date"}</span>
+          <span className={b.progress.complete ? "text-ok" : ""} data-testid={`booking-card-progress-${b.id}`}>{b.progress.label}</span>
+          {b.balance > 0 && <span className="text-amber font-semibold">{rm(b.balance)} to collect</span>}
+        </div>
+      </Link>
+    </li>
+  );
+}
+
+async function MyJobsTab({ sp }: { sp: SP }) {
   const q = sp.q?.trim() ?? "";
   const status = sp.status?.trim() ?? "";
   const category = Number(sp.category) || 0;
@@ -17,54 +71,127 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
     listBookings({ search: q, status: status || null, categoryId: category || null }),
     listCategories(),
   ]);
+  const filtered = !!(q || status || category);
+  const today = todayKL();
+  const week = new Date(`${today}T00:00:00Z`); week.setUTCDate(week.getUTCDate() + 7);
+  const weekEnd = week.toISOString().slice(0, 10);
+  const byDate = (a: BookingListRow, b: BookingListRow) => (a.nextEventDate ?? "9999").localeCompare(b.nextEventDate ?? "9999");
+  const active = rows.filter((b) => !FINISHED.includes(b.status)).sort(byDate);
+  const groups = [
+    { id: "week", label: "This week", rows: active.filter((b) => b.nextEventDate && b.nextEventDate >= today && b.nextEventDate <= weekEnd) },
+    { id: "later", label: "Later", rows: active.filter((b) => !(b.nextEventDate && b.nextEventDate >= today && b.nextEventDate <= weekEnd)) },
+    { id: "done", label: "Finished", rows: rows.filter((b) => FINISHED.includes(b.status)) },
+  ].filter((g) => g.rows.length);
+
   return (
-    <div className="grid gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="page-title">Bookings</h1>
-        <Link href="/bookings/new" data-testid="booking-new" className="btn">New booking</Link>
-      </div>
-      <form role="search" className="grid gap-2 sm:grid-cols-[1fr_11rem_14rem_auto]">
-        <label htmlFor="booking-search" className="sr-only">Search bookings</label>
-        <input id="booking-search" name="q" type="search" defaultValue={q} data-testid="booking-search" placeholder="Search title, client or company" className="input" />
-        <label htmlFor="booking-filter-status" className="sr-only">Status</label>
-        <select id="booking-filter-status" name="status" defaultValue={status} data-testid="booking-filter-status" className="select">
-          <option value="">All statuses</option>
-          {BOOKING_STATUSES.map((s) => <option key={s} value={s}>{cap(s)}</option>)}
-        </select>
-        <label htmlFor="booking-filter-category" className="sr-only">Category</label>
-        <select id="booking-filter-category" name="category" defaultValue={category || ""} data-testid="booking-filter-category" className="select">
-          <option value="">All categories</option>
-          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-        <button type="submit" className="btn btn-ghost">Filter</button>
+    <>
+      <form role="search" className="grid gap-2">
+        <div className="flex gap-2">
+          <label htmlFor="booking-search" className="sr-only">Search bookings</label>
+          <input id="booking-search" name="q" type="search" defaultValue={q} data-testid="booking-search" placeholder="Search title, client or company" className="input" />
+          <button type="submit" className="btn btn-ghost shrink-0">Search</button>
+        </div>
+        <details className="text-sm" open={!!(status || category)}>
+          <summary className="cursor-pointer text-muted min-h-11 flex items-center" data-testid="booking-filters">Filters{status || category ? " (on)" : ""}</summary>
+          <div className="grid gap-2 sm:grid-cols-[11rem_14rem_auto] pb-1">
+            <label htmlFor="booking-filter-status" className="sr-only">Status</label>
+            <select id="booking-filter-status" name="status" defaultValue={status} data-testid="booking-filter-status" className="select">
+              <option value="">All statuses</option>
+              {BOOKING_STATUSES.map((s) => <option key={s} value={s}>{cap(s)}</option>)}
+            </select>
+            <label htmlFor="booking-filter-category" className="sr-only">Category</label>
+            <select id="booking-filter-category" name="category" defaultValue={category || ""} data-testid="booking-filter-category" className="select">
+              <option value="">All categories</option>
+              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <button type="submit" className="btn btn-ghost">Apply</button>
+          </div>
+        </details>
       </form>
+      {filtered && <Link href="/bookings" className="text-sm text-muted underline" data-testid="booking-clear">Clear filters</Link>}
       {rows.length === 0 ? (
         <div className="card text-center py-10" data-testid="bookings-empty">
-          <p className="text-muted">{q || status || category ? "No bookings match your filters." : "No bookings yet. Create one to track a job from enquiry to delivery."}</p>
-          {!q && !status && !category && <Link href="/bookings/new" className="btn mt-4">Create booking</Link>}
+          <p className="text-muted">{filtered ? "No bookings match your filters." : "No bookings yet. Create one to track a job from enquiry to delivery."}</p>
+          {!filtered && <Link href="/bookings/new" className="btn mt-4">Create booking</Link>}
         </div>
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2" data-testid="booking-list">
-          {rows.map((b) => (
-            <li key={b.id}>
-              <Link href={`/bookings/${b.id}`} data-testid={`booking-card-${b.id}`} className="card block hover:bg-surface2">
+        <div className="grid gap-4" data-testid="booking-list">
+          {groups.map((g) => (
+            <section key={g.id} aria-label={g.label} className="grid gap-2">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">{g.label} · {g.rows.length}</h2>
+              <ul className="grid gap-2 md:grid-cols-2">{g.rows.map((b) => <BookingRow key={b.id} b={b} />)}</ul>
+            </section>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+const PaidBadge = ({ g }: { g: Gig }) => <span className={`badge ${g.paid ? "badge-paid" : "badge-overdue"}`}>{g.paid ? "Paid" : "Unpaid"}</span>;
+
+async function FreelanceTab({ sp }: { sp: SP }) {
+  const filter = sp.filter === "unpaid" || sp.filter === "handover" ? sp.filter : "";
+  const ym = isYm(sp.ym) ? sp.ym : "";
+  const [y, m] = ym ? ym.split("-").map(Number) : [null, null];
+  const nowYm = currentYm();
+  const [ny, nm] = nowYm.split("-").map(Number);
+  const [gigs, all, thisMonth] = await Promise.all([
+    listGigs({ year: y, month: m, unpaid: filter === "unpaid", handover: filter === "handover", sort: "desc" }),
+    gigTotals(),
+    gigTotals({ year: ny, month: nm }),
+  ]);
+  const href = (o: { filter?: string; ym?: string }) => {
+    const p = new URLSearchParams({ tab: "freelance" });
+    const f = o.filter ?? filter, d = o.ym ?? ym;
+    if (f) p.set("filter", f);
+    if (d) p.set("ym", d);
+    return `/bookings?${p}`;
+  };
+  const filtered = !!(filter || ym);
+  return (
+    <>
+      {sp.saved && <p role="status" className="text-ok text-sm" data-testid="gigs-saved">Saved.</p>}
+      {sp.deleted && <p role="status" className="text-ok text-sm">Job deleted.</p>}
+      <section className="grid grid-cols-3 gap-3" aria-label="Freelance totals">
+        <div className="card min-w-0 !p-3"><div className="label">To collect</div><div className="font-bold text-amber break-words" data-testid="gigs-unpaid-total">{rm(all.unpaid)}</div></div>
+        <div className="card min-w-0 !p-3"><div className="label">This month</div><div className="font-bold break-words" data-testid="gigs-month-total">{rm(thisMonth.total)}</div></div>
+        <div className="card min-w-0 !p-3"><div className="label">Jobs</div><div className="font-bold" data-testid="gigs-count">{all.count}</div></div>
+      </section>
+      <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter freelance jobs">
+        <Link href={href({ filter: "", ym: "" })} className={chip(!filtered)} data-testid="gigs-chip-all">All</Link>
+        <Link href={href({ filter: "unpaid" })} className={chip(filter === "unpaid")} data-testid="gigs-chip-unpaid">Unpaid</Link>
+        <Link href={href({ filter: "handover" })} className={chip(filter === "handover")} data-testid="gigs-chip-handover">Photos to hand over</Link>
+        <Link href={href({ ym: ym === nowYm ? "" : nowYm })} className={chip(ym === nowYm)} data-testid="gigs-chip-month">This month</Link>
+      </div>
+      {ym && ym !== nowYm && (
+        <p className="text-sm text-muted flex items-center gap-2" data-testid="gigs-ym">Showing {monthLabel(ym, true)} <Link href={href({ ym: "" })} className="underline">Clear</Link></p>
+      )}
+      {gigs.length === 0 ? (
+        <div className="card text-sm text-muted grid gap-3 justify-items-start">
+          <p>{filtered ? "No freelance jobs match this filter." : "No freelance jobs yet. Add jobs where you are hired as a main or 2nd shooter."}</p>
+          {!filtered && <Link href="/gigs/new" className="btn">New job</Link>}
+        </div>
+      ) : (
+        <ul className="grid gap-2 md:grid-cols-2" data-testid="gig-list">
+          {gigs.map((g) => (
+            <li key={g.id} className="min-w-0">
+              <Link href={`/gigs/${g.id}/edit`} className="card block !py-3 hover:bg-surface2" data-testid={`gig-card-${g.id}`}>
                 <div className="flex items-start justify-between gap-3">
-                  <span className="font-semibold break-words min-w-0">{b.title}</span>
-                  <span className="badge shrink-0" data-testid={`booking-card-status-${b.id}`}>{cap(b.status)}</span>
+                  <span className="font-semibold break-words min-w-0">{g.name}</span>
+                  <span className="font-semibold shrink-0">{rm(g.payment_amount)}</span>
                 </div>
-                <div className="text-sm mt-1">{b.clientName || <span className="text-muted">No client</span>}{b.categoryName && <span className="text-muted"> · {b.categoryName}</span>}</div>
-                <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm text-muted mt-2">
-                  <div><dt className="text-xs">Next event</dt><dd className="text-fg">{fmtDate(b.nextEventDate)}</dd></div>
-                  <div><dt className="text-xs">Delivery due</dt><dd className="text-fg">{fmtDate(b.dueDate)}{b.dueDate && b.dueTime ? ` ${b.dueTime}` : ""}</dd></div>
-                  <div><dt className="text-xs">Checklist</dt><dd className={b.progress.complete ? "text-ok" : "text-fg"} data-testid={`booking-card-progress-${b.id}`}>{b.progress.label}</dd></div>
-                  <div><dt className="text-xs">Invoiced / paid</dt><dd className="text-fg">{rm(b.invoiced)} / {rm(b.paid)}</dd></div>
-                  <div className="col-span-2"><dt className="text-xs">Balance</dt><dd className={b.balance > 0 ? "text-amber" : "text-fg"}>{rm(b.balance)}</dd></div>
-                </dl>
+                <div className="text-sm text-muted mt-0.5 break-words">{[g.owner_name, g.shooter_role].filter(Boolean).join(" · ")}</div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted mt-1.5">
+                  <span>{g.shoot_date ? `${fmtDate(g.shoot_date)}${g.shoot_time ? ` ${g.shoot_time}` : ""}` : "No date"}</span>
+                  <PaidBadge g={g} />
+                  {g.photos_handover === "Incomplete" && <span className="badge badge-sent">Photos to hand over</span>}
+                </div>
               </Link>
             </li>
           ))}
         </ul>
       )}
-    </div>
+    </>
   );
 }

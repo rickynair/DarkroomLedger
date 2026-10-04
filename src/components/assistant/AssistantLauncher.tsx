@@ -29,16 +29,13 @@ const Spark = () => (
 );
 
 export function AssistantHeaderButton() {
-  const wide = useWide();
-  if (!wide) return null;
   return (
-    <button type="button" data-testid="assistant-open" onClick={() => window.dispatchEvent(new Event(EVENT))}
-      className="btn btn-ghost !min-h-10 !px-3 text-sm"><Spark /> Ask</button>
+    <button type="button" data-testid="assistant-open" aria-label="Ask Darkroom" onClick={() => window.dispatchEvent(new Event(EVENT))}
+      className="min-h-11 min-w-11 px-2 inline-flex items-center justify-center gap-1.5 rounded-lg text-sm text-muted hover:text-fg hover:bg-surface2"><Spark /><span className="hidden lg:inline">Ask</span></button>
   );
 }
 
 export function AssistantLauncher({ enabled }: { enabled: boolean }) {
-  const wide = useWide();
   const mic = useMicSupported();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -111,12 +108,6 @@ export function AssistantLauncher({ enabled }: { enabled: boolean }) {
 
   return (
     <>
-      {!wide && (
-        <button type="button" data-testid="assistant-open" onClick={() => setOpen(true)} aria-label="Ask Darkroom"
-          className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 min-h-12 px-4 rounded-full bg-accent text-white font-semibold shadow-lg flex items-center gap-2">
-          <Spark /> Ask
-        </button>
-      )}
       {open && (
         <div className="fixed inset-0 z-40" onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
           <button type="button" tabIndex={-1} aria-label="Close assistant" className="absolute inset-0 bg-black/60" onClick={() => setOpen(false)} />

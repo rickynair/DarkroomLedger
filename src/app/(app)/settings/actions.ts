@@ -2,8 +2,11 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth";
-import { query } from "@/lib/db";
+import { query, queryOne } from "@/lib/db";
 import sharp from "sharp";
+import bcrypt from "bcryptjs";
+import { cookies } from "next/headers";
+import { THEME_COOKIE, isTheme } from "@/lib/themes";
 
 export type SettingsState = { ok?: boolean; error?: string; fieldErrors?: Record<string, string> } | null;
 
@@ -79,5 +82,31 @@ export async function saveSettings(_: SettingsState, fd: FormData): Promise<Sett
   );
   if (logo !== undefined) await query("update business_profile set logo_data = $1 where id = 1", [logo]);
   revalidatePath("/settings");
+  return { ok: true };
+}
+
+/** Theme lives on the account (so it follows you across devices); the cookie only styles the login page. */
+export async function setTheme(theme: string): Promise<{ ok: boolean }> {
+  const s = await requireSession();
+  if (!isTheme(theme)) return { ok: false };
+  await query("update users set theme = $1 where id = $2", [theme, s.userId]);
+  (await cookies()).set(THEME_COOKIE, theme, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export type PasswordState = { ok?: boolean; error?: string } | null;
+
+export async function changePassword(_: PasswordState, fd: FormData): Promise<PasswordState> {
+  const s = await requireSession();
+  const cur = String(fd.get("current") ?? "");
+  const next = String(fd.get("next") ?? "");
+  const again = String(fd.get("again") ?? "");
+  if (next.length < 8) return { error: "New password must be at least 8 characters." };
+  if (next.length > 200) return { error: "New password is too long." };
+  if (next !== again) return { error: "The two new passwords don't match." };
+  const u = await queryOne<{ password_hash: string }>("select password_hash from users where id = $1", [s.userId]);
+  if (!u || !(await bcrypt.compare(cur, u.password_hash))) return { error: "Current password is incorrect." };
+  await query("update users set password_hash = $1 where id = $2", [await bcrypt.hash(next, 10), s.userId]);
   return { ok: true };
 }

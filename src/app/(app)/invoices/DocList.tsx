@@ -20,11 +20,17 @@ export async function DocList({ type, q, status }: { type: DocType; q: string; s
         <h1 className="page-title">{type === "invoice" ? "Invoices" : "Quotes"}</h1>
         <Link href={`${base}/new`} data-testid="doc-new" className="btn">New {type}</Link>
       </div>
+      <div role="tablist" aria-label="Document type" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface2 border border-line">
+        {([["invoice", "/invoices", "Invoices"], ["quote", "/quotes", "Quotes"]] as const).map(([t, h, label]) => (
+          <Link key={t} role="tab" aria-selected={type === t} href={h} data-testid={`doc-tab-${t}`}
+            className={`min-h-11 grid place-items-center rounded-lg text-sm font-semibold ${type === t ? "bg-accent-solid text-[color:var(--on-accent)]" : "text-muted"}`}>{label}</Link>
+        ))}
+      </div>
       <form role="search" className="flex gap-2">
         {status && <input type="hidden" name="status" value={status} />}
         <label htmlFor="doc-search" className="sr-only">Search</label>
         <input id="doc-search" name="q" type="search" defaultValue={q} data-testid="doc-search" placeholder="Search number or client" className="input" />
-        <button className="btn btn-ghost" type="submit">Search</button>
+        <button className="btn btn-ghost shrink-0" type="submit">Search</button>
       </form>
       <div className="flex gap-2 flex-wrap" aria-label="Filter by status">
         <Link href={href("")} className={chip(!status)}>All</Link>

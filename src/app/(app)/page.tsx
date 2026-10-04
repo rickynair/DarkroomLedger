@@ -1,137 +1,64 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth";
-import { listCategories } from "@/lib/catalog";
-import { listDocuments } from "@/lib/documents";
 import { rm } from "@/lib/money";
-import { StatusBadge } from "@/components/dashboard/StatusBadge";
-import { outstandingTotal, paidThisMonth, upcomingEvents } from "@/components/dashboard/data";
+import { todayKL } from "@/lib/dates";
+import { homeSummary } from "@/components/dashboard/data";
+import { Icon, ICON } from "@/components/icons";
+import { fmtDate } from "./invoices/ui";
 
-type SP = Promise<{ category?: string; status?: string }>;
-const STATUSES = ["Draft", "Sent", "Partially Paid", "Paid", "Overdue", "Void"];
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-const fmtDate = (d: string | null) => {
-  if (!d) return "-";
-  const [y, m, day] = d.slice(0, 10).split("-").map(Number);
-  return `${day} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m - 1]} ${y}`;
-};
-const t12 = (t: string | null) => {
-  if (!t) return "";
-  const [h, m] = t.split(":").map(Number);
-  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
-};
-
-export default async function Dashboard({ searchParams }: { searchParams: SP }) {
+export default async function Home() {
   await requireSession();
-  const sp = await searchParams;
-  const categoryId = Number(sp.category) || null;
-  const status = STATUSES.includes(sp.status ?? "") ? sp.status! : "";
-  const [cats, outstanding, paidMonth, events, invoices] = await Promise.all([
-    listCategories(),
-    outstandingTotal(),
-    paidThisMonth(),
-    upcomingEvents(),
-    listDocuments({ type: "invoice", categoryId, status: status || null }),
-  ]);
-  const filtered = !!(categoryId || status);
+  const s = await homeSummary();
+  const today = new Date(`${todayKL()}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+  const tiles: { href: string; id: string; label: string; icon: string; line: string; badge?: number; badgeLabel?: string }[] = [
+    { href: "/bookings", id: "bookings", label: "Bookings", icon: ICON.bookings,
+      line: s.bookingsNext ? `Next: ${fmtDate(s.bookingsNext.date)}` : s.bookingsActive ? `${plural(s.bookingsActive, "active job")}` : "No active jobs",
+      badge: s.bookingsLate, badgeLabel: "late deliveries" },
+    { href: "/earnings", id: "earnings", label: "Earnings", icon: ICON.earnings, line: `${rm(s.received)} this month` },
+    { href: "/invoices", id: "invoices", label: "Invoices", icon: ICON.invoices,
+      line: s.invoicesOpen ? `${plural(s.invoicesOpen, "unpaid invoice")}` : "All paid up", badge: s.overdueCount, badgeLabel: "overdue" },
+    { href: "/quotes", id: "quotes", label: "Quotations", icon: ICON.quotes, line: s.quotesWaiting ? `${s.quotesWaiting} awaiting reply` : "Nothing waiting" },
+    { href: "/clients", id: "clients", label: "Clients", icon: ICON.clients, line: plural(s.clients, "client") },
+    { href: "/catalog", id: "services", label: "Services", icon: ICON.services, line: `${s.services} packages & services` },
+  ];
 
   return (
-    <div className="grid grid-cols-1 gap-6 min-w-0">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <h1 className="page-title">Dashboard</h1>
-        <div className="flex gap-2">
-          <Link href="/invoices/new" className="btn" data-testid="new-invoice">New invoice</Link>
-          <Link href="/quotes/new" className="btn btn-ghost" data-testid="new-quote">New quote</Link>
-        </div>
-      </div>
+    <div className="grid gap-5 min-w-0">
+      <header>
+        <p className="text-sm text-muted" data-testid="home-date">{today}</p>
+        <h1 className="page-title">Home</h1>
+      </header>
 
-      <section className="grid grid-cols-2 gap-3" aria-label="Summary">
-        <div className="card">
-          <div className="label">Outstanding</div>
-          <div className="text-xl font-bold text-amber break-words" data-testid="stat-outstanding">{rm(outstanding)}</div>
-          <div className="text-xs text-muted mt-1">Unpaid on sent invoices</div>
-        </div>
-        <div className="card">
-          <div className="label">Paid this month</div>
-          <div className="text-xl font-bold text-ok break-words" data-testid="stat-paid-month">{rm(paidMonth)}</div>
-          <div className="text-xs text-muted mt-1">Payments received</div>
-        </div>
-      </section>
-
-      <section aria-labelledby="up-h" className="grid grid-cols-1 gap-3">
-        <h2 id="up-h" className="font-semibold">Upcoming events</h2>
-        {events.length === 0 ? (
-          <p className="card text-sm text-muted">No upcoming events. Add event dates to an invoice or quote and they will appear here.</p>
+      <section className="card grid gap-1" aria-label="This month" data-testid="home-summary">
+        <div className="label !mb-0">Received this month</div>
+        <div className="text-2xl font-bold" data-testid="stat-paid-month">{rm(s.received)}</div>
+        {s.overdueCount > 0 ? (
+          <Link href="/invoices?status=Overdue" className="text-sm text-badtext" data-testid="home-overdue">
+            {rm(s.overdueAmount)} overdue · {plural(s.overdueCount, "invoice")} &rsaquo;
+          </Link>
         ) : (
-          <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">
-            {events.map((e) => (
-              <li key={e.id} className="min-w-0">
-                <Link href={`/${e.doc_type === "quote" ? "quotes" : "invoices"}/${e.document_id}`}
-                  className="card block hover:bg-surface2 min-h-11 break-words" data-testid={`upcoming-event-${e.id}`}>
-                  <div className="flex justify-between gap-3">
-                    <span className="font-semibold text-amber">{fmtDate(e.event_date)}</span>
-                    <span className="text-xs text-muted shrink-0">{e.number}</span>
-                  </div>
-                  <div className="text-sm">{e.client ?? "No client"}{e.label ? ` - ${e.label}` : ""}</div>
-                  <div className="text-xs text-muted">
-                    {[e.start_time && `${t12(e.start_time)}${e.end_time ? ` - ${t12(e.end_time)}` : ""}`, e.venue].filter(Boolean).join(" | ") || "No venue or time"}
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <p className="text-sm text-muted">Nothing overdue.</p>
         )}
       </section>
 
-      <section aria-labelledby="inv-h" className="grid grid-cols-1 gap-3">
-        <h2 id="inv-h" className="font-semibold">Invoices</h2>
-        <form key={`${categoryId ?? ""}|${status}`} method="get" className="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_1fr_auto_auto] items-end">
-          <div>
-            <label className="label" htmlFor="f-cat">Category</label>
-            <select id="f-cat" name="category" className="select" defaultValue={categoryId ?? ""} data-testid="filter-category">
-              <option value="">All categories</option>
-              {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="label" htmlFor="f-status">Status</label>
-            <select id="f-status" name="status" className="select" defaultValue={status} data-testid="filter-status">
-              <option value="">All statuses</option>
-              {STATUSES.map((s) => <option key={s}>{s}</option>)}
-            </select>
-          </div>
-          <button className="btn btn-ghost" data-testid="filter-apply">Apply</button>
-          {filtered && <Link href="/" className="btn btn-ghost" data-testid="filter-clear">Clear</Link>}
-        </form>
+      <nav aria-label="Modules" className="grid grid-cols-2 gap-3">
+        {tiles.map((t) => (
+          <Link key={t.id} href={t.href} data-testid={`tile-${t.id}`} className="card relative grid gap-2 content-start min-h-28 hover:bg-surface2">
+            <span className="text-amber"><Icon d={t.icon} size={24} /></span>
+            <span className="font-semibold">{t.label}</span>
+            <span className="text-xs text-muted leading-snug">{t.line}</span>
+            {!!t.badge && t.badge > 0 && (
+              <span data-testid={`tile-${t.id}-badge`} aria-label={`${t.badge} ${t.badgeLabel}`}
+                className="absolute top-3 right-3 min-w-6 h-6 px-1.5 rounded-full bg-accent-solid text-[color:var(--on-accent)] text-xs font-bold grid place-items-center">{t.badge}</span>
+            )}
+          </Link>
+        ))}
+      </nav>
 
-        {invoices.length === 0 ? (
-          <div className="card text-sm text-muted grid gap-3 justify-items-start">
-            <p>{filtered ? "No invoices match these filters." : "No invoices yet. Create your first invoice to start tracking payments."}</p>
-            {!filtered && <Link href="/invoices/new" className="btn">New invoice</Link>}
-          </div>
-        ) : (
-          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {invoices.map((r) => (
-              <li key={r.id} className="min-w-0">
-                <Link href={`/invoices/${r.id}`} className="card block hover:bg-surface2" data-testid={`invoice-row-${r.id}`}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="font-semibold">{r.number}</div>
-                      <div className="text-sm break-words">{r.clientName || "No client"}</div>
-                      <div className="text-xs text-muted break-words">{r.categoryName ?? "No category"}</div>
-                    </div>
-                    <span className="shrink-0"><StatusBadge status={r.status} /></span>
-                  </div>
-                  <dl className="grid grid-cols-3 gap-2 mt-3 text-sm [&>div]:min-w-0 [&_dd]:break-words">
-                    <div><dt className="label !mb-0">Total</dt><dd>{rm(r.total)}</dd></div>
-                    <div><dt className="label !mb-0">Balance</dt><dd className={r.balance > 0 ? "text-amber" : "text-ok"}>{rm(r.balance)}</dd></div>
-                    <div><dt className="label !mb-0">Next due</dt><dd>{r.balance > 0 ? fmtDate(r.nextDue) : "-"}</dd></div>
-                  </dl>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <Link href="/invoices/new" className="btn w-full" data-testid="new-invoice">New invoice</Link>
     </div>
   );
 }

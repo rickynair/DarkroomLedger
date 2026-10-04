@@ -22,13 +22,15 @@ export type Gig = {
 type Row = Omit<Gig, "payment_amount"> & { payment_amount: string };
 const map = (r: Row): Gig => ({ ...r, payment_amount: Number(r.payment_amount) });
 
-export type GigFilter = { month?: number | null; year?: number | null };
+export type GigFilter = { month?: number | null; year?: number | null; unpaid?: boolean; handover?: boolean };
 
 function where(f: GigFilter) {
   const conds: string[] = [];
   const params: unknown[] = [];
   if (f.year) { params.push(f.year); conds.push(`extract(year from shoot_date) = $${params.length}`); }
   if (f.month) { params.push(f.month); conds.push(`extract(month from shoot_date) = $${params.length}`); }
+  if (f.unpaid) conds.push("not paid");
+  if (f.handover) conds.push("photos_handover = 'Incomplete'");
   return { sql: conds.length ? `where ${conds.join(" and ")}` : "", params };
 }
 
