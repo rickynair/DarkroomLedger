@@ -2,6 +2,7 @@ import { query } from "@/lib/db";
 import { listDocuments, todayStr } from "@/lib/documents";
 import { listBookings } from "@/lib/bookings";
 import { receivedByMonth } from "@/lib/earnings";
+import { buildReminders } from "@/lib/reminders";
 
 export async function paidThisMonth(): Promise<number> {
   const today = todayStr();
@@ -49,6 +50,8 @@ export type HomeSummary = {
   bookingsActive: number; bookingsNext: { title: string; date: string } | null; bookingsLate: number;
   invoicesOpen: number; invoicesBalance: number;
   quotesWaiting: number;
+  /** Payments / quotes that deserve a WhatsApp nudge (see /reminders). */
+  nudges: number;
   clients: number;
   services: number;
 };
@@ -84,6 +87,7 @@ export async function homeSummary(): Promise<HomeSummary> {
     invoicesOpen: open.length,
     invoicesBalance: open.reduce((s, r) => s + r.balance, 0),
     quotesWaiting: quotes.filter((q) => q.status === "Sent").length,
+    nudges: buildReminders(invoices, quotes).length,
     clients: Number(counts[0]?.clients ?? 0),
     services: Number(counts[0]?.services ?? 0),
   };

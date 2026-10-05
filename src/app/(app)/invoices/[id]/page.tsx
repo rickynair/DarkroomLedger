@@ -4,6 +4,9 @@ import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { getDocument, todayStr } from "@/lib/documents";
 import { rm } from "@/lib/money";
+import { getMsgBiz, invoiceNudge, stageNudgeText } from "@/lib/reminders";
+import { firstName, remindedAgo, thankYouMessage, waLink } from "@/lib/whatsapp";
+import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { BusinessHeader } from "../BusinessHeader";
 import { createBookingFromDocumentAction } from "../../bookings/actions";
 import { ActionButton } from "../ActionButton";
@@ -18,6 +21,17 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   if (!doc || doc.docType !== "invoice") notFound();
   const draft = doc.storedStatus === "draft";
   const stageLabel = (sid: number | null) => doc.stages.find((s) => s.id === sid)?.label;
+
+  // WhatsApp reminders (wa.me deep links; no API)
+  const biz = await getMsgBiz();
+  const phone = doc.client?.phone ?? null;
+  const canRemind = !draft && doc.storedStatus !== "void" && doc.balance > 0;
+  const nudge = canRemind ? invoiceNudge(doc, biz) : null;
+  const nudgeHref = nudge ? waLink(phone, nudge.text) : null;
+  const lastPayment = doc.payments[doc.payments.length - 1];
+  const thanksHref = lastPayment
+    ? waLink(phone, thankYouMessage({ clientName: doc.clientName, number: doc.number, biz, amountPaid: lastPayment.amount, balance: doc.balance }))
+    : null;
   return (
     <div className="grid gap-4 max-w-3xl">
       <BusinessHeader />
@@ -51,6 +65,20 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         {draft && <ActionButton action={deleteDocumentAction.bind(null, doc.id)} label="Delete" testid="doc-delete" className="btn btn-danger" confirmText="Delete this draft invoice?" />}
       </div>
 
+      {canRemind && (nudgeHref ? (
+        <div className="grid gap-1 justify-items-start">
+          <WhatsAppButton href={nudgeHref} label="Remind on WhatsApp" documentId={doc.id} stageId={nudge!.stageId} className="btn w-full sm:w-auto" testid="doc-remind-wa" />
+          {remindedAgo(doc.lastRemindedAt, doc.reminderCount) && (
+            <p className="text-xs text-muted" data-testid="doc-reminded">{remindedAgo(doc.lastRemindedAt, doc.reminderCount)}</p>
+          )}
+        </div>
+      ) : doc.clientId ? (
+        <p className="text-sm text-muted" data-testid="doc-remind-nophone">
+          Add a mobile number for {firstName(doc.client?.name)} to remind them on WhatsApp.{" "}
+          <Link href={`/clients/${doc.clientId}`} className="text-amber underline">Edit client</Link>
+        </p>
+      ) : null)}
+
       <DocBody doc={doc} />
 
       {doc.stages.length > 0 && (
@@ -77,7 +105,14 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                     ) : (
                       <ActionButton action={issueStageAction.bind(null, doc.id, s.id)} label="Issue stage invoice" className="btn btn-ghost" testid={`stage-issue-${n}`} />
                     )}
+                    {!draft && s.outstanding > 0 && waLink(phone) && (
+                      <WhatsAppButton href={waLink(phone, stageNudgeText(doc, s.id, biz)!)!} label="Remind" documentId={doc.id} stageId={s.id}
+                        testid={`stage-remind-${n}`} />
+                    )}
                   </div>
+                )}
+                {remindedAgo(s.lastRemindedAt, s.reminderCount) && (
+                  <p className="text-xs text-muted" data-testid={`stage-reminded-${n}`}>{remindedAgo(s.lastRemindedAt, s.reminderCount)}</p>
                 )}
               </li>
             ))}
@@ -86,7 +121,10 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
       )}
 
       <section className="card grid gap-3" data-testid="payments">
-        <h2 className="font-semibold">Payments</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-semibold">Payments</h2>
+          {thanksHref && <WhatsAppButton href={thanksHref} label="Thank on WhatsApp" track={false} testid="doc-thanks-wa" />}
+        </div>
         {doc.payments.length === 0 ? <p className="text-sm text-muted">No payments recorded yet.</p> : (
           <ul className="grid gap-2">
             {doc.payments.map((p) => (

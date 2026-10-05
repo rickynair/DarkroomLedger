@@ -253,9 +253,12 @@ type DocRow = {
   converted_from_id: number | null;
   converted_to_id: number | null;
   created_at: Date;
+  sent_at: Date | null;
+  last_reminded_at: Date | null;
+  reminder_count: number;
 };
 type ItemRow = { id: number; document_id: number; position: number; description: string; qty: string; rate: string; inclusions: unknown; catalog_item_id: number | null; customised: boolean };
-type StageRowDb = { id: number; document_id: number; position: number; label: string; amount_type: "percent" | "amount"; amount_value: string; due_date: string | null; issued: boolean };
+type StageRowDb = { id: number; document_id: number; position: number; label: string; amount_type: "percent" | "amount"; amount_value: string; due_date: string | null; issued: boolean; last_reminded_at: Date | null; reminder_count: number };
 type PaymentRowDb = { id: number; document_id: number; stage_id: number | null; paid_date: string; amount: string; method: string; note: string };
 type EventRowDb = { id: number; document_id: number; label: string; event_date: string; start_time: string | null; end_time: string | null; venue: string };
 
@@ -264,6 +267,7 @@ export type DocItem = { id: number; position: number; description: string; qty: 
 export type DocStage = {
   id: number; position: number; label: string; amountType: "percent" | "amount"; amountValue: number;
   dueDate: string | null; issued: boolean; amount: number; paid: number; outstanding: number;
+  lastRemindedAt: Date | null; reminderCount: number;
 };
 export type DocPayment = { id: number; stageId: number | null; paidDate: string; amount: number; method: string; note: string };
 export type DocTotals = ReturnType<typeof computeTotals>;
@@ -298,6 +302,7 @@ function summarize(d: DocRow, itemRows: ItemRow[], stageRows: StageRowDb[], payR
     id: c.s.id, position: c.s.position, label: c.s.label, amountType: c.s.amount_type,
     amountValue: num(c.s.amount_value), dueDate: c.s.due_date, issued: c.s.issued,
     amount: c.amount, paid: alloc.stages[i].paid, outstanding: alloc.stages[i].outstanding,
+    lastRemindedAt: c.s.last_reminded_at, reminderCount: c.s.reminder_count ?? 0,
   }));
   const unpaidDue = stages.filter((s) => s.outstanding > 0 && s.dueDate).map((s) => s.dueDate!).sort();
   const nextDue = unpaidDue[0] ?? d.due_date ?? null;
@@ -319,6 +324,7 @@ export type DocumentFull = ReturnType<typeof summarize> & {
   convertedFromId: number | null; convertedToId: number | null;
   convertedFromNumber: string | null; convertedToNumber: string | null;
   createdAt: Date; events: DocEvent[];
+  sentAt: Date | null; lastRemindedAt: Date | null; reminderCount: number;
 };
 
 export async function getDocument(id: number): Promise<DocumentFull | null> {
@@ -353,6 +359,7 @@ export async function getDocument(id: number): Promise<DocumentFull | null> {
     convertedFromNumber: links.find((l) => l.id === d.converted_from_id)?.number ?? null,
     convertedToNumber: links.find((l) => l.id === d.converted_to_id)?.number ?? null,
     createdAt: d.created_at,
+    sentAt: d.sent_at, lastRemindedAt: d.last_reminded_at, reminderCount: d.reminder_count ?? 0,
     events: eventRows.map((e) => ({
       id: e.id, label: e.label, eventDate: e.event_date, startTime: hhmm(e.start_time), endTime: hhmm(e.end_time), venue: e.venue,
     })),
@@ -365,6 +372,8 @@ export type DocumentListRow = {
   clientId: number | null; clientName: string; categoryId: number | null; categoryName: string | null;
   issueDate: string; dueDate: string | null; nextDue: string | null;
   total: number; paid: number; balance: number; createdAt: Date;
+  /** Reminder support: client phone, when it was sent, when/how often we nudged, and the payment stages. */
+  clientPhone: string | null; sentAt: Date | null; lastRemindedAt: Date | null; reminderCount: number; stages: DocStage[];
 };
 
 export async function listDocuments(opts: {
@@ -389,8 +398,8 @@ export async function listDocuments(opts: {
     params.push(`%${q.replace(/[\\%_]/g, "\\$&")}%`);
     where += ` and (d.number ilike $${params.length} or c.name ilike $${params.length} or coalesce(c.name2,'') ilike $${params.length} or coalesce(c.company,'') ilike $${params.length})`;
   }
-  const docs = await query<DocRow & { c_name: string | null; c_name2: string | null; category_name: string | null }>(
-    `select d.*, c.name c_name, c.name2 c_name2, cat.name category_name
+  const docs = await query<DocRow & { c_name: string | null; c_name2: string | null; c_phone: string | null; category_name: string | null }>(
+    `select d.*, c.name c_name, c.name2 c_name2, c.phone c_phone, cat.name category_name
      from documents d left join clients c on c.id = d.client_id left join categories cat on cat.id = d.category_id
      where ${where} order by d.id desc`,
     params,
@@ -419,6 +428,7 @@ export async function listDocuments(opts: {
       categoryId: d.category_id, categoryName: d.category_name,
       issueDate: d.issue_date, dueDate: d.due_date, nextDue: s.nextDue,
       total: s.totals.total, paid: s.paid, balance: s.balance, createdAt: d.created_at,
+      clientPhone: d.c_phone, sentAt: d.sent_at, lastRemindedAt: d.last_reminded_at, reminderCount: d.reminder_count ?? 0, stages: s.stages,
     });
   }
   return out;
@@ -557,7 +567,7 @@ export async function markSent(id: number): Promise<void> {
     const p = stageSumProblem(doc.totals.total, doc.stages.map((s) => ({ amount_type: s.amountType, amount_value: s.amountValue })));
     if (p) throw new DocError(p);
   }
-  await query("update documents set status = 'sent' where id = $1 and status = 'draft'", [id]);
+  await query("update documents set status = 'sent', sent_at = now() where id = $1 and status = 'draft'", [id]);
 }
 
 export async function setQuoteStatus(id: number, status: QuoteStatus): Promise<void> {
@@ -566,7 +576,7 @@ export async function setQuoteStatus(id: number, status: QuoteStatus): Promise<v
   if (!doc || doc.docType !== "quote") throw new DocError("Quote not found.");
   if (doc.storedStatus === "converted") throw new DocError("This quote has already been converted.");
   if (status === "sent" || status === "accepted") await markSentChecks(doc);
-  await query("update documents set status = $2 where id = $1", [id, status]);
+  await query("update documents set status = $2::text, sent_at = case when $2::text = 'draft' then null when $2::text = 'sent' then now() else coalesce(sent_at, now()) end where id = $1", [id, status]);
 }
 async function markSentChecks(doc: DocumentFull) {
   if (!doc.clientId) throw new DocError("Choose a client first.");
