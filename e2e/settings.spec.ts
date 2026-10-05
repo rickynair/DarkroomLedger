@@ -243,7 +243,7 @@ test("logout from Settings ends the session", async ({ browser }) => {
 test.describe("backup", () => {
   const TABLES = [
     "business_profile", "clients", "categories", "catalog_items", "terms", "documents", "document_events", "document_items",
-    "payment_stages", "payments", "bookings", "booking_events", "vendors", "booking_costs", "freelance_gigs", "counters", "expenses",
+    "payment_stages", "payments", "bookings", "booking_events", "vendors", "booking_costs", "freelance_gigs", "counters", "expenses", "document_adjustments", "audit_log",
   ]; // other streams may add tables: the backup discovers them, so the checks below are "at least these"
 
   test("GET /settings/backup returns a JSON attachment with every table, today's date and the owner's data", async ({ page }) => {

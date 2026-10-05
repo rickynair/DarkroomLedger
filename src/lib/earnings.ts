@@ -30,7 +30,7 @@ export async function receivedByMonth(fromYm: string, toYm: string): Promise<Mon
     query<{ ym: string; s: string }>(
       `select to_char(p.paid_date,'YYYY-MM') ym, sum(p.amount)::text s
        from payments p join documents d on d.id = p.document_id
-       where d.status <> 'void' and d.doc_type = 'invoice' and p.paid_date >= $1 and p.paid_date < $2 group by 1`,
+       where d.status <> 'void' and p.deleted_at is null and d.doc_type = 'invoice' and p.paid_date >= $1 and p.paid_date < $2 group by 1`,
       [from, to],
     ),
     query<{ ym: string; s: string }>(
@@ -57,7 +57,7 @@ export async function receivedBySource(year: number): Promise<{ name: string; to
     query<{ name: string; s: string }>(
       `select coalesce(c.name,'No category') name, sum(p.amount)::text s
        from payments p join documents d on d.id = p.document_id left join categories c on c.id = d.category_id
-       where d.status <> 'void' and d.doc_type = 'invoice' and p.paid_date >= $1 and p.paid_date < $2 group by 1`,
+       where d.status <> 'void' and p.deleted_at is null and d.doc_type = 'invoice' and p.paid_date >= $1 and p.paid_date < $2 group by 1`,
       [from, to],
     ),
     query<{ s: string }>(

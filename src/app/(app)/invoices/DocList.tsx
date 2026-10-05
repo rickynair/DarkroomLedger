@@ -4,8 +4,8 @@ import { rm } from "@/lib/money";
 import { StatusBadge, fmtDate } from "./ui";
 
 const STATUSES: Record<DocType, string[]> = {
-  invoice: ["Draft", "Sent", "Partially Paid", "Paid", "Overdue"],
-  quote: ["Draft", "Sent", "Accepted", "Declined", "Converted"],
+  invoice: ["Draft", "Sent", "Partially Paid", "Paid", "Overdue", "Void"],
+  quote: ["Draft", "Sent", "Accepted", "Declined", "Converted", "Void"],
 };
 
 export async function DocList({ type, q, status }: { type: DocType; q: string; status: string }) {

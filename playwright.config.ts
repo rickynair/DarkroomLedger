@@ -52,7 +52,7 @@ export default defineConfig({
     },
     {
       name: "mobile",
-      testMatch: /(mobile|invoice-create|payments|quotes|bookings|checklist|customised|deposit-delivery)\.spec\.ts/,
+      testMatch: /(mobile|invoice-create|payments|quotes|bookings|checklist|customised|deposit-delivery|doc-lifecycle)\.spec\.ts/,
       use: { ...devices["Pixel 5"], storageState: "e2e/.auth/user.json", launchOptions },
       dependencies: ["setup"],
     },

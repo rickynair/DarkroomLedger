@@ -2,7 +2,7 @@ import { PdfSaveButton } from "@/components/PdfSaveButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth";
-import { getDocument, todayStr } from "@/lib/documents";
+import { getDocument, getRelatedInvoices, listAddOnChips, todayStr } from "@/lib/documents";
 import { rm } from "@/lib/money";
 import { getMsgBiz, invoiceNudge, stageNudgeText } from "@/lib/reminders";
 import { firstName, remindedAgo, thankYouMessage, waLink } from "@/lib/whatsapp";
@@ -14,7 +14,8 @@ import { PaymentForm } from "../PaymentForm";
 import { DepositReceived } from "../DepositReceived";
 import { queryOne } from "@/lib/db";
 import { DocBody, StatusBadge, fmtDate } from "../ui";
-import { deleteDocumentAction, deletePaymentAction, issueStageAction, markSentAction } from "../actions";
+import { createRevisionAction, deleteDocumentAction, issueStageAction, markSentAction, restorePaymentAction } from "../actions";
+import { AddOnForm, CreditForm, DeletePaymentButton, RevisionSend, VoidPanel } from "../LifecycleForms";
 
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   await requireSession();
@@ -22,6 +23,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const doc = await getDocument(Number(id));
   if (!doc || doc.docType !== "invoice") notFound();
   const draft = doc.storedStatus === "draft";
+  const isVoid = doc.storedStatus === "void";
+  const live = !draft && !isVoid;
+  const related = await getRelatedInvoices(doc.id);
+  const chips = live ? await listAddOnChips(doc.categoryId) : [];
+  const original = draft && doc.revisesId ? await getDocument(doc.revisesId) : null;
   const first = doc.stages[0];
   const showDeposit = !draft && !!first && first.paid === 0 && first.outstanding > 0 && doc.status !== "Void";
   const lastMethod = showDeposit
@@ -47,22 +53,35 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           <h1 className="page-title" data-testid="doc-number">{doc.number}</h1>
           <p className="text-sm text-muted">{doc.clientName || "No client"}{doc.client?.company ? ` · ${doc.client.company}` : ""}</p>
           {doc.categoryName && <p className="text-sm text-muted">{doc.categoryName}</p>}
+          {doc.revisesId && <p className="text-sm text-muted" data-testid="doc-revision-of">Revision of <Link className="text-amber underline" href={`/invoices/${doc.revisesId}`}>{doc.revisesNumber}</Link></p>}
+          {doc.revisedBy.map((r) => <p key={r.id} className="text-sm text-muted" data-testid="doc-revised-by">Revised as <Link className="text-amber underline" href={`/invoices/${r.id}`}>{r.number}</Link></p>)}
+          {doc.parentId && <p className="text-sm text-muted" data-testid="doc-addon-of">Add-on to <Link className="text-amber underline" href={`/invoices/${doc.parentId}`}>{doc.parentNumber}</Link></p>}
           {doc.convertedFromId && <p className="text-sm text-muted">From quote <Link className="text-amber underline" href={`/quotes/${doc.convertedFromId}`}>{doc.convertedFromNumber}</Link></p>}
         </div>
         <StatusBadge status={doc.status} />
       </div>
 
+      {isVoid && (
+        <div role="status" className="card border-bad text-sm" data-testid="void-banner">
+          <p className="font-semibold">This invoice is void{doc.voidedAt ? ` (${fmtDate(doc.voidedAt.toISOString().slice(0, 10))})` : ""}.</p>
+          <p className="text-muted">Reason: <span data-testid="void-reason-text">{doc.voidReason}</span></p>
+          <p className="text-muted">It is kept for your records and is not counted in totals.</p>
+        </div>
+      )}
+
       <section className="card grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
         <Stat k="Issued" v={fmtDate(doc.issueDate)} />
         <Stat k="Due" v={fmtDate(doc.dueDate)} />
         <Stat k="Paid" v={rm(doc.paid)} testid="doc-paid" />
-        <Stat k="Balance" v={rm(doc.balance)} testid="doc-balance" />
+        <Stat k="Balance" v={isVoid ? rm(0) : rm(doc.balance)} testid="doc-balance" />
+        {doc.credited > 0 && <Stat k="Credited" v={rm(doc.credited)} testid="doc-credited" />}
       </section>
 
       <div className="flex flex-wrap gap-2 items-start">
         {showDeposit && <DepositReceived docId={doc.id} stageId={first.id} label={first.label} amount={first.outstanding} today={todayStr()} lastMethod={lastMethod} />}
-        <Link href={`/invoices/${doc.id}/edit`} data-testid="doc-edit" className="btn btn-ghost">Edit</Link>
-        {draft && <ActionButton action={markSentAction.bind(null, doc.id)} label="Mark as sent" testid="doc-mark-sent" />}
+        {!isVoid && <Link href={`/invoices/${doc.id}/edit`} data-testid="doc-edit" className="btn btn-ghost">Edit</Link>}
+        {draft && !doc.revisesId && <ActionButton action={markSentAction.bind(null, doc.id)} label="Mark as sent" testid="doc-mark-sent" />}
+        {live && <ActionButton action={createRevisionAction.bind(null, doc.id)} label="Create revised invoice" testid="doc-revise" className="btn btn-ghost" />}
         {doc.bookingId ? (
           <Link href={`/bookings/${doc.bookingId}`} data-testid="doc-booking-link" className="btn btn-ghost">Booking: {doc.bookingTitle}</Link>
         ) : (
@@ -87,7 +106,47 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         </p>
       ) : null)}
 
+      {draft && doc.revisesId && original && (
+        <RevisionSend docId={doc.id} originalNumber={original.number} paymentsTotal={original.paid > 0 ? rm(original.paid) : null} />
+      )}
+
+      {live && <AddOnForm parentId={doc.id} chips={chips} />}
+
+      {related && (
+        <section className="card grid gap-3" data-testid="related-invoices">
+          <h2 className="font-semibold">Related invoices</h2>
+          <ul className="grid gap-2 text-sm">
+            {related.members.map((m) => (
+              <li key={m.id} className="flex items-center justify-between gap-3" data-testid={`related-row-${m.number}`}>
+                <span className="min-w-0">
+                  {m.id === doc.id ? <span className="font-medium">{m.number} (this invoice)</span> : <Link href={`/invoices/${m.id}`} className="text-amber underline font-medium">{m.number}</Link>}
+                  <span className="block text-muted">{m.id === related.rootId ? "Main invoice" : "Add-on"} · {m.status}</span>
+                </span>
+                <span className="shrink-0 text-right">{rm(m.total)}{m.balance > 0 && m.storedStatus !== "draft" && m.storedStatus !== "void" && <span className="block text-muted">{rm(m.balance)} due</span>}</span>
+              </li>
+            ))}
+          </ul>
+          <dl className="border-t border-line pt-3 grid gap-1 text-sm">
+            <div className="flex justify-between"><dt className="text-muted">Combined total</dt><dd data-testid="related-total">{rm(related.combined.total)}</dd></div>
+            <div className="flex justify-between"><dt className="text-muted">Combined paid</dt><dd data-testid="related-paid">{rm(related.combined.paid)}</dd></div>
+            <div className="flex justify-between font-semibold"><dt>Combined balance</dt><dd data-testid="related-balance">{rm(related.combined.balance)}</dd></div>
+          </dl>
+          <p className="text-xs text-muted">Drafts and void invoices are not counted.</p>
+        </section>
+      )}
+
       <DocBody doc={doc} />
+
+      {doc.adjustments.length > 0 && (
+        <section className="card grid gap-2 text-sm" data-testid="adjustments">
+          <h2 className="font-semibold">Credit / adjustment</h2>
+          <ul className="grid gap-1">
+            {doc.adjustments.map((a) => (
+              <li key={a.id} className="flex justify-between gap-3"><span>{fmtDate(a.date)} · {a.reason}</span><span className="shrink-0">− {rm(a.amount)}</span></li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {doc.stages.length > 0 && (
         <section className="card grid gap-3" data-testid="stage-table">
@@ -105,7 +164,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                     Paid {rm(s.paid)} · <span className={s.outstanding > 0 ? "text-amber" : "text-ok"} data-testid={`stage-outstanding-${n}`}>{s.outstanding > 0 ? `${rm(s.outstanding)} outstanding` : "Settled"}</span>
                   </span>
                 </div>
-                {!draft && (
+                {live && (
                   <div className="flex flex-wrap gap-2 items-center">
                     {s.issued && <span className="badge badge-sent">Issued</span>}
                     {s.issued ? (
@@ -141,23 +200,44 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                   <span className="font-medium">{rm(p.amount)}</span> · {fmtDate(p.paidDate)}
                   <span className="block text-muted">{[p.method, stageLabel(p.stageId), p.note].filter(Boolean).join(" · ")}</span>
                 </span>
-                <span className="flex gap-2 items-center shrink-0">
+                <span className="flex flex-wrap gap-2 items-center justify-end shrink-0">
                 <Link href={`/pdf?doc=${doc.id}&payment=${p.id}`} data-testid={`payment-receipt-${p.id}`} className="btn btn-ghost">Receipt</Link>
-                <ActionButton action={deletePaymentAction.bind(null, doc.id, p.id)} label="Remove" className="btn btn-ghost btn-danger" confirmText="Remove this payment?" />
+                {!isVoid && <DeletePaymentButton docId={doc.id} paymentId={p.id} />}
                 </span>
               </li>
             ))}
           </ul>
         )}
+        {doc.deletedPayments.length > 0 && (
+          <details data-testid="deleted-payments">
+            <summary className="cursor-pointer min-h-11 flex items-center text-sm text-muted">Deleted payments ({doc.deletedPayments.length})</summary>
+            <ul className="grid gap-2 pt-1">
+              {doc.deletedPayments.map((p) => (
+                <li key={p.id} className="flex items-center justify-between gap-3 text-sm" data-testid={`deleted-payment-${p.id}`}>
+                  <span className="text-muted">
+                    <span className="line-through">{rm(p.amount)}</span> · {fmtDate(p.paidDate)}
+                    <span className="block">{[p.method, p.deletedReason && `Reason: ${p.deletedReason}`].filter(Boolean).join(" · ")}</span>
+                  </span>
+                  {!isVoid && <ActionButton action={restorePaymentAction.bind(null, doc.id, p.id)} label="Restore" className="btn btn-ghost" testid={`payment-restore-${p.id}`} />}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </section>
 
-      {draft ? (
+      {isVoid ? (
+        <p className="text-sm text-muted" data-testid="void-no-payments">This invoice is void, so payments can&apos;t be recorded.</p>
+      ) : draft ? (
         <p className="text-sm text-muted">Mark the invoice as sent to start recording payments.</p>
       ) : doc.balance > 0 ? (
         <PaymentForm docId={doc.id} today={todayStr()} balance={doc.balance} stages={doc.stages} />
       ) : (
         <p className="text-sm text-ok" data-testid="fully-paid">Fully paid. Thank you!</p>
       )}
+
+      {live && doc.balance > 0 && <CreditForm docId={doc.id} today={todayStr()} balance={doc.balance} />}
+      {live && <VoidPanel docId={doc.id} kind="invoice" />}
     </div>
   );
 }

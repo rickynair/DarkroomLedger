@@ -12,7 +12,7 @@ export async function paidThisMonth(): Promise<number> {
   const r = await query<{ s: string }>(
     `select coalesce(sum(p.amount),0)::text s from payments p
      join documents d on d.id = p.document_id
-     where d.status <> 'void' and p.paid_date >= $1 and p.paid_date < $2`,
+     where d.status <> 'void' and p.deleted_at is null and p.paid_date >= $1 and p.paid_date < $2`,
     [start, next],
   );
   return Number(r[0]?.s ?? 0);

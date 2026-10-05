@@ -85,6 +85,12 @@ export function toPdfDocument(d: DocumentFull, stageId?: number | null): PdfDocu
     payments: d.payments.map((p) => ({ paid_date: p.paidDate, amount: p.amount, method: p.method, note: p.note })),
     paid: d.paid,
     balance: d.balance,
+    adjustments: d.adjustments.map((a) => ({ date: a.date, reason: a.reason, amount: a.amount })),
+    credited: d.credited,
+    is_void: d.storedStatus === "void",
+    void_reason: d.voidReason,
+    revises_number: d.revisesNumber,
+    parent_number: d.parentNumber,
     stageId: stageId ?? null,
   };
 }
