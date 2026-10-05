@@ -109,7 +109,8 @@ async function signIn(browser: Browser, password: string) {
 
 /** Safety net: whatever happens in the password tests, the owner's password goes back to the one other specs log in with. */
 async function restoreOwnerPassword() {
-  await sql("update users set password_hash = $1 where email = $2", [await bcrypt.hash(OWNER.password, 10), OWNER.email]);
+  // token_version back to 0 so the shared storageState session (issued at setup) stays valid for later specs.
+  await sql("update users set password_hash = $1, token_version = 0 where email = $2", [await bcrypt.hash(OWNER.password, 10), OWNER.email]);
 }
 
 test("settings page: sections, account email, links", async ({ page }) => {

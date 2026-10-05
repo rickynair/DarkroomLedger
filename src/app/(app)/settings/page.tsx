@@ -6,6 +6,7 @@ import { logoutAction } from "@/components/nav-actions";
 import { SettingsForm, type Profile } from "./SettingsForm";
 import { ThemePicker } from "./ThemePicker";
 import { PasswordForm } from "./PasswordForm";
+import { LogoutAllButton } from "./LogoutAllButton";
 import { NumberingForm } from "./NumberingForm";
 import { query } from "@/lib/db";
 
@@ -40,6 +41,7 @@ export default async function SettingsPage() {
         <form action={logoutAction}>
           <button type="submit" className="btn btn-ghost w-full sm:w-auto text-badtext" data-testid="settings-logout">Log out</button>
         </form>
+        <LogoutAllButton />
       </section>
 
       <section className="card grid gap-3" aria-labelledby="set-num">

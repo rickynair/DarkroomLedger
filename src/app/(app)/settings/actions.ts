@@ -1,7 +1,8 @@
 "use server";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { requireSession } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { requireSession, revokeAllSessions, createSession, destroySession } from "@/lib/auth";
 import { query, queryOne } from "@/lib/db";
 import sharp from "sharp";
 import bcrypt from "bcryptjs";
@@ -108,8 +109,19 @@ export async function changePassword(_: PasswordState, fd: FormData): Promise<Pa
   if (next !== again) return { error: "The two new passwords don't match." };
   const u = await queryOne<{ password_hash: string }>("select password_hash from users where id = $1", [s.userId]);
   if (!u || !(await bcrypt.compare(cur, u.password_hash))) return { error: "Current password is incorrect." };
+  // Bumping token_version signs out every other device; re-issue this device's cookie so it stays signed in.
   await query("update users set password_hash = $1 where id = $2", [await bcrypt.hash(next, 10), s.userId]);
+  await revokeAllSessions(s.userId);
+  await createSession(s.userId, s.email);
   return { ok: true };
+}
+
+/** "Log out of all devices": revoke every session including this one. */
+export async function logoutAllAction() {
+  const s = await requireSession();
+  await revokeAllSessions(s.userId);
+  await destroySession();
+  redirect("/login");
 }
 
 export type NumberingState = { ok?: boolean; error?: string } | null;

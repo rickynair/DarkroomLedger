@@ -278,3 +278,14 @@ create table if not exists assistant_usage (
   cache_read_tokens int not null default 0
 );
 create index if not exists assistant_usage_user_time on assistant_usage(user_id, created_at);
+
+-- ============================================================================
+-- v1.9 pwa-security: login throttling (state in the DB so it works on serverless) and session revocation
+-- ============================================================================
+create table if not exists login_attempts (
+  key text primary key,            -- 'email:<address>' or 'ip:<address>'
+  count int not null default 0,
+  window_start timestamptz not null default now(),
+  locked_until timestamptz
+);
+alter table users add column if not exists token_version int not null default 0;

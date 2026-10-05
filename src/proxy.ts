@@ -1,11 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 
-const PUBLIC = ["/login"];
+// Reachable without a session: login, PWA plumbing (manifest, service worker, icons, offline page).
+const PUBLIC = ["/login", "/offline", "/manifest.webmanifest", "/sw.js"];
+const PUBLIC_PREFIX = ["/icons/"];
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (PUBLIC.some((p) => pathname === p)) return NextResponse.next();
+  if (PUBLIC.includes(pathname) || PUBLIC_PREFIX.some((p) => pathname.startsWith(p))) return NextResponse.next();
   const token = req.cookies.get("dl_session")?.value;
   if (token && process.env.AUTH_SECRET) {
     try {
