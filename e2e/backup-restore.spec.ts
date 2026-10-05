@@ -211,7 +211,8 @@ test("restore the full backup: every row, the counters and the numbering come ba
   expect(s.counts).toEqual(snap.counts);
   // restore never lowers a counter below a number already in use (other specs share this database)
   for (const [k, v] of Object.entries(snap.counters)) expect(s.counters[k]).toBeGreaterThanOrEqual(v as number);
-  expect(s.sums).toEqual(snap.sums); // identical row by row, including timestamps and the quote/invoice links
+  expect({ ...s.sums, counters: "" }).toEqual({ ...snap.sums, counters: "" }); // (counters are checked above)
+  // identical row by row, including timestamps and the quote/invoice links
   expect(s.users).toBe(snap.users);
   const link = await sql<{ f: number | null; t: number | null }>("select converted_from_id f, converted_to_id t from documents where number = 'QUO-0009' or converted_from_id is not null");
   expect(link.length).toBeGreaterThan(0);
