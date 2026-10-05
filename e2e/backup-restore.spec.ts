@@ -226,7 +226,7 @@ test("restore the full backup: every row, the counters and the numbering come ba
   const used = (snap.counters.invoice ?? 0) + 1;
   expect(n.number).toBe(`INV-${String(used).padStart(4, "0")}`);
   // the restored invoice is fully usable
-  const restored = (await sql<{ id: number }>("select id from documents where booking_id is not null and number like 'INV-%' order by id limit 1"))[0];
+  const restored = (await sql<{ id: number }>("select d.id from documents d join payments p on p.document_id = d.id where d.booking_id is not null and d.number like 'INV-%' and p.paid_date = '2013-03-03' and p.amount = 500 order by d.id limit 1"))[0];
   await page.goto(`/invoices/${restored.id}`);
   await expect(page.getByTestId("doc-paid")).toContainText("500.00");
 });
