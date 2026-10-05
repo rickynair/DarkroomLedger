@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth";
+import { unpaidCostsByBooking } from "@/lib/costs";
 import { listBookings, BOOKING_STATUSES, type BookingListRow } from "@/lib/bookings";
 import { listCategories } from "@/lib/catalog";
 import { gigTotals, listGigs, type Gig } from "@/lib/gigs";
@@ -42,7 +43,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
   );
 }
 
-function BookingRow({ b }: { b: BookingListRow }) {
+function BookingRow({ b, toPay }: { b: BookingListRow; toPay?: number }) {
   return (
     <li>
       <Link href={`/bookings/${b.id}`} data-testid={`booking-card-${b.id}`} className="card block !py-3 hover:bg-surface2">
@@ -57,6 +58,7 @@ function BookingRow({ b }: { b: BookingListRow }) {
           <span>{b.nextEventDate ? fmtDate(b.nextEventDate) : "No date"}</span>
           <span className={b.progress.complete ? "text-ok" : ""} data-testid={`booking-card-progress-${b.id}`}>{b.progress.label}</span>
           {b.balance > 0 && <span className="text-amber font-semibold">{rm(b.balance)} to collect</span>}
+          {!!toPay && <span className="badge" data-testid={`booking-card-topay-${b.id}`}>{rm(toPay)} to pay</span>}
         </div>
       </Link>
     </li>
@@ -71,6 +73,7 @@ async function MyJobsTab({ sp }: { sp: SP }) {
     listBookings({ search: q, status: status || null, categoryId: category || null }),
     listCategories(),
   ]);
+  const toPay = await unpaidCostsByBooking(rows.map((b) => b.id));
   const filtered = !!(q || status || category);
   const today = todayKL();
   const week = new Date(`${today}T00:00:00Z`); week.setUTCDate(week.getUTCDate() + 7);
@@ -108,6 +111,7 @@ async function MyJobsTab({ sp }: { sp: SP }) {
           </div>
         </details>
       </form>
+      <Link href="/bookings/vendors" className="text-sm text-muted underline min-h-11 inline-flex items-center w-fit" data-testid="bookings-vendors-link">People I pay</Link>
       {filtered && <Link href="/bookings" className="text-sm text-muted underline" data-testid="booking-clear">Clear filters</Link>}
       {rows.length === 0 ? (
         <div className="card text-center py-10" data-testid="bookings-empty">
@@ -119,7 +123,7 @@ async function MyJobsTab({ sp }: { sp: SP }) {
           {groups.map((g) => (
             <section key={g.id} aria-label={g.label} className="grid gap-2">
               <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">{g.label} · {g.rows.length}</h2>
-              <ul className="grid gap-2 md:grid-cols-2">{g.rows.map((b) => <BookingRow key={b.id} b={b} />)}</ul>
+              <ul className="grid gap-2 md:grid-cols-2">{g.rows.map((b) => <BookingRow key={b.id} b={b} toPay={toPay.get(b.id)} />)}</ul>
             </section>
           ))}
         </div>
