@@ -1,13 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth";
-import { bookingFinancials, getBooking } from "@/lib/bookings";
+import { ALBUM_LABELS } from "@/lib/album";
+import { bookingFinancials, deliveryFlags, getBooking } from "@/lib/bookings";
 import { listDocuments } from "@/lib/documents";
 import { rm } from "@/lib/money";
 import { ActionButton } from "../../invoices/ActionButton";
 import { StatusBadge, fmtDate } from "../../invoices/ui";
 import { deleteBookingAction } from "../actions";
 import { Checklist } from "./Checklist";
+import { DeliveryCard } from "./DeliveryCard";
+import { todayKL } from "@/lib/dates";
 import CostsSection from "./CostsSection";
 import BookingProfit from "./BookingProfit";
 
@@ -21,6 +24,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
   const docs = await listDocuments({ bookingIds: [b.id] });
   const fin = bookingFinancials(docs);
   const sentInvoice = docs.some((d) => d.docType === "invoice" && d.storedStatus !== "draft" && d.storedStatus !== "void");
+  const flags = deliveryFlags(b, todayKL());
   const q = new URLSearchParams({ booking: String(b.id) });
   return (
     <div className="grid gap-4 max-w-3xl">
@@ -42,11 +46,26 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
 
       <section className="card grid grid-cols-2 gap-3 text-sm sm:grid-cols-4" data-testid="booking-summary">
         <Stat k="Delivery due" v={b.dueDate ? `${fmtDate(b.dueDate)}${b.dueTime ? ` ${b.dueTime}` : ""}` : "—"} />
-        <Stat k="Album" v={b.hasAlbum ? (b.amendmentRounds ? `Yes · ${b.amendmentRounds}` : "Yes") : "No"} />
+        <Stat k="Album" v={b.hasAlbum ? `${b.amendmentRounds ? `Yes · ${b.amendmentRounds}` : "Yes"}${b.albumStatus !== "none" ? ` · ${ALBUM_LABELS[b.albumStatus]}` : ""}` : "No"} />
         <Stat k="Invoiced" v={rm(fin.invoiced)} testid="booking-invoiced" />
         <Stat k="Paid" v={rm(fin.paid)} testid="booking-paid" />
         <Stat k="Balance" v={rm(fin.balance)} testid="booking-balance" />
       </section>
+      {b.status === "enquiry" ? (
+        <section className="card grid gap-3" data-testid="followup-card">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-semibold">Enquiry follow-up</h2>
+            {flags.followUpDue && <span className="badge badge-overdue" data-testid="followup-chip">Follow up</span>}
+          </div>
+          <p className="text-sm text-muted" data-testid="followup-date">{b.followUpDate ? `Follow up on ${fmtDate(b.followUpDate)}.` : "No follow-up date yet. Set one from Edit."}</p>
+          <div><Link href={`/quotes/new?${q}`} className="btn" data-testid="enquiry-create-quote">Create quote from this enquiry</Link></div>
+        </section>
+      ) : b.status !== "cancelled" && (
+        <>
+          {flags.deliveryOverdue && <p className="text-sm"><span className="badge badge-overdue" data-testid="delivery-overdue">Delivery overdue</span></p>}
+          <DeliveryCard bookingId={b.id} status={b.status} hasAlbum={b.hasAlbum} deliveredDate={b.deliveredDate ?? ""} galleryUrl={b.galleryUrl} albumStatus={b.albumStatus} albumNotes={b.albumNotes} />
+        </>
+      )}
       {b.notes && <section className="card text-sm"><h2 className="font-semibold mb-1">Notes</h2><p className="whitespace-pre-wrap text-muted">{b.notes}</p></section>}
 
       <section className="card grid gap-3" data-testid="booking-events">

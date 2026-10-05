@@ -11,6 +11,8 @@ import { BusinessHeader } from "../BusinessHeader";
 import { createBookingFromDocumentAction } from "../../bookings/actions";
 import { ActionButton } from "../ActionButton";
 import { PaymentForm } from "../PaymentForm";
+import { DepositReceived } from "../DepositReceived";
+import { queryOne } from "@/lib/db";
 import { DocBody, StatusBadge, fmtDate } from "../ui";
 import { deleteDocumentAction, deletePaymentAction, issueStageAction, markSentAction } from "../actions";
 
@@ -20,6 +22,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const doc = await getDocument(Number(id));
   if (!doc || doc.docType !== "invoice") notFound();
   const draft = doc.storedStatus === "draft";
+  const first = doc.stages[0];
+  const showDeposit = !draft && !!first && first.paid === 0 && first.outstanding > 0 && doc.status !== "Void";
+  const lastMethod = showDeposit
+    ? (await queryOne<{ method: string }>("select method from payments where method <> '' order by id desc limit 1"))?.method ?? ""
+    : "";
   const stageLabel = (sid: number | null) => doc.stages.find((s) => s.id === sid)?.label;
 
   // WhatsApp reminders (wa.me deep links; no API)
@@ -53,6 +60,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
       </section>
 
       <div className="flex flex-wrap gap-2 items-start">
+        {showDeposit && <DepositReceived docId={doc.id} stageId={first.id} label={first.label} amount={first.outstanding} today={todayStr()} lastMethod={lastMethod} />}
         <Link href={`/invoices/${doc.id}/edit`} data-testid="doc-edit" className="btn btn-ghost">Edit</Link>
         {draft && <ActionButton action={markSentAction.bind(null, doc.id)} label="Mark as sent" testid="doc-mark-sent" />}
         {doc.bookingId ? (

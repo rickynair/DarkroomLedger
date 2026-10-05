@@ -48,6 +48,10 @@ export type HomeSummary = {
   received: number;
   overdueCount: number; overdueAmount: number;
   bookingsActive: number; bookingsNext: { title: string; date: string } | null; bookingsLate: number;
+  /** shot/editing jobs due within 7 days or already late */
+  awaitingDelivery: number;
+  /** enquiries whose follow-up date has arrived */
+  followUpsDue: number;
   invoicesOpen: number; invoicesBalance: number;
   quotesWaiting: number;
   /** Payments / quotes that deserve a WhatsApp nudge (see /reminders). */
@@ -83,6 +87,8 @@ export async function homeSummary(): Promise<HomeSummary> {
     overdueAmount: overdue.reduce((s, r) => s + r.balance, 0),
     bookingsActive: live.length,
     bookingsNext: next ? { title: next.title, date: next.nextEventDate! } : null,
+    awaitingDelivery: bookings.filter((b) => b.awaitingDelivery).length,
+    followUpsDue: bookings.filter((b) => b.followUpDue).length,
     bookingsLate: live.filter((b) => b.dueDate && b.dueDate < today).length,
     invoicesOpen: open.length,
     invoicesBalance: open.reduce((s, r) => s + r.balance, 0),

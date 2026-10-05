@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth";
 import { DocError, createBookingFromDocument } from "@/lib/documents";
-import { deleteBooking, saveBooking, toggleChecklistStep } from "@/lib/bookings";
+import { deleteBooking, markDelivered, saveBooking, saveDelivery, setAlbumStatus, toggleChecklistStep } from "@/lib/bookings";
 
 export type BookingActionState = { error?: string; ok?: string } | null;
 
@@ -28,6 +28,34 @@ export async function toggleStepAction(bookingId: number, key: string, value: bo
   revalidatePath(`/bookings/${bookingId}`);
   revalidatePath("/bookings");
   return null;
+}
+
+export async function saveDeliveryAction(bookingId: number, _prev: BookingActionState, fd: FormData): Promise<BookingActionState> {
+  await requireSession();
+  try {
+    await saveDelivery(bookingId, {
+      deliveredDate: String(fd.get("deliveredDate") ?? ""),
+      galleryUrl: String(fd.get("galleryUrl") ?? ""),
+      albumStatus: String(fd.get("albumStatus") ?? "none"),
+      albumNotes: String(fd.get("albumNotes") ?? ""),
+    });
+  } catch (e) { return fail(e); }
+  revalidatePath(`/bookings/${bookingId}`); revalidatePath("/bookings");
+  return { ok: "Saved." };
+}
+
+export async function setAlbumStatusAction(bookingId: number, status: string): Promise<BookingActionState> {
+  await requireSession();
+  try { await setAlbumStatus(bookingId, status); } catch (e) { return fail(e); }
+  revalidatePath(`/bookings/${bookingId}`); revalidatePath("/bookings");
+  return null;
+}
+
+export async function markDeliveredAction(bookingId: number): Promise<BookingActionState> {
+  await requireSession();
+  try { await markDelivered(bookingId); } catch (e) { return fail(e); }
+  revalidatePath(`/bookings/${bookingId}`); revalidatePath("/bookings"); revalidatePath("/");
+  return { ok: "Marked as delivered." };
 }
 
 export async function deleteBookingAction(id: number): Promise<BookingActionState> {

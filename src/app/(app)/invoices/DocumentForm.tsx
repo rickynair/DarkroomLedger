@@ -3,6 +3,8 @@ import { useActionState, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { computeTotals, rm, round2, stageAmount } from "@/lib/money";
 import { saveDocumentAction } from "./actions";
+import { depositSchedule, type DepositDefaults } from "@/lib/depositSchedule";
+import { QUICK_EXTRA_NAMES } from "@/lib/extras";
 import type { CatalogMap } from "./formData";
 
 type Ev = { k: number; label: string; eventDate: string; startTime: string; endTime: string; venue: string };
@@ -30,10 +32,11 @@ const strip = <T extends { k: number }>(o: T): Omit<T, "k"> => {
 };
 
 export function DocumentForm({
-  type, id, number, initial, clients, categories, catalogs, bookings = [],
+  type, id, number, initial, clients, categories, catalogs, bookings = [], depositDefaults,
 }: {
   type: "invoice" | "quote"; id: number | null; number: string | null; initial: FormInitial;
   clients: { id: number; label: string }[]; categories: { id: number; name: string }[]; catalogs: CatalogMap; bookings?: { id: number; label: string }[];
+  depositDefaults?: DepositDefaults;
 }) {
   const isInvoice = type === "invoice";
   const action = saveDocumentAction.bind(null, type, id);
@@ -66,6 +69,19 @@ export function DocumentForm({
   const [notes, setNotes] = useState(initial.notes);
   const [terms, setTerms] = useState(initial.termsText);
   const [stages, setStages] = useState<St[]>(() => initial.stages.map((s, i) => ({ ...s, k: 500 + i })));
+  // Deposit-first: a brand-new invoice starts with "Booking deposit" + "Balance" that follow the issue/event dates
+  // until the owner edits any stage (then the stages are theirs, exactly like manual stages).
+  const canAskDeposit = isInvoice && id == null && (depositDefaults?.percent ?? 0) > 0;
+  const [autoDeposit, setAutoDeposit] = useState(canAskDeposit && initial.stages.length === 0);
+  const sched = useMemo(
+    () => depositSchedule({ percent: depositDefaults?.percent ?? 0, termsDays: depositDefaults?.termsDays ?? 7, issueDate, eventDates: events.map((e) => e.eventDate) })
+      .map((x, i) => ({ ...x, k: 500 + i, id: null }) as St),
+    [depositDefaults, issueDate, events],
+  );
+  const shown: St[] = autoDeposit ? sched : stages;
+  const editStages = (fn: (cur: St[]) => St[]) => { setStages(fn(shown)); setAutoDeposit(false); };
+  const depositOn = shown.some((x) => x.label === "Booking deposit");
+  const focusK = useRef<number | null>(null);
 
   const totals = useMemo(
     () => computeTotals({
@@ -74,9 +90,9 @@ export function DocumentForm({
     }),
     [items, discountType, discountValue, taxEnabled, taxRate],
   );
-  const stageTotal = round2(stages.reduce((s, st) => s + stageAmount(totals.total, { amount_type: st.amountType, amount_value: st.amountValue }), 0));
+  const stageTotal = round2(shown.reduce((s, st) => s + stageAmount(totals.total, { amount_type: st.amountType, amount_value: st.amountValue }), 0));
   const stageDiff = round2(stageTotal - totals.total);
-  const stagesMismatch = stages.length > 0 && Math.abs(stageDiff) > 0.01;
+  const stagesMismatch = shown.length > 0 && Math.abs(stageDiff) > 0.01;
 
   function pickCategory(v: string) {
     const next = v ? Number(v) : null;
@@ -86,14 +102,16 @@ export function DocumentForm({
     if (!terms.trim() || terms === prevTerms) setTerms(next ? catalogs[next]?.terms ?? "" : "");
   }
 
-  function addChip(chip: CatalogMap[number]["chips"][number]) {
+  function addChip(chip: CatalogMap[number]["chips"][number], focusQty = false) {
     const line: Omit<It, "k"> = {
       description: chip.name, qty: "1", rate: String(chip.price),
       inclusions: chip.kind === "package" ? chip.inclusions : [], catalogItemId: chip.id, customised: false,
     };
+    const k = nk();
+    if (focusQty) focusK.current = k;
     setItems((cur) => {
       const blank = cur.length === 1 && !cur[0].description.trim() && !cur[0].rate;
-      return blank ? [{ ...line, k: nk() }] : [...cur, { ...line, k: nk() }];
+      return blank ? [{ ...line, k }] : [...cur, { ...line, k }];
     });
   }
 
@@ -102,10 +120,11 @@ export function DocumentForm({
   const editItem = (k: number, p: Partial<It>) =>
     setItems((c) => c.map((i) => (i.k === k ? { ...i, ...p, customised: i.customised || i.catalogItemId != null } : i)));
   const upEv = (k: number, p: Partial<Ev>) => setEvents((c) => c.map((i) => (i.k === k ? { ...i, ...p } : i)));
-  const upSt = (k: number, p: Partial<St>) => setStages((c) => c.map((i) => (i.k === k ? { ...i, ...p } : i)));
+  const upSt = (k: number, p: Partial<St>) => editStages((c) => c.map((i) => (i.k === k ? { ...i, ...p } : i)));
 
   function preset() {
     const lastEvent = [...events].map((e) => e.eventDate).filter(Boolean).sort().pop() ?? "";
+    setAutoDeposit(false);
     setStages([
       { k: nk(), id: null, label: "Booking deposit", amountType: "percent", amountValue: "30", dueDate: issueDate },
       { k: nk(), id: null, label: "2nd payment", amountType: "percent", amountValue: "40", dueDate: "" },
@@ -118,11 +137,12 @@ export function DocumentForm({
     events: events.filter((e) => e.eventDate || e.label || e.venue).map(strip),
     items: items.filter((i) => i.description.trim() || i.rate).map(strip),
     discountType, discountValue, taxEnabled, taxRate, notes, termsText: terms,
-    stages: isInvoice ? stages.map(strip) : [],
+    stages: isInvoice ? shown.map(strip) : [],
   });
 
   const chips = categoryId ? catalogs[categoryId]?.chips ?? [] : [];
   const groups: [string, string][] = [["package", "Packages"], ["unit", "Services"], ["addon", "Add-ons"]];
+  const quick = chips.filter((c) => QUICK_EXTRA_NAMES.includes(c.name));
   const sectionTitle = "font-semibold";
 
   return (
@@ -214,7 +234,7 @@ export function DocumentForm({
           <div className="grid gap-2" data-testid="doc-chips">
             <p className="text-xs text-muted">Tap to add from the catalog</p>
             {groups.map(([kind, title]) => {
-              const list = chips.filter((c) => c.kind === kind);
+              const list = chips.filter((c) => c.kind === kind && !quick.includes(c));
               if (!list.length) return null;
               return (
                 <div key={kind}>
@@ -232,6 +252,19 @@ export function DocumentForm({
             })}
           </div>
         )}
+        {categoryId && quick.length > 0 && (
+          <div data-testid="doc-quick-extras">
+            <div className="text-xs text-muted mb-1">Quick extras</div>
+            <div className="flex flex-wrap gap-2">
+              {quick.map((c) => (
+                <button key={c.id} type="button" data-testid={`doc-chip-${c.id}`} data-extra={c.name} onClick={() => addChip(c, true)}
+                  className="min-h-11 px-3 rounded-full border border-line bg-surface2 text-sm hover:border-amber text-left">
+                  + {c.name} <span className="text-amber">{rm(c.price)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {categoryId && chips.length === 0 && <p className="text-sm text-muted">No active catalog items for this category yet.</p>}
         {items.map((it, n) => (
           <div key={it.k} className="grid gap-3 border border-line rounded-lg p-3 grid-cols-2 md:grid-cols-[1fr_6rem_8rem_auto]" data-testid={`doc-item-${n}`}>
@@ -241,7 +274,7 @@ export function DocumentForm({
             </div>
             <div>
               <label htmlFor={`it-qty-${n}`} className="label">Qty</label>
-              <input id={`it-qty-${n}`} data-testid={`doc-item-qty-${n}`} type="number" inputMode="decimal" min="0" step="0.01" className="input" value={it.qty} onChange={(e) => upItem(it.k, { qty: e.target.value })} />
+              <input id={`it-qty-${n}`} ref={(el) => { if (el && focusK.current === it.k) { focusK.current = null; el.focus(); el.select(); } }} data-testid={`doc-item-qty-${n}`} type="number" inputMode="decimal" min="0" step="0.01" className="input" value={it.qty} onChange={(e) => upItem(it.k, { qty: e.target.value })} />
             </div>
             <div>
               <label htmlFor={`it-rate-${n}`} className="label">Rate (RM)</label>
@@ -311,8 +344,15 @@ export function DocumentForm({
             <h2 className={sectionTitle}>Payment schedule</h2>
             <button type="button" className="btn btn-ghost" data-testid="stage-preset" onClick={preset}>Deposit 30% / 2nd 40% / Balance 30%</button>
           </div>
-          {stages.length === 0 && <p className="text-sm text-muted">No stages: the full amount is due by the due date.</p>}
-          {stages.map((s, n) => (
+          {canAskDeposit && (
+            <label className="flex items-center gap-2 min-h-11 text-sm font-medium">
+              <input type="checkbox" className="size-5" data-testid="deposit-toggle" checked={depositOn}
+                onChange={(e) => { if (e.target.checked) setAutoDeposit(true); else { setAutoDeposit(false); setStages([]); } }} />
+              Ask for a deposit ({depositDefaults?.percent}%)
+            </label>
+          )}
+          {shown.length === 0 && <p className="text-sm text-muted">No stages: the full amount is due by the due date.</p>}
+          {shown.map((s, n) => (
             <div key={s.k} className="grid gap-3 border border-line rounded-lg p-3 grid-cols-2 md:grid-cols-[1fr_8rem_6rem_10rem]" data-testid={`stage-${n}`}>
               <div className="col-span-2 md:col-span-1">
                 <label htmlFor={`st-label-${n}`} className="label">Label</label>
@@ -334,16 +374,16 @@ export function DocumentForm({
               </div>
               <div className="col-span-2 md:col-span-4 flex items-center justify-between gap-3">
                 <span className="text-sm" data-testid={`stage-rm-${n}`}>{rm(stageAmount(totals.total, { amount_type: s.amountType, amount_value: s.amountValue }))}</span>
-                <button type="button" className="btn btn-ghost btn-danger" data-testid={`stage-remove-${n}`} onClick={() => setStages((c) => c.filter((i) => i.k !== s.k))}>Remove</button>
+                <button type="button" className="btn btn-ghost btn-danger" data-testid={`stage-remove-${n}`} onClick={() => editStages((c) => c.filter((i) => i.k !== s.k))}>Remove</button>
               </div>
             </div>
           ))}
           <datalist id="stage-labels"><option value="Booking deposit" /><option value="2nd payment" /><option value="Balance" /></datalist>
           <div>
             <button type="button" className="btn btn-ghost" data-testid="stage-add"
-              onClick={() => setStages((c) => [...c, { k: nk(), id: null, label: c.length === 0 ? "Booking deposit" : "", amountType: "percent", amountValue: "", dueDate: "" }])}>+ Add stage</button>
+              onClick={() => editStages((c) => [...c, { k: nk(), id: null, label: c.length === 0 ? "Booking deposit" : "", amountType: "percent", amountValue: "", dueDate: "" }])}>+ Add stage</button>
           </div>
-          {stages.length > 0 && (
+          {shown.length > 0 && (
             <p data-testid="stage-summary" className={`text-sm ${stagesMismatch ? "text-amber" : "text-muted"}`} role={stagesMismatch ? "alert" : undefined}>
               Stages total {rm(stageTotal)} of {rm(totals.total)}.
               {stagesMismatch && ` Off by ${rm(Math.abs(stageDiff))}: stages must add up to the total before you can mark the invoice as sent.`}

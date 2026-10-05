@@ -100,6 +100,14 @@ const DATA: Record<string, Cat> = {
   },
 };
 
+/** Starter extras for every active category (by category + name, so safe to re-run). Mirrors db/migrations/2026-10-v1.9-deposit-delivery.sql. */
+const EXTRAS: [name: string, desc: string, price: number, unit: string | null, sort: number][] = [
+  ["Overtime (per hour)", "Coverage beyond the booked hours", 100, "per hour", 90],
+  ["Travel (outstation)", "Set the amount per trip", 0, null, 91],
+  ["Extra edited photos (per photo)", "", 12, "per photo", 92],
+  ["Rush delivery", "Faster turnaround on edited photos", 250, null, 93],
+];
+
 async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL missing");
@@ -113,7 +121,8 @@ async function main() {
     for (const cat of cats) {
       const d = DATA[cat.slug];
       if (!d) continue;
-      const has = Number((await c.query("select count(*) from catalog_items where category_id=$1", [cat.id])).rows[0].count);
+      // the starter extras (seeded for every category) do not count as "has items"
+      const has = Number((await c.query("select count(*) from catalog_items where category_id=$1 and name <> all($2::text[])", [cat.id, EXTRAS.map((x) => x[0])])).rows[0].count);
       if (has > 0) continue; // never touch categories that already have items
       const ins = async (kind: string, name: string, price: number, desc: string, unit: string | null, inc: string[], sort: number) => {
         await c.query(
@@ -127,6 +136,17 @@ async function main() {
       for (const [i, u] of d.units.entries()) await ins("unit", u[0], u[1], u[3] ?? "", u[2], [], i);
       for (const [i, a] of d.addons.entries()) await ins("addon", a[0], a[1], a[2] ?? "", null, [], i);
     }
+    const active = (await c.query("select id from categories where active")).rows as { id: number }[];
+    for (const cat of active)
+      for (const [name, desc, price, unit, sort] of EXTRAS) {
+        const r = await c.query(
+          `insert into catalog_items (category_id, kind, name, description, price, unit_label, inclusions, sort)
+           select $1,'addon',$2,$3,$4,$5,'[]'::jsonb,$6
+           where not exists (select 1 from catalog_items where category_id = $1 and name = $2)`,
+          [cat.id, name, desc, price, unit, sort],
+        );
+        n += r.rowCount ?? 0;
+      }
     await c.query("commit");
     console.log(n ? `Seeded ${n} catalog items.` : "Nothing to seed: every sample category already has items.");
   } catch (e) {

@@ -5,6 +5,7 @@ import { computeTotals, round2, stageAmount } from "./money";
 import { invoiceStatus } from "./status";
 import { todayKL } from "./dates";
 import { clientDisplayName, type Client } from "./clients";
+import { depositSchedule } from "./depositSchedule";
 
 export type DocType = "invoice" | "quote";
 export type QuoteStatus = "draft" | "sent" | "accepted" | "declined";
@@ -678,6 +679,15 @@ export async function convertQuoteToInvoice(quoteId: number): Promise<number> {
        select $1, position, description, qty, rate, inclusions, catalog_item_id, customised from document_items where document_id = $2`,
       [newId, quoteId],
     );
+    // Deposit-first: pre-fill the payment schedule (editable on the draft, like any manual stages).
+    const dd = (await c.query<{ p: number; t: number }>("select default_deposit_percent p, default_payment_terms_days t from business_profile where id = 1")).rows[0];
+    const evDates = (await c.query<{ d: string }>("select event_date d from document_events where document_id = $1", [newId])).rows.map((r) => r.d);
+    let pos = 0;
+    for (const st of depositSchedule({ percent: dd?.p ?? 30, termsDays: dd?.t ?? 7, issueDate: today, eventDates: evDates }))
+      await c.query(
+        "insert into payment_stages (document_id, position, label, amount_type, amount_value, due_date) values ($1,$2,$3,$4,$5,$6)",
+        [newId, pos++, st.label, st.amountType, st.amountValue, st.dueDate],
+      );
     await c.query("update documents set status = 'converted', converted_to_id = $2 where id = $1", [quoteId, newId]);
     return newId;
   });

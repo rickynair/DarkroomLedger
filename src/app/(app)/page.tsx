@@ -19,8 +19,8 @@ export default async function Home() {
 
   const tiles: { href: string; id: string; label: string; icon: string; line: string; badge?: number; badgeLabel?: string }[] = [
     { href: "/bookings", id: "bookings", label: "Bookings", icon: ICON.bookings,
-      line: s.bookingsNext ? `Next: ${fmtDate(s.bookingsNext.date)}` : s.bookingsActive ? `${plural(s.bookingsActive, "active job")}` : "No active jobs",
-      badge: s.bookingsLate, badgeLabel: "late deliveries" },
+      line: (s.bookingsNext ? `Next: ${fmtDate(s.bookingsNext.date)}` : s.bookingsActive ? `${plural(s.bookingsActive, "active job")}` : "No active jobs") + (s.awaitingDelivery ? ` · ${s.awaitingDelivery} to deliver` : ""),
+      badge: s.bookingsLate + s.followUpsDue, badgeLabel: s.followUpsDue ? "need attention" : "late deliveries" },
     { href: "/earnings", id: "earnings", label: "Earnings", icon: ICON.earnings, line: `${rm(s.received)} this month` },
     { href: "/invoices", id: "invoices", label: "Invoices", icon: ICON.invoices,
       line: s.invoicesOpen ? `${plural(s.invoicesOpen, "unpaid invoice")}` : "All paid up", badge: s.overdueCount, badgeLabel: "overdue" },
