@@ -1,3 +1,4 @@
+import { PdfSaveButton } from "@/components/PdfSaveButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth";
@@ -22,8 +23,8 @@ export default async function StageInvoicePage({ params }: { params: Promise<{ i
         <p className="text-muted">{stage.issued ? "Issued" : "Not issued yet"}</p>
       </section>
       <div className="flex flex-wrap gap-2">
-        <a href={`/api/documents/${doc.id}/pdf?stage=${stage.id}`} target="_blank" rel="noopener noreferrer" className="btn btn-ghost" data-testid="stage-pdf">View PDF</a>
-        <a href={`/api/documents/${doc.id}/pdf?stage=${stage.id}&download=1`} download data-testid="stage-pdf-download" className="btn">Download</a>
+        <Link href={`/pdf?doc=${doc.id}&stage=${stage.id}`} className="btn btn-ghost" data-testid="stage-pdf">View PDF</Link>
+        <PdfSaveButton src={`/api/documents/${doc.id}/pdf?stage=${stage.id}&download=1`} filename={`${doc.number}-stage-${stage.id}.pdf`} testid="stage-pdf-download" />
         <Link href={`/invoices/${doc.id}`} className="btn btn-ghost">Back to invoice</Link>
       </div>
     </div>

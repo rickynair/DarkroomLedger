@@ -1,3 +1,4 @@
+import { PdfSaveButton } from "@/components/PdfSaveButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth";
@@ -45,8 +46,8 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         ) : (
           <ActionButton action={createBookingFromDocumentAction.bind(null, doc.id)} label="Create booking from this invoice" testid="doc-create-booking" className="btn btn-ghost" />
         )}
-        <a href={`/api/documents/${doc.id}/pdf`} target="_blank" rel="noopener noreferrer" data-testid="doc-pdf" className="btn btn-ghost">View PDF</a>
-        <a href={`/api/documents/${doc.id}/pdf?download=1`} download data-testid="doc-pdf-download" className="btn btn-ghost">Download</a>
+        <Link href={`/pdf?doc=${doc.id}`} data-testid="doc-pdf" className="btn btn-ghost">View PDF</Link>
+        <PdfSaveButton src={`/api/documents/${doc.id}/pdf?download=1`} filename={`${doc.number}.pdf`} testid="doc-pdf-download" className="btn btn-ghost" />
         {draft && <ActionButton action={deleteDocumentAction.bind(null, doc.id)} label="Delete" testid="doc-delete" className="btn btn-danger" confirmText="Delete this draft invoice?" />}
       </div>
 
@@ -95,7 +96,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                   <span className="block text-muted">{[p.method, stageLabel(p.stageId), p.note].filter(Boolean).join(" · ")}</span>
                 </span>
                 <span className="flex gap-2 items-center shrink-0">
-                <a href={`/api/documents/${doc.id}/receipt?payment=${p.id}`} target="_blank" rel="noopener noreferrer" data-testid={`payment-receipt-${p.id}`} className="btn btn-ghost">Receipt</a>
+                <Link href={`/pdf?doc=${doc.id}&payment=${p.id}`} data-testid={`payment-receipt-${p.id}`} className="btn btn-ghost">Receipt</Link>
                 <ActionButton action={deletePaymentAction.bind(null, doc.id, p.id)} label="Remove" className="btn btn-ghost btn-danger" confirmText="Remove this payment?" />
                 </span>
               </li>

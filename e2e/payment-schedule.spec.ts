@@ -65,7 +65,8 @@ test("preset 30/40/30, mismatch warning, send rejected on mismatch, fix + send, 
   await expect(page).toHaveURL(new RegExp(`/invoices/${inv.id}/stage/\\d+$`));
   await expect(page.getByTestId("stage-invoice-amount")).toHaveText(fmt(300));
   await expect(page.getByTestId("stage-invoice")).toContainText(client.display);
-  const href = await page.getByTestId("stage-pdf").getAttribute("href");
+  await expect(page.getByTestId("stage-pdf")).toHaveAttribute("href", new RegExp(`/pdf\\?doc=${inv.id}&stage=\\d+$`));
+  const href = await page.getByTestId("stage-pdf-download").getAttribute("data-src");
   expect(href).toMatch(new RegExp(`/api/documents/${inv.id}/pdf\\?stage=\\d+`));
   const res = await page.request.get(href!);
   expect(res.status()).toBe(200);

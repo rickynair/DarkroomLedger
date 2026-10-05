@@ -1,3 +1,4 @@
+import { PdfSaveButton } from "@/components/PdfSaveButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth";
@@ -40,8 +41,8 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
         ) : (
           <ActionButton action={createBookingFromDocumentAction.bind(null, doc.id)} label="Create booking from this quote" testid="doc-create-booking" className="btn btn-ghost" />
         )}
-        <a href={`/api/documents/${doc.id}/pdf`} target="_blank" rel="noopener noreferrer" data-testid="doc-pdf" className="btn btn-ghost">View PDF</a>
-        <a href={`/api/documents/${doc.id}/pdf?download=1`} download data-testid="doc-pdf-download" className="btn btn-ghost">Download</a>
+        <Link href={`/pdf?doc=${doc.id}`} data-testid="doc-pdf" className="btn btn-ghost">View PDF</Link>
+        <PdfSaveButton src={`/api/documents/${doc.id}/pdf?download=1`} filename={`${doc.number}.pdf`} testid="doc-pdf-download" className="btn btn-ghost" />
         {!converted && s !== "declined" && <ActionButton action={convertQuoteAction.bind(null, doc.id)} label="Convert to invoice" testid="quote-convert" />}
         {!converted && <ActionButton action={deleteDocumentAction.bind(null, doc.id)} label="Delete" testid="doc-delete" className="btn btn-danger" confirmText="Delete this quote?" />}
       </div>

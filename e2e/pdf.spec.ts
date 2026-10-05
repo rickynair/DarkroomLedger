@@ -67,19 +67,61 @@ test("invoice pdf: 200, headers, %PDF", async ({ page }) => {
 
 test("detail page PDF link points to the PDF", async ({ page }) => {
   await page.goto(`/invoices/${inv.id}`);
-  await expect(page.getByTestId("doc-pdf")).toHaveAttribute("href", `/api/documents/${inv.id}/pdf`);
+  await expect(page.getByTestId("doc-pdf")).toHaveAttribute("href", `/pdf?doc=${inv.id}`);
 });
 
-test("PDF links never trap the user: View opens in a new tab, Download is an attachment", async ({ page }) => {
-  await page.goto(`/invoices/${inv.id}`);
-  const view = page.getByTestId("doc-pdf");
-  await expect(view).toHaveAttribute("target", "_blank");
-  await expect(view).toHaveAttribute("rel", /noopener/);
-  const dl = page.getByTestId("doc-pdf-download");
-  await expect(dl).toHaveAttribute("href", `/api/documents/${inv.id}/pdf?download=1`);
-  await expect(dl).toHaveAttribute("download", "");
-  const r = await page.request.get((await dl.getAttribute("href"))!);
-  expect(r.headers()["content-disposition"]).toContain("attachment");
+// Regression: on a phone's home-screen app the bare PDF had no Back button and Download did nothing.
+test.describe("in-app PDF viewer (phone, home-screen style)", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("View PDF opens inside the app with Back, the page(s) render, and the bottom bar is still there", async ({ page }) => {
+    await page.goto(`/invoices/${inv.id}`);
+    await page.getByTestId("doc-pdf").click();
+    await expect(page).toHaveURL(new RegExp(`/pdf\\?doc=${inv.id}$`));
+    await expect(page.getByTestId("pdf-title")).toContainText(inv.number);
+    await expect(page.getByTestId("pdf-pages").locator("canvas").first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("pdf-error")).toHaveCount(0);
+    await expect(page.locator("nav.fixed")).toBeVisible();
+    const back = page.getByTestId("pdf-back");
+    expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await back.click();
+    await expect(page).toHaveURL(new RegExp(`/invoices/${inv.id}$`));
+  });
+
+  test("Download uses the share sheet when the phone offers one (files shared, page stays put)", async ({ page }) => {
+    await page.goto(`/invoices/${inv.id}`);
+    await page.evaluate(() => {
+      const w = window as unknown as { __shared: { name: string; type: string; size: number } | null };
+      w.__shared = null;
+      navigator.canShare = (d?: ShareData) => !!d?.files?.length;
+      navigator.share = async (d?: ShareData) => { const f = d!.files![0]; w.__shared = { name: f.name, type: f.type, size: f.size }; };
+    });
+    await page.getByTestId("doc-pdf-download").click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __shared: unknown }).__shared)).toMatchObject({ name: `${inv.number}.pdf`, type: "application/pdf" });
+    await expect(page).toHaveURL(new RegExp(`/invoices/${inv.id}$`));
+  });
+
+  test("Download falls back to a real file download without share support", async ({ page }) => {
+    await page.goto(`/invoices/${inv.id}`);
+    await page.evaluate(() => { (navigator as unknown as { canShare?: unknown }).canShare = undefined; });
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("doc-pdf-download").click()]);
+    expect(dl.suggestedFilename()).toBe(`${inv.number}.pdf`);
+    await expect(page).toHaveURL(new RegExp(`/invoices/${inv.id}$`));
+  });
+
+  test("viewer works from a quote and a stage invoice, and rejects unknown ids", async ({ page }) => {
+    await page.goto(`/quotes/${quote.id}`);
+    await page.getByTestId("doc-pdf").click();
+    await expect(page.getByTestId("pdf-pages").locator("canvas").first()).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId("pdf-back").click();
+    await expect(page).toHaveURL(new RegExp(`/quotes/${quote.id}$`));
+    await page.goto(`/pdf?doc=${inv.id}&stage=${stageId}`);
+    await expect(page.getByTestId("pdf-pages").locator("canvas").first()).toBeVisible({ timeout: 30_000 });
+    expect((await page.goto(`/pdf?doc=999999`))!.status()).toBe(404);
+    expect((await page.goto(`/pdf?doc=${inv.id}&stage=999999`))!.status()).toBe(404);
+    expect((await page.goto(`/pdf?doc=${inv.id}&payment=999999`))!.status()).toBe(404);
+  });
 });
 
 test("?stage= works; bad stage 404", async ({ page }) => {
