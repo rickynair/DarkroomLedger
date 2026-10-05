@@ -54,8 +54,8 @@ test("payments: partial, overpay, zero, auto-allocation, delete recalculates, re
   const rows = page.locator('[data-testid^="payment-row-"]');
   await expect(rows).toHaveCount(4);
   const row = rows.filter({ hasText: fmt(300) }).last();
-  page.once("dialog", (d) => d.accept());
   await row.getByRole("button", { name: "Remove" }).click();
+  await row.getByTestId("payment-remove-confirm").click();
   await expect(rows).toHaveCount(3);
   await expect(page.getByTestId("doc-paid")).toHaveText(fmt(450));
   await expect(page.getByTestId("stage-outstanding-1")).toHaveText(`${fmt(250)} outstanding`);
