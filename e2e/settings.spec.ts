@@ -302,3 +302,43 @@ test.describe("backup", () => {
     await ctx.close();
   });
 });
+
+test.describe("invoice & quote numbering (continue from a Canva series)", () => {
+  test("next number can be set; the next invoice uses it and the series continues", async ({ page }) => {
+    await page.goto("/settings");
+    const cur = Number(await page.getByTestId("next-invoice").inputValue());
+    const target = cur + 120; // like jumping to #121+1
+    await page.getByTestId("next-invoice").fill(String(target));
+    await page.getByTestId("numbering-save").click();
+    await expect(page.getByTestId("numbering-saved")).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId("next-invoice")).toHaveValue(String(target));
+    const { openNewDoc, saveDoc, fillItem } = await import("./docs");
+    const c = await createClient(page, {});
+    await openNewDoc(page, "invoice", { client: c.label });
+    await fillItem(page, 0, "Numbering test", 1, 100);
+    const first = await saveDoc(page, "invoice");
+    expect(first.number).toBe(`INV-${String(target).padStart(4, "0")}`);
+    await openNewDoc(page, "invoice", { client: c.label });
+    await fillItem(page, 0, "Numbering test 2", 1, 100);
+    const second = await saveDoc(page, "invoice");
+    expect(second.number).toBe(`INV-${String(target + 1).padStart(4, "0")}`);
+  });
+
+  test("rejects junk, zero, and numbers at or below ones already used", async ({ page }) => {
+    await page.goto("/settings");
+    for (const bad of ["0", ""]) {
+      await page.getByTestId("next-invoice").fill(bad);
+      await page.getByTestId("numbering-save").click();
+      await expect(page.getByTestId("numbering-error")).toBeVisible();
+    }
+    for (const bad of ["abc", "12.5"]) {
+      // the browser blocks non-digits before they reach the server
+      await page.getByTestId("next-invoice").fill(bad);
+      expect(await page.getByTestId("next-invoice").evaluate((el: HTMLInputElement) => el.validity.valid)).toBe(false);
+    }
+    await page.getByTestId("next-invoice").fill("1");
+    await page.getByTestId("numbering-save").click();
+    await expect(page.getByTestId("numbering-error")).toContainText("higher than the last one used");
+  });
+});

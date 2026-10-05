@@ -7,6 +7,7 @@ import sharp from "sharp";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { THEME_COOKIE, isTheme } from "@/lib/themes";
+import { formatNumber } from "@/lib/documents";
 
 export type SettingsState = { ok?: boolean; error?: string; fieldErrors?: Record<string, string> } | null;
 
@@ -108,5 +109,30 @@ export async function changePassword(_: PasswordState, fd: FormData): Promise<Pa
   const u = await queryOne<{ password_hash: string }>("select password_hash from users where id = $1", [s.userId]);
   if (!u || !(await bcrypt.compare(cur, u.password_hash))) return { error: "Current password is incorrect." };
   await query("update users set password_hash = $1 where id = $2", [await bcrypt.hash(next, 10), s.userId]);
+  return { ok: true };
+}
+
+export type NumberingState = { ok?: boolean; error?: string } | null;
+
+/** Set the number the NEXT invoice / quote will get (e.g. continue from a Canva series). */
+export async function setNumbering(_: NumberingState, fd: FormData): Promise<NumberingState> {
+  await requireSession();
+  const kinds = [
+    { key: "invoice", field: "next_invoice", prefix: "INV" as const, label: "invoice" },
+    { key: "quote", field: "next_quote", prefix: "QUO" as const, label: "quote" },
+  ];
+  const updates: { key: string; value: number }[] = [];
+  for (const k of kinds) {
+    const raw = String(fd.get(k.field) ?? "").trim();
+    if (!/^\d{1,6}$/.test(raw) || Number(raw) < 1) return { error: `Enter the next ${k.label} number as a whole number (1 or more).` };
+    const next = Number(raw);
+    const used = await query<{ number: string }>("select number from documents where doc_type = $1", [k.key]);
+    const highest = used.reduce((m, r) => Math.max(m, Number(/^[A-Z]+-(\d+)$/.exec(r.number)?.[1] ?? 0)), 0);
+    if (next <= highest) return { error: `Next ${k.label} number must be higher than the last one used (${formatNumber(k.prefix, highest)}).` };
+    updates.push({ key: k.key, value: next - 1 });
+  }
+  for (const u of updates)
+    await query("insert into counters (key, value) values ($1, $2) on conflict (key) do update set value = $2", [u.key, u.value]);
+  revalidatePath("/settings");
   return { ok: true };
 }
