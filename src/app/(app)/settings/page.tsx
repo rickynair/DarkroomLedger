@@ -15,11 +15,13 @@ export default async function SettingsPage() {
   const counters = await query<{ key: string; value: number }>("select key, value from counters where key in ('invoice','quote')");
   const next = (k: string) => (counters.find((c) => c.key === k)?.value ?? 0) + 1;
   const profile = (await queryOne<Profile>(
-    `select name, registration_no, address, phone, email, logo_data, bank_name, bank_account_name, bank_account_no, payment_notes
+    `select name, registration_no, address, phone, email, logo_data, bank_name, bank_account_name, bank_account_no, payment_notes,
+            duitnow_id, payment_reference_prefix, length(duitnow_qr_data) as duitnow_qr_len
      from business_profile where id = 1`,
   )) ?? {
     name: "", registration_no: "", address: "", phone: "", email: "", logo_data: null,
     bank_name: "", bank_account_name: "", bank_account_no: "", payment_notes: "",
+    duitnow_id: "", payment_reference_prefix: "", duitnow_qr_len: null,
   };
   return (
     <div className="grid gap-4 max-w-2xl">

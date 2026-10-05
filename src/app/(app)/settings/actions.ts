@@ -25,6 +25,8 @@ const schema = z.object({
   bank_account_name: t(160),
   bank_account_no: t(60),
   payment_notes: t(1000),
+  duitnow_id: t(80),
+  payment_reference_prefix: t(20),
 });
 
 /** Verify magic bytes so a renamed file can't masquerade as an image. */
@@ -37,7 +39,7 @@ function sniff(buf: Buffer): string | null {
 
 export async function saveSettings(_: SettingsState, fd: FormData): Promise<SettingsState> {
   await requireSession();
-  const keys = ["name", "registration_no", "address", "phone", "email", "bank_name", "bank_account_name", "bank_account_no", "payment_notes"];
+  const keys = ["name", "registration_no", "address", "phone", "email", "bank_name", "bank_account_name", "bank_account_no", "payment_notes", "duitnow_id", "payment_reference_prefix"];
   const r = schema.safeParse(Object.fromEntries(keys.map((k) => [k, String(fd.get(k) ?? "")])));
   const fieldErrors: Record<string, string> = {};
   if (!r.success) for (const i of r.error.issues) fieldErrors[String(i.path[0])] ??= i.message;
@@ -70,18 +72,40 @@ export async function saveSettings(_: SettingsState, fd: FormData): Promise<Sett
     }
   } else if (fd.get("remove_logo") === "1") logo = null;
 
+  // DuitNow QR: same rules as the logo; stored as a plain PNG (no trim: the QR needs its quiet zone)
+  let qr: string | null | undefined;
+  const qrFile = fd.get("duitnow_qr");
+  if (qrFile instanceof File && qrFile.size > 0) {
+    if (qrFile.size > MAX_LOGO) fieldErrors.duitnow_qr = "QR image must be 500KB or smaller.";
+    else if (!TYPES.includes(qrFile.type)) fieldErrors.duitnow_qr = "QR image must be a PNG, JPEG or WebP image.";
+    else {
+      const buf = Buffer.from(await qrFile.arrayBuffer());
+      const real = sniff(buf);
+      if (!real || !TYPES.includes(real)) fieldErrors.duitnow_qr = "That file doesn't look like a valid PNG, JPEG or WebP image.";
+      else {
+        try {
+          const png = await sharp(buf).rotate().resize({ width: 800, withoutEnlargement: true }).png().toBuffer();
+          qr = `data:image/png;base64,${png.toString("base64")}`;
+        } catch {
+          fieldErrors.duitnow_qr = "That image could not be processed. Try another file.";
+        }
+      }
+    }
+  } else if (fd.get("remove_duitnow_qr") === "1") qr = null;
+
   if (!r.success || Object.keys(fieldErrors).length)
     return { error: "Please fix the highlighted fields.", fieldErrors };
 
   const d = r.data;
   await query(
-    `insert into business_profile (id, name, registration_no, address, phone, email, bank_name, bank_account_name, bank_account_no, payment_notes)
-     values (1,$1,$9,$2,$3,$4,$5,$6,$7,$8)
+    `insert into business_profile (id, name, registration_no, address, phone, email, bank_name, bank_account_name, bank_account_no, payment_notes, duitnow_id, payment_reference_prefix)
+     values (1,$1,$9,$2,$3,$4,$5,$6,$7,$8,$10,$11)
      on conflict (id) do update set name=$1, registration_no=$9, address=$2, phone=$3, email=$4, bank_name=$5,
-       bank_account_name=$6, bank_account_no=$7, payment_notes=$8`,
-    [d.name, d.address, d.phone, d.email, d.bank_name, d.bank_account_name, d.bank_account_no, d.payment_notes, d.registration_no],
+       bank_account_name=$6, bank_account_no=$7, payment_notes=$8, duitnow_id=$10, payment_reference_prefix=$11`,
+    [d.name, d.address, d.phone, d.email, d.bank_name, d.bank_account_name, d.bank_account_no, d.payment_notes, d.registration_no, d.duitnow_id, d.payment_reference_prefix],
   );
   if (logo !== undefined) await query("update business_profile set logo_data = $1 where id = 1", [logo]);
+  if (qr !== undefined) await query("update business_profile set duitnow_qr_data = $1 where id = 1", [qr]);
   revalidatePath("/settings");
   return { ok: true };
 }

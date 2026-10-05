@@ -1,6 +1,7 @@
 import { Document, Page, Text, View, Image, StyleSheet } from "@react-pdf/renderer";
 import { rm } from "@/lib/money";
 import { PDF_FOOTER } from "@/lib/brand";
+import { paymentReference } from "@/lib/duitnow";
 import { REG, BOLD } from "./fonts";
 import type { PdfBusiness, PdfDocument } from "./types";
 
@@ -9,6 +10,8 @@ const MUTED = "#6b6560";
 const LINE = "#ddd8d2";
 const ACCENT = "#b3382a";
 const TINT = "#f6f3ef";
+const OK = "#2e7d4f";
+const PARTIAL = "#b7791f";
 
 const s = StyleSheet.create({
   page: { paddingTop: 36, paddingBottom: 56, paddingHorizontal: 40, fontSize: 9.5, fontFamily: REG, color: INK, backgroundColor: "#ffffff" },
@@ -56,6 +59,18 @@ export function DocumentPdf({ doc, biz }: { doc: PdfDocument; biz: PdfBusiness }
   const hasBank = !!(biz.bank_name || biz.bank_account_name || biz.bank_account_no || biz.payment_notes);
   const dueDate = stage ? stage.due_date ?? doc.due_date : doc.due_date;
   const amountDue = stage ? stage.outstanding : doc.balance;
+  // PAID / PARTIALLY PAID stamp (stage invoices are judged on their own stage)
+  const paidSoFar = stage ? stage.paid : doc.paid;
+  const stamp =
+    isInvoice && doc.status_label !== "Void" && doc.totals.total > 0
+      ? amountDue <= 0 ? "PAID" : paidSoFar > 0 ? "PARTIALLY PAID" : null
+      : null;
+  // DuitNow QR + payment reference: only while something is still owed
+  const showPay = isInvoice && amountDue > 0;
+  const qrOk = !!biz.duitnow_qr_data && /^data:image\/png;base64,/i.test(biz.duitnow_qr_data);
+  const duitnowId = biz.duitnow_id?.trim() ?? "";
+  const showPayBlock = isInvoice && (hasBank || (showPay && (qrOk || !!duitnowId)));
+  const payRef = paymentReference(biz.payment_reference_prefix, doc.number);
 
   return (
     <Document title={`${doc.number}`} author={biz.name || undefined} creator="Darkroom Ledger">
@@ -81,6 +96,11 @@ export function DocumentPdf({ doc, biz }: { doc: PdfDocument; biz: PdfBusiness }
               <Text>Issued: {fmtDate(doc.issue_date)}</Text>
               {dueDate && <Text>{isInvoice ? "Due" : "Valid until"}: {fmtDate(dueDate)}</Text>}
             </View>
+            {stamp && (
+              <View style={{ alignSelf: "flex-end", marginTop: 8, borderWidth: 1.5, borderColor: stamp === "PAID" ? OK : PARTIAL, borderRadius: 3, paddingVertical: 3, paddingHorizontal: 9 }}>
+                <Text style={{ fontFamily: BOLD, fontSize: 12, letterSpacing: 0.8, color: stamp === "PAID" ? OK : PARTIAL }}>{stamp}</Text>
+              </View>
+            )}
           </View>
         </View>
         <View style={s.rule} />
@@ -156,10 +176,10 @@ export function DocumentPdf({ doc, biz }: { doc: PdfDocument; biz: PdfBusiness }
             <View style={s.totRow}><Text>{doc.tax_label}</Text><Text>{rm(doc.totals.tax)}</Text></View>
           )}
           <View style={[s.totRow, s.grand]}><Text>Total</Text><Text>{rm(doc.totals.total)}</Text></View>
-          {isInvoice && doc.paid > 0 && (
+          {isInvoice && (
             <>
-              <View style={s.totRow}><Text>Payments received</Text><Text>- {rm(doc.paid)}</Text></View>
-              <View style={[s.totRow, { fontFamily: BOLD }]}><Text>Balance due</Text><Text style={{ color: ACCENT }}>{rm(doc.balance)}</Text></View>
+              <View style={s.totRow}><Text>Amount paid</Text><Text>{doc.paid > 0 ? "- " : ""}{rm(doc.paid)}</Text></View>
+              <View style={[s.totRow, { fontFamily: BOLD }]}><Text>Balance due</Text><Text style={{ color: doc.balance > 0 ? ACCENT : OK }}>{rm(doc.balance)}</Text></View>
             </>
           )}
           {stage && (
@@ -207,13 +227,26 @@ export function DocumentPdf({ doc, biz }: { doc: PdfDocument; biz: PdfBusiness }
           </View>
         )}
 
-        {isInvoice && hasBank && (
-          <View style={{ marginTop: 16, padding: 8, borderWidth: 0.5, borderColor: LINE }} wrap={false}>
-            <Text style={s.label}>Payment details</Text>
-            {!!biz.bank_name && <Text>Bank: {biz.bank_name}</Text>}
-            {!!biz.bank_account_name && <Text>Account name: {biz.bank_account_name}</Text>}
-            {!!biz.bank_account_no && <Text>Account no: <Text style={{ fontFamily: BOLD }}>{biz.bank_account_no}</Text></Text>}
-            {!!biz.payment_notes && <Text style={[s.small, { marginTop: 3 }]}>{biz.payment_notes}</Text>}
+        {showPayBlock && (
+          <View style={{ marginTop: 16, padding: 8, borderWidth: 0.5, borderColor: LINE, flexDirection: "row" }} wrap={false}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={s.label}>Payment details</Text>
+              {!!biz.bank_name && <Text>Bank: {biz.bank_name}</Text>}
+              {!!biz.bank_account_name && <Text>Account name: {biz.bank_account_name}</Text>}
+              {!!biz.bank_account_no && <Text>Account no: <Text style={{ fontFamily: BOLD }}>{biz.bank_account_no}</Text></Text>}
+              {showPay && !!duitnowId && !qrOk && <Text>DuitNow ID: <Text style={{ fontFamily: BOLD }}>{duitnowId}</Text></Text>}
+              {showPay && <Text style={{ marginTop: 4 }}>Payment reference: <Text style={{ fontFamily: BOLD }}>{payRef}</Text></Text>}
+              {!!biz.payment_notes && <Text style={[s.small, { marginTop: 3 }]}>{biz.payment_notes}</Text>}
+            </View>
+            {showPay && qrOk && (
+              <View style={{ width: 110, alignItems: "center" }}>
+                {/* eslint-disable-next-line jsx-a11y/alt-text */}
+                <Image src={biz.duitnow_qr_data!} style={{ width: 90, height: 90, objectFit: "contain" }} />
+                <Text style={[s.small, { marginTop: 3, textAlign: "center", fontFamily: BOLD }]}>Scan to pay with DuitNow</Text>
+                {!!duitnowId && <Text style={[s.small, { textAlign: "center" }]}>{duitnowId}</Text>}
+                <Text style={[s.small, { textAlign: "center" }]}>{rm(amountDue)}</Text>
+              </View>
+            )}
           </View>
         )}
 

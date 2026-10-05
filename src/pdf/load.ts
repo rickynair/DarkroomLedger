@@ -25,13 +25,31 @@ async function prepareLogo(logo: string | null): Promise<Pick<PdfBusiness, "logo
   }
 }
 
+/** The DuitNow QR as a plain RGBA PNG (the PDF renderer garbles palette PNGs), never enlarged beyond what it needs. */
+async function prepareQr(qr: string | null): Promise<string | null> {
+  const m = qr?.match(/^data:image\/(?:png|jpe?g|webp);base64,(.+)$/i);
+  if (!m) return null;
+  try {
+    const data = await sharp(Buffer.from(m[1], "base64"))
+      .rotate()
+      .ensureAlpha()
+      .resize({ width: 600, height: 600, fit: "inside", withoutEnlargement: true })
+      .png({ palette: false })
+      .toBuffer();
+    return `data:image/png;base64,${data.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
 export async function getBusiness(): Promise<PdfBusiness> {
   const b = await queryOne<PdfBusiness>(
-    `select name, registration_no, address, phone, email, logo_data, bank_name, bank_account_name, bank_account_no, payment_notes
+    `select name, registration_no, address, phone, email, logo_data, bank_name, bank_account_name, bank_account_no, payment_notes,
+            duitnow_id, duitnow_qr_data, payment_reference_prefix
      from business_profile where id = 1`,
   );
-  if (!b) return { name: "", registration_no: "", address: "", phone: "", email: "", logo_data: null, bank_name: "", bank_account_name: "", bank_account_no: "", payment_notes: "" };
-  return { ...b, ...(await prepareLogo(b.logo_data)) };
+  if (!b) return { name: "", registration_no: "", address: "", phone: "", email: "", logo_data: null, bank_name: "", bank_account_name: "", bank_account_no: "", payment_notes: "", duitnow_id: "", duitnow_qr_data: null, payment_reference_prefix: "" };
+  return { ...b, ...(await prepareLogo(b.logo_data)), duitnow_qr_data: await prepareQr(b.duitnow_qr_data ?? null) };
 }
 
 export function toPdfDocument(d: DocumentFull, stageId?: number | null): PdfDocument {
