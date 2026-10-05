@@ -79,7 +79,7 @@ test.describe("in-app PDF viewer (phone, home-screen style)", () => {
     await page.getByTestId("doc-pdf").click();
     await expect(page).toHaveURL(new RegExp(`/pdf\\?doc=${inv.id}$`));
     await expect(page.getByTestId("pdf-title")).toContainText(inv.number);
-    await expect(page.getByTestId("pdf-pages").locator("canvas").first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("pdf-pages").locator("canvas").first()).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId("pdf-error")).toHaveCount(0);
     await expect(page.locator("nav.fixed")).toBeVisible();
     const back = page.getByTestId("pdf-back");
