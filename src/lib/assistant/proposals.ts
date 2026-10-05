@@ -194,6 +194,7 @@ export async function validatePaymentProposal(input: unknown): Promise<Result<{ 
   const errors: string[] = [];
   const warnings: string[] = [];
   if (doc.storedStatus === "draft") errors.push(`${doc.number} is still a draft. It must be marked as sent in the app before payments can be recorded.`);
+  if (doc.storedStatus === "void") errors.push(`${doc.number} is void, so payments can't be recorded on it.`);
   if (v.amount > doc.balance + 0.005) errors.push(`Amount RM ${v.amount.toFixed(2)} is more than the outstanding balance RM ${doc.balance.toFixed(2)} on ${doc.number}.`);
   let stageLabel: string | null = null;
   if (v.stage_id) {

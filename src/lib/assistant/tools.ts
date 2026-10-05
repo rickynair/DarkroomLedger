@@ -120,7 +120,7 @@ export async function runReadTool(name: string, raw: unknown): Promise<unknown> 
       const invoiced = round2(inv.filter((r) => r.issueDate >= start && r.issueDate < end).reduce((t, r) => t + r.total, 0));
       const col = await query<{ s: string }>(
         `select coalesce(sum(p.amount),0)::text s from payments p join documents d on d.id = p.document_id
-         where d.status <> 'void' and p.paid_date >= $1 and p.paid_date < $2`, [start, end]);
+         where d.status <> 'void' and p.deleted_at is null and p.paid_date >= $1 and p.paid_date < $2`, [start, end]);
       const open = inv.filter((r) => r.balance > 0);
       const dueInMonth = open.filter((r) => r.nextDue && r.nextDue >= start && r.nextDue < end);
       return {

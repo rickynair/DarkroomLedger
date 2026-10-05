@@ -1,10 +1,11 @@
 import { z } from "zod";
 import type { PoolClient } from "pg";
 import { pool, query, queryOne } from "./db";
-import { computeTotals, round2, stageAmount } from "./money";
+import { computeTotals, rm, round2, stageAmount } from "./money";
 import { invoiceStatus } from "./status";
 import { todayKL } from "./dates";
 import { clientDisplayName, type Client } from "./clients";
+import { logAudit } from "./audit";
 
 export type DocType = "invoice" | "quote";
 export type QuoteStatus = "draft" | "sent" | "accepted" | "declined";
@@ -252,11 +253,16 @@ type DocRow = {
   terms_text: string;
   converted_from_id: number | null;
   converted_to_id: number | null;
+  void_reason: string | null;
+  voided_at: Date | null;
+  revises_id: number | null;
+  parent_id: number | null;
   created_at: Date;
 };
 type ItemRow = { id: number; document_id: number; position: number; description: string; qty: string; rate: string; inclusions: unknown; catalog_item_id: number | null; customised: boolean };
 type StageRowDb = { id: number; document_id: number; position: number; label: string; amount_type: "percent" | "amount"; amount_value: string; due_date: string | null; issued: boolean };
-type PaymentRowDb = { id: number; document_id: number; stage_id: number | null; paid_date: string; amount: string; method: string; note: string };
+type PaymentRowDb = { id: number; document_id: number; stage_id: number | null; paid_date: string; amount: string; method: string; note: string; deleted_at?: Date | null; deleted_reason?: string | null };
+type AdjRowDb = { id: number; document_id: number; adj_date: string; amount: string; reason: string };
 type EventRowDb = { id: number; document_id: number; label: string; event_date: string; start_time: string | null; end_time: string | null; venue: string };
 
 export type DocEvent = { id: number; label: string; eventDate: string; startTime: string | null; endTime: string | null; venue: string };
@@ -266,6 +272,9 @@ export type DocStage = {
   dueDate: string | null; issued: boolean; amount: number; paid: number; outstanding: number;
 };
 export type DocPayment = { id: number; stageId: number | null; paidDate: string; amount: number; method: string; note: string };
+export type DocDeletedPayment = DocPayment & { deletedAt: Date | null; deletedReason: string };
+/** A credit / adjustment: `amount` is the credited amount and reduces the balance. */
+export type DocAdjustment = { id: number; date: string; amount: number; reason: string };
 export type DocTotals = ReturnType<typeof computeTotals>;
 
 const mapItem = (r: ItemRow): DocItem => ({
@@ -275,7 +284,7 @@ const mapItem = (r: ItemRow): DocItem => ({
   catalogItemId: r.catalog_item_id, customised: r.customised,
 });
 
-function summarize(d: DocRow, itemRows: ItemRow[], stageRows: StageRowDb[], payRows: PaymentRowDb[]) {
+function summarize(d: DocRow, itemRows: ItemRow[], stageRows: StageRowDb[], payRows: PaymentRowDb[], adjRows: AdjRowDb[] = []) {
   const items = itemRows.map(mapItem);
   const totals = computeTotals({
     items, discountType: d.discount_type, discountValue: num(d.discount_value),
@@ -284,15 +293,18 @@ function summarize(d: DocRow, itemRows: ItemRow[], stageRows: StageRowDb[], payR
   const payments: DocPayment[] = payRows.map((p) => ({
     id: p.id, stageId: p.stage_id, paidDate: p.paid_date, amount: num(p.amount), method: p.method, note: p.note,
   }));
+  const adjustments: DocAdjustment[] = adjRows.map((a) => ({ id: a.id, date: a.adj_date, amount: num(a.amount), reason: a.reason }));
   const paid = round2(payments.reduce((s, p) => s + p.amount, 0));
-  const balance = round2(totals.total - paid);
+  const credited = round2(adjustments.reduce((s, a) => s + a.amount, 0));
+  const balance = round2(totals.total - paid - credited);
   const sorted = [...stageRows].sort((a, b) => a.position - b.position || a.id - b.id);
   const computed = sorted.map((s) => ({
     s, amount: stageAmount(totals.total, { amount_type: s.amount_type, amount_value: num(s.amount_value) }),
   }));
   const alloc = allocatePayments(
     computed.map((c) => ({ id: c.s.id, amount: c.amount })),
-    payments.map((p) => ({ stageId: p.stageId, amount: p.amount })),
+    // credits settle the earliest stages just like unassigned payments do
+    [...payments.map((p) => ({ stageId: p.stageId, amount: p.amount })), ...(credited > 0 ? [{ stageId: null, amount: credited }] : [])],
   );
   const stages: DocStage[] = computed.map((c, i) => ({
     id: c.s.id, position: c.s.position, label: c.s.label, amountType: c.s.amount_type,
@@ -303,9 +315,11 @@ function summarize(d: DocRow, itemRows: ItemRow[], stageRows: StageRowDb[], payR
   const nextDue = unpaidDue[0] ?? d.due_date ?? null;
   const status =
     d.doc_type === "invoice"
-      ? d.status === "void" ? "Void" : invoiceStatus({ stored: d.status, total: totals.total, paid, nextDue })
+      ? d.status === "void" ? "Void"
+        : credited > 0 && balance <= 0 && d.status !== "draft" ? "Paid"
+        : invoiceStatus({ stored: d.status, total: totals.total, paid: paid + credited, nextDue })
       : cap(d.status);
-  return { items, totals, payments, paid, balance, stages, nextDue, status };
+  return { items, totals, payments, adjustments, paid, credited, balance, stages, nextDue, status };
 }
 
 export type DocumentFull = ReturnType<typeof summarize> & {
@@ -318,6 +332,11 @@ export type DocumentFull = ReturnType<typeof summarize> & {
   notes: string; termsText: string;
   convertedFromId: number | null; convertedToId: number | null;
   convertedFromNumber: string | null; convertedToNumber: string | null;
+  voidReason: string | null; voidedAt: Date | null;
+  revisesId: number | null; revisesNumber: string | null;
+  revisedBy: { id: number; number: string }[];
+  parentId: number | null; parentNumber: string | null;
+  deletedPayments: DocDeletedPayment[];
   createdAt: Date; events: DocEvent[];
 };
 
@@ -325,21 +344,24 @@ export async function getDocument(id: number): Promise<DocumentFull | null> {
   if (!Number.isInteger(id)) return null;
   const d = await queryOne<DocRow>("select * from documents where id = $1", [id]);
   if (!d) return null;
-  const [itemRows, stageRows, payRows, eventRows, client, cat, links, booking] = await Promise.all([
+  const [itemRows, stageRows, payRows, eventRows, client, cat, links, booking, adjRows, delRows, revBy] = await Promise.all([
     query<ItemRow>("select * from document_items where document_id = $1 order by position, id", [id]),
     query<StageRowDb>("select * from payment_stages where document_id = $1 order by position, id", [id]),
-    query<PaymentRowDb>("select * from payments where document_id = $1 order by paid_date, id", [id]),
+    query<PaymentRowDb>("select * from payments where document_id = $1 and deleted_at is null order by paid_date, id", [id]),
     query<EventRowDb>("select * from document_events where document_id = $1 order by event_date, start_time nulls last, id", [id]),
     d.client_id
       ? queryOne<Client>("select id, name, name2, company, email, phone, address from clients where id = $1", [d.client_id])
       : Promise.resolve(null),
     d.category_id ? queryOne<{ name: string }>("select name from categories where id = $1", [d.category_id]) : Promise.resolve(null),
     query<{ id: number; number: string }>("select id, number from documents where id = any($1::int[])", [
-      [d.converted_from_id, d.converted_to_id].filter((x): x is number => x != null),
+      [d.converted_from_id, d.converted_to_id, d.revises_id, d.parent_id].filter((x): x is number => x != null),
     ]),
     d.booking_id ? queryOne<{ title: string }>("select title from bookings where id = $1", [d.booking_id]) : Promise.resolve(null),
+    query<AdjRowDb>("select * from document_adjustments where document_id = $1 order by adj_date, id", [id]),
+    query<PaymentRowDb>("select * from payments where document_id = $1 and deleted_at is not null order by deleted_at, id", [id]),
+    query<{ id: number; number: string }>("select id, number from documents where revises_id = $1 order by id", [id]),
   ]);
-  const s = summarize(d, itemRows, stageRows, payRows);
+  const s = summarize(d, itemRows, stageRows, payRows, adjRows);
   return {
     ...s,
     id: d.id, docType: d.doc_type, number: d.number, storedStatus: d.status,
@@ -352,6 +374,14 @@ export async function getDocument(id: number): Promise<DocumentFull | null> {
     convertedFromId: d.converted_from_id, convertedToId: d.converted_to_id,
     convertedFromNumber: links.find((l) => l.id === d.converted_from_id)?.number ?? null,
     convertedToNumber: links.find((l) => l.id === d.converted_to_id)?.number ?? null,
+    voidReason: d.void_reason, voidedAt: d.voided_at,
+    revisesId: d.revises_id, revisesNumber: links.find((l) => l.id === d.revises_id)?.number ?? null,
+    revisedBy: revBy,
+    parentId: d.parent_id, parentNumber: links.find((l) => l.id === d.parent_id)?.number ?? null,
+    deletedPayments: delRows.map((p) => ({
+      id: p.id, stageId: p.stage_id, paidDate: p.paid_date, amount: num(p.amount), method: p.method, note: p.note,
+      deletedAt: p.deleted_at ?? null, deletedReason: p.deleted_reason ?? "",
+    })),
     createdAt: d.created_at,
     events: eventRows.map((e) => ({
       id: e.id, label: e.label, eventDate: e.event_date, startTime: hhmm(e.start_time), endTime: hhmm(e.end_time), venue: e.venue,
@@ -365,12 +395,14 @@ export type DocumentListRow = {
   clientId: number | null; clientName: string; categoryId: number | null; categoryName: string | null;
   issueDate: string; dueDate: string | null; nextDue: string | null;
   total: number; paid: number; balance: number; createdAt: Date;
+  parentId: number | null; revisesId: number | null;
 };
 
 export async function listDocuments(opts: {
   type?: DocType;
   categoryId?: number | null;
   bookingIds?: number[];
+  ids?: number[];
   status?: string | null;
   search?: string | null;
   clientId?: number | null;
@@ -381,6 +413,10 @@ export async function listDocuments(opts: {
   if (opts.bookingIds) {
     if (!opts.bookingIds.length) return [];
     params.push(opts.bookingIds); where += ` and d.booking_id = any($${params.length}::int[])`;
+  }
+  if (opts.ids) {
+    if (!opts.ids.length) return [];
+    params.push(opts.ids); where += ` and d.id = any($${params.length}::int[])`;
   }
   if (opts.categoryId) { params.push(opts.categoryId); where += ` and d.category_id = $${params.length}`; }
   if (opts.clientId) { params.push(opts.clientId); where += ` and d.client_id = $${params.length}`; }
@@ -397,21 +433,22 @@ export async function listDocuments(opts: {
   );
   if (!docs.length) return [];
   const ids = docs.map((d) => d.id);
-  const [items, stages, pays] = await Promise.all([
+  const [items, stages, pays, adjs] = await Promise.all([
     query<ItemRow>("select * from document_items where document_id = any($1::int[])", [ids]),
     query<StageRowDb>("select * from payment_stages where document_id = any($1::int[])", [ids]),
-    query<PaymentRowDb>("select * from payments where document_id = any($1::int[]) order by paid_date, id", [ids]),
+    query<PaymentRowDb>("select * from payments where document_id = any($1::int[]) and deleted_at is null order by paid_date, id", [ids]),
+    query<AdjRowDb>("select * from document_adjustments where document_id = any($1::int[]) order by adj_date, id", [ids]),
   ]);
   const group = <T extends { document_id: number }>(rows: T[]) => {
     const m = new Map<number, T[]>();
     for (const r of rows) (m.get(r.document_id) ?? m.set(r.document_id, []).get(r.document_id)!).push(r);
     return m;
   };
-  const gi = group(items), gs = group(stages), gp = group(pays);
+  const gi = group(items), gs = group(stages), gp = group(pays), ga = group(adjs);
   const want = opts.status?.trim().toLowerCase();
   const out: DocumentListRow[] = [];
   for (const d of docs) {
-    const s = summarize(d, gi.get(d.id) ?? [], gs.get(d.id) ?? [], gp.get(d.id) ?? []);
+    const s = summarize(d, gi.get(d.id) ?? [], gs.get(d.id) ?? [], gp.get(d.id) ?? [], ga.get(d.id) ?? []);
     if (want && s.status.toLowerCase() !== want) continue;
     out.push({
       bookingId: d.booking_id, id: d.id, docType: d.doc_type, number: d.number, storedStatus: d.status, status: s.status,
@@ -419,6 +456,7 @@ export async function listDocuments(opts: {
       categoryId: d.category_id, categoryName: d.category_name,
       issueDate: d.issue_date, dueDate: d.due_date, nextDue: s.nextDue,
       total: s.totals.total, paid: s.paid, balance: s.balance, createdAt: d.created_at,
+      parentId: d.parent_id, revisesId: d.revises_id,
     });
   }
   return out;
@@ -466,8 +504,14 @@ async function insertChildren(c: PoolClient, docId: number, d: Pick<DocumentInpu
     );
 }
 
+const snapshot = (totals: { subtotal: number; discount: number; tax: number; total: number }, items: { description: string; qty: number; rate: number }[]) => ({
+  total: totals.total, subtotal: totals.subtotal, discount: totals.discount, tax: totals.tax,
+  items: items.map((i) => ({ description: i.description, qty: i.qty, rate: i.rate })),
+});
+const typeLabel = (t: DocType) => (t === "invoice" ? "invoice" : "quote");
+
 async function paidTotal(c: PoolClient, id: number) {
-  const r = await c.query<{ s: string }>("select coalesce(sum(amount),0)::text s from payments where document_id = $1", [id]);
+  const r = await c.query<{ s: string }>("select coalesce(sum(amount),0)::text s from payments where document_id = $1 and deleted_at is null", [id]);
   return num(r.rows[0].s);
 }
 
@@ -495,17 +539,23 @@ export async function saveDocument(type: DocType, id: number | null, raw: unknow
         [type, number, d.clientId, d.categoryId, d.issueDate, d.dueDate, d.discountType, d.discountValue, d.taxEnabled, d.taxRate, d.notes, d.termsText, d.bookingId],
       );
       docId = r.rows[0].id;
+      await logAudit(c, {
+        action: "document.created", entityType: "document", entityId: docId, docNumber: number,
+        summary: `Created ${typeLabel(type)} ${number} (${rm(totals.total)})`, after: snapshot(totals, d.items),
+      });
     } else {
       const cur = await c.query<{ doc_type: DocType; status: string; number: string }>(
         "select doc_type, status, number from documents where id = $1 for update", [docId]);
       const row = cur.rows[0];
       if (!row || row.doc_type !== type) throw new DocError("Document not found.");
       if (row.status === "converted") throw new DocError("This quote has been converted to an invoice and can no longer be edited.");
+      if (row.status === "void") throw new DocError(`This ${typeLabel(type)} has been voided and can no longer be edited.`);
       number = row.number;
+      const before = await getDocumentWith(c, docId);
       if (type === "invoice") {
-        const paid = await paidTotal(c, docId);
+        const paid = round2((await paidTotal(c, docId)) + before.credited);
         if (totals.total + 0.005 < paid)
-          throw new DocError(`The total (RM ${totals.total.toFixed(2)}) cannot be lower than payments already recorded (RM ${paid.toFixed(2)}).`);
+          throw new DocError(`The total (RM ${totals.total.toFixed(2)}) cannot be lower than payments and credits already recorded (RM ${paid.toFixed(2)}).`);
         if (row.status !== "draft") {
           const p = stageSumProblem(totals.total, stages.map((s) => ({ amount_type: s.amountType, amount_value: s.amountValue })));
           if (p) throw new DocError(p);
@@ -518,6 +568,14 @@ export async function saveDocument(type: DocType, id: number | null, raw: unknow
       );
       await c.query("delete from document_events where document_id = $1", [docId]);
       await c.query("delete from document_items where document_id = $1", [docId]);
+      const changed = Math.abs(before.totals.total - totals.total) > 0.004;
+      await logAudit(c, {
+        action: "document.edited", entityType: "document", entityId: docId, docNumber: number,
+        summary: row.status === "draft"
+          ? `Edited draft ${number}`
+          : `Edited ${row.status} ${typeLabel(type)} ${number}${changed ? `: total ${rm(before.totals.total)} to ${rm(totals.total)}` : " (total unchanged)"}`,
+        before: { status: row.status, ...snapshot(before.totals, before.items) }, after: { status: row.status, ...snapshot(totals, d.items) },
+      });
     }
     await insertChildren(c, docId, d);
 
@@ -545,8 +603,9 @@ export async function saveDocument(type: DocType, id: number | null, raw: unknow
   });
 }
 
-/** Draft -> sent. For invoices, stages (if any) must sum to the total. */
-export async function markSent(id: number): Promise<void> {
+/** Draft -> sent. For invoices, stages (if any) must sum to the total.
+ *  Sending a revised invoice also voids the original (reason "Replaced by ...") and, when asked, moves its payments over. */
+export async function markSent(id: number, opts: { transferPayments?: boolean } = {}): Promise<void> {
   const doc = await getDocument(id);
   if (!doc) throw new DocError("Document not found.");
   if (doc.storedStatus !== "draft") throw new DocError("Only drafts can be marked as sent.");
@@ -557,7 +616,73 @@ export async function markSent(id: number): Promise<void> {
     const p = stageSumProblem(doc.totals.total, doc.stages.map((s) => ({ amount_type: s.amountType, amount_value: s.amountValue })));
     if (p) throw new DocError(p);
   }
-  await query("update documents set status = 'sent' where id = $1 and status = 'draft'", [id]);
+  await tx(async (c) => {
+    const u = await c.query("update documents set status = 'sent' where id = $1 and status = 'draft'", [id]);
+    if (!u.rowCount) throw new DocError("Only drafts can be marked as sent.");
+    await logAudit(c, {
+      action: "document.sent", entityType: "document", entityId: id, docNumber: doc.number,
+      summary: `Marked ${typeLabel(doc.docType)} ${doc.number} as sent (${rm(doc.totals.total)})`,
+    });
+    if (doc.docType === "invoice" && doc.revisesId) await replaceOriginal(c, doc, !!opts.transferPayments);
+  });
+}
+
+/** Called when a revision is sent: move payments (optional) then void the original. */
+async function replaceOriginal(c: PoolClient, rev: DocumentFull, transfer: boolean) {
+  const orig = (await c.query<DocRow>("select * from documents where id = $1 for update", [rev.revisesId])).rows[0];
+  if (!orig || orig.status === "void") return;
+  const pays = (await c.query<PaymentRowDb>(
+    "select * from payments where document_id = $1 and deleted_at is null order by paid_date, id", [orig.id])).rows;
+  const sum = round2(pays.reduce((t, p) => t + num(p.amount), 0));
+  if (pays.length && !transfer)
+    throw new DocError(`${orig.number} has payments of ${rm(sum)}. Tick "Move payments" so they carry over, or remove them first.`);
+  if (pays.length) {
+    if (sum > rev.totals.total + 0.005)
+      throw new DocError(`The payments on ${orig.number} (${rm(sum)}) are more than this revision's total (${rm(rev.totals.total)}). Raise the total first.`);
+    // map stage-linked payments onto the same-position stage of the revision, else leave them on Auto
+    const origStages = (await c.query<{ id: number }>("select id from payment_stages where document_id = $1 order by position, id", [orig.id])).rows;
+    const newStages = (await c.query<{ id: number }>("select id from payment_stages where document_id = $1 order by position, id", [rev.id])).rows;
+    for (const p of pays) {
+      const idx = origStages.findIndex((s) => s.id === p.stage_id);
+      await c.query("update payments set document_id = $2, stage_id = $3 where id = $1", [p.id, rev.id, idx >= 0 ? newStages[idx]?.id ?? null : null]);
+    }
+    await logAudit(c, {
+      action: "payments.moved", entityType: "payment", entityId: null, docNumber: rev.number,
+      summary: `Moved ${pays.length} payment${pays.length > 1 ? "s" : ""} (${rm(sum)}) from ${orig.number} to ${rev.number}`,
+      before: { document: orig.number }, after: { document: rev.number, payment_ids: pays.map((p) => p.id), amount: sum },
+    });
+  }
+  // add-on invoices follow the live invoice
+  await c.query("update documents set parent_id = $2 where parent_id = $1", [orig.id, rev.id]);
+  const reason = `Replaced by ${rev.number}`;
+  await c.query("update documents set status = 'void', void_reason = $2, voided_at = now() where id = $1", [orig.id, reason]);
+  await logAudit(c, {
+    action: "document.voided", entityType: "document", entityId: orig.id, docNumber: orig.number,
+    summary: `Voided invoice ${orig.number}: ${reason}`, before: { status: orig.status }, after: { status: "void", reason },
+  });
+}
+
+/** Void a sent invoice (or sent/accepted/declined quote). Final: the record is kept, nothing can be edited or paid. */
+export async function voidDocument(id: number, rawReason: unknown): Promise<void> {
+  const reason = String(rawReason ?? "").trim();
+  if (!reason) throw new DocError("Please give a reason for voiding.");
+  if (reason.length > 500) throw new DocError("The reason is too long (max 500 characters).");
+  await tx(async (c) => {
+    const r = await c.query<DocRow>("select * from documents where id = $1 for update", [id]);
+    const d = r.rows[0];
+    if (!d) throw new DocError("Document not found.");
+    if (d.status === "void") throw new DocError("This document is already void.");
+    if (d.status === "draft") throw new DocError("Drafts can be deleted instead of voided.");
+    if (d.status === "converted") throw new DocError("This quote was converted to an invoice. Void the invoice instead.");
+    const paid = await paidTotal(c, id);
+    if (d.doc_type === "invoice" && paid > 0)
+      throw new DocError(`${d.number} has payments of ${rm(paid)}. Remove or refund the payments first, then void it.`);
+    await c.query("update documents set status = 'void', void_reason = $2, voided_at = now() where id = $1", [id, reason]);
+    await logAudit(c, {
+      action: "document.voided", entityType: "document", entityId: id, docNumber: d.number,
+      summary: `Voided ${typeLabel(d.doc_type)} ${d.number}: ${reason}`, before: { status: d.status }, after: { status: "void", reason },
+    });
+  });
 }
 
 export async function setQuoteStatus(id: number, status: QuoteStatus): Promise<void> {
@@ -565,6 +690,7 @@ export async function setQuoteStatus(id: number, status: QuoteStatus): Promise<v
   const doc = await getDocument(id);
   if (!doc || doc.docType !== "quote") throw new DocError("Quote not found.");
   if (doc.storedStatus === "converted") throw new DocError("This quote has already been converted.");
+  if (doc.storedStatus === "void") throw new DocError("This quote has been voided.");
   if (status === "sent" || status === "accepted") await markSentChecks(doc);
   await query("update documents set status = $2 where id = $1", [id, status]);
 }
@@ -575,13 +701,19 @@ async function markSentChecks(doc: DocumentFull) {
 
 export async function deleteDocument(id: number): Promise<DocType> {
   return tx(async (c) => {
-    const r = await c.query<{ doc_type: DocType; status: string }>("select doc_type, status from documents where id = $1 for update", [id]);
+    const r = await c.query<{ doc_type: DocType; status: string; number: string }>("select doc_type, status, number from documents where id = $1 for update", [id]);
     const row = r.rows[0];
     if (!row) throw new DocError("Document not found.");
     if (row.status === "converted") throw new DocError("A converted quote can't be deleted.");
-    if (row.status !== "draft" && row.doc_type === "invoice") throw new DocError("Only draft invoices can be deleted.");
+    if (row.status === "void") throw new DocError("A voided document is kept for your records and can't be deleted.");
+    if (row.status !== "draft" && row.doc_type === "invoice") throw new DocError("Only draft invoices can be deleted. To cancel a sent invoice, void it instead.");
     if ((await paidTotal(c, id)) > 0) throw new DocError("This document has payments and can't be deleted.");
+    const before = await getDocumentWith(c, id);
     await c.query("delete from documents where id = $1", [id]);
+    await logAudit(c, {
+      action: "document.deleted", entityType: "document", entityId: id, docNumber: row.number,
+      summary: `Deleted ${row.status} ${typeLabel(row.doc_type)} ${row.number}`, before: { status: row.status, ...snapshot(before.totals, before.items) },
+    });
     return row.doc_type;
   });
 }
@@ -599,10 +731,11 @@ export async function recordPayment(docId: number, raw: unknown): Promise<void> 
   if (!p.success) throw new DocError(p.error.issues[0].message);
   const v = p.data;
   await tx(async (c) => {
-    const r = await c.query("select id, doc_type, status from documents where id = $1 for update", [docId]);
+    const r = await c.query("select id, doc_type, status, number from documents where id = $1 for update", [docId]);
     const row = r.rows[0];
     if (!row || row.doc_type !== "invoice") throw new DocError("Invoice not found.");
     if (row.status === "draft") throw new DocError("Mark the invoice as sent before recording payments.");
+    if (row.status === "void") throw new DocError("This invoice is void, so payments can't be recorded on it.");
     const doc = await getDocumentWith(c, docId);
     if (v.amount > doc.balance + 0.005)
       throw new DocError(`Payment of RM ${v.amount.toFixed(2)} exceeds the outstanding balance of RM ${doc.balance.toFixed(2)}.`);
@@ -612,10 +745,15 @@ export async function recordPayment(docId: number, raw: unknown): Promise<void> 
       if (v.amount > st.outstanding + 0.005)
         throw new DocError(`Payment exceeds what is still due on "${st.label}" (RM ${st.outstanding.toFixed(2)}). Leave the stage on Auto to spread it across stages.`);
     }
-    await c.query(
-      "insert into payments (document_id, stage_id, paid_date, amount, method, note) values ($1,$2,$3,$4,$5,$6)",
+    const ins = await c.query<{ id: number }>(
+      "insert into payments (document_id, stage_id, paid_date, amount, method, note) values ($1,$2,$3,$4,$5,$6) returning id",
       [docId, v.stageId, v.paidDate, v.amount, v.method, v.note],
     );
+    await logAudit(c, {
+      action: "payment.added", entityType: "payment", entityId: ins.rows[0].id, docNumber: row.number,
+      summary: `Payment of ${rm(v.amount)} recorded on ${row.number}${v.method ? ` (${v.method})` : ""}`,
+      after: { amount: v.amount, paid_date: v.paidDate, method: v.method, note: v.note, stage_id: v.stageId },
+    });
   });
 }
 
@@ -624,20 +762,192 @@ async function getDocumentWith(c: PoolClient, id: number) {
   const d = (await c.query<DocRow>("select * from documents where id = $1", [id])).rows[0];
   const i = await c.query<ItemRow>("select * from document_items where document_id = $1", [id]);
   const s = await c.query<StageRowDb>("select * from payment_stages where document_id = $1", [id]);
-  const p = await c.query<PaymentRowDb>("select * from payments where document_id = $1 order by paid_date, id", [id]);
-  return summarize(d, i.rows, s.rows, p.rows);
+  const p = await c.query<PaymentRowDb>("select * from payments where document_id = $1 and deleted_at is null order by paid_date, id", [id]);
+  const a = await c.query<AdjRowDb>("select * from document_adjustments where document_id = $1 order by adj_date, id", [id]);
+  return summarize(d, i.rows, s.rows, p.rows, a.rows);
 }
 
-export async function deletePayment(docId: number, paymentId: number): Promise<void> {
-  await query("delete from payments where id = $1 and document_id = $2", [paymentId, docId]);
+/** Soft delete: the payment stays in the database (and the audit log) but no longer counts anywhere. */
+export async function deletePayment(docId: number, paymentId: number, reason = ""): Promise<void> {
+  await tx(async (c) => {
+    const r = await c.query<PaymentRowDb & { number: string; status: string }>(
+      `select p.*, d.number, d.status from payments p join documents d on d.id = p.document_id
+       where p.id = $1 and p.document_id = $2 and p.deleted_at is null for update of p`, [paymentId, docId]);
+    const p = r.rows[0];
+    if (!p) return;
+    if (p.status === "void") throw new DocError("This invoice is void, so its payments can't be changed.");
+    const why = reason.trim().slice(0, 300);
+    await c.query("update payments set deleted_at = now(), deleted_reason = $2 where id = $1", [paymentId, why]);
+    await logAudit(c, {
+      action: "payment.deleted", entityType: "payment", entityId: paymentId, docNumber: p.number,
+      summary: `Removed payment of ${rm(num(p.amount))} from ${p.number}${why ? `: ${why}` : ""}`,
+      before: { amount: num(p.amount), paid_date: p.paid_date, method: p.method, note: p.note }, after: { deleted: true, reason: why },
+    });
+  });
+}
+
+export async function restorePayment(docId: number, paymentId: number): Promise<void> {
+  await tx(async (c) => {
+    const r = await c.query<PaymentRowDb & { number: string; status: string }>(
+      `select p.*, d.number, d.status from payments p join documents d on d.id = p.document_id
+       where p.id = $1 and p.document_id = $2 and p.deleted_at is not null for update of p`, [paymentId, docId]);
+    const p = r.rows[0];
+    if (!p) throw new DocError("Payment not found.");
+    if (p.status === "void") throw new DocError("This invoice is void, so its payments can't be changed.");
+    const doc = await getDocumentWith(c, docId);
+    if (num(p.amount) > doc.balance + 0.005)
+      throw new DocError(`Restoring RM ${num(p.amount).toFixed(2)} would exceed the outstanding balance of RM ${doc.balance.toFixed(2)}.`);
+    await c.query("update payments set deleted_at = null, deleted_reason = null where id = $1", [paymentId]);
+    await logAudit(c, {
+      action: "payment.restored", entityType: "payment", entityId: paymentId, docNumber: p.number,
+      summary: `Restored payment of ${rm(num(p.amount))} on ${p.number}`, after: { amount: num(p.amount), paid_date: p.paid_date },
+    });
+  });
 }
 
 export async function issueStage(docId: number, stageId: number): Promise<void> {
   const doc = await getDocument(docId);
   if (!doc || doc.docType !== "invoice") throw new DocError("Invoice not found.");
   if (doc.storedStatus === "draft") throw new DocError("Mark the invoice as sent before issuing stage invoices.");
-  if (!doc.stages.some((s) => s.id === stageId)) throw new DocError("Stage not found.");
+  if (doc.storedStatus === "void") throw new DocError("This invoice is void.");
+  const st = doc.stages.find((s) => s.id === stageId);
+  if (!st) throw new DocError("Stage not found.");
   await query("update payment_stages set issued = true where id = $1 and document_id = $2", [stageId, docId]);
+  await logAudit(null, {
+    action: "stage.issued", entityType: "stage", entityId: stageId, docNumber: doc.number,
+    summary: `Issued stage invoice "${st.label}" (${rm(st.amount)}) on ${doc.number}`,
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Revised, add-on and credit                                          */
+/* ------------------------------------------------------------------ */
+
+async function liveInvoice(c: PoolClient, id: number, what: string): Promise<DocRow> {
+  const d = (await c.query<DocRow>("select * from documents where id = $1 for update", [id])).rows[0];
+  if (!d || d.doc_type !== "invoice") throw new DocError("Invoice not found.");
+  if (d.status === "void") throw new DocError(`This invoice is void, so you can't ${what}.`);
+  if (d.status === "draft") throw new DocError(`This invoice is still a draft. Edit it directly instead.`);
+  return d;
+}
+
+/** Copy a sent invoice into a new draft (new number, linked by revises_id). The original is voided later, when the revision is sent. */
+export async function createRevision(id: number): Promise<number> {
+  return tx(async (c) => {
+    const o = await liveInvoice(c, id, "revise it");
+    const open = await c.query<{ number: string }>("select number from documents where revises_id = $1 and status = 'draft' limit 1", [id]);
+    if (open.rows[0]) throw new DocError(`There is already a draft revision (${open.rows[0].number}). Open that one instead.`);
+    const number = await nextNumber(c, "invoice");
+    const today = todayStr();
+    const ins = await c.query<{ id: number }>(
+      `insert into documents (doc_type, number, status, client_id, category_id, issue_date, due_date,
+         discount_type, discount_value, tax_enabled, tax_rate, notes, terms_text, booking_id, revises_id, parent_id)
+       values ('invoice',$1,'draft',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning id`,
+      [number, o.client_id, o.category_id, today, addDaysStr(today, 14), o.discount_type, o.discount_value, o.tax_enabled, o.tax_rate, o.notes, o.terms_text, o.booking_id, id, o.parent_id],
+    );
+    const newId = ins.rows[0].id;
+    await c.query(
+      `insert into document_events (document_id, label, event_date, start_time, end_time, venue)
+       select $1, label, event_date, start_time, end_time, venue from document_events where document_id = $2`, [newId, id]);
+    await c.query(
+      `insert into document_items (document_id, position, description, qty, rate, inclusions, catalog_item_id, customised)
+       select $1, position, description, qty, rate, inclusions, catalog_item_id, customised from document_items where document_id = $2`, [newId, id]);
+    await c.query(
+      `insert into payment_stages (document_id, position, label, amount_type, amount_value, due_date)
+       select $1, position, label, amount_type, amount_value, due_date from payment_stages where document_id = $2`, [newId, id]);
+    await logAudit(c, {
+      action: "document.revised", entityType: "document", entityId: newId, docNumber: number,
+      summary: `Created revised invoice ${number} from ${o.number}`, before: { document: o.number }, after: { document: number },
+    });
+    return newId;
+  });
+}
+
+const addOnSchema = z.object({
+  description: z.string().trim().min(1, "Describe the extra charge").max(500),
+  qty: z.coerce.number({ error: "Quantity must be a number" }).finite().gt(0, "Quantity must be greater than 0"),
+  rate: z.coerce.number({ error: "Rate must be a number" }).finite().min(0, "Rate cannot be negative"),
+});
+
+/** New draft invoice for extra charges, linked to the parent via parent_id. */
+export async function createAddOn(parentId: number, raw: unknown): Promise<number> {
+  const p = addOnSchema.safeParse(raw);
+  if (!p.success) throw new DocError(p.error.issues[0].message);
+  const v = p.data;
+  return tx(async (c) => {
+    const o = await liveInvoice(c, parentId, "add extra charges");
+    const rootId = o.parent_id ?? o.id; // add-ons of add-ons attach to the main invoice
+    const root = rootId === o.id ? o : (await c.query<DocRow>("select * from documents where id = $1", [rootId])).rows[0];
+    const number = await nextNumber(c, "invoice");
+    const today = todayStr();
+    const ins = await c.query<{ id: number }>(
+      `insert into documents (doc_type, number, status, client_id, category_id, issue_date, due_date,
+         discount_type, discount_value, tax_enabled, tax_rate, notes, terms_text, booking_id, parent_id)
+       values ('invoice',$1,'draft',$2,$3,$4,$5,'percent',0,$6,$7,'',$8,$9,$10) returning id`,
+      [number, root.client_id, root.category_id, today, addDaysStr(today, 14), root.tax_enabled, root.tax_rate, root.terms_text, root.booking_id, rootId],
+    );
+    const newId = ins.rows[0].id;
+    await c.query(
+      "insert into document_items (document_id, position, description, qty, rate) values ($1,0,$2,$3,$4)",
+      [newId, v.description, v.qty, v.rate]);
+    await logAudit(c, {
+      action: "addon.created", entityType: "document", entityId: newId, docNumber: number,
+      summary: `Created add-on ${number} to ${root.number}: ${v.description} (${rm(round2(v.qty * v.rate))})`,
+      after: { parent: root.number, description: v.description, qty: v.qty, rate: v.rate },
+    });
+    return newId;
+  });
+}
+
+export type RelatedInvoices = {
+  rootId: number;
+  members: DocumentListRow[];
+  combined: { total: number; paid: number; balance: number };
+};
+
+/** The main invoice plus its add-ons. Combined figures count only sent, non-void invoices. */
+export async function getRelatedInvoices(docId: number): Promise<RelatedInvoices | null> {
+  const r = await queryOne<{ root: number }>("select coalesce(parent_id, id) root from documents where id = $1", [docId]);
+  if (!r) return null;
+  const ids = (await query<{ id: number }>("select id from documents where id = $1 or parent_id = $1", [r.root])).map((x) => x.id);
+  if (ids.length < 2) return null;
+  const members = (await listDocuments({ ids })).sort((a, b) => (a.id === r.root ? -1 : b.id === r.root ? 1 : a.id - b.id));
+  const live = members.filter((m) => m.storedStatus !== "draft" && m.storedStatus !== "void");
+  return {
+    rootId: r.root, members,
+    combined: {
+      total: round2(live.reduce((t, m) => t + m.total, 0)),
+      paid: round2(live.reduce((t, m) => t + m.paid, 0)),
+      balance: round2(live.reduce((t, m) => t + m.balance, 0)),
+    },
+  };
+}
+
+const adjustmentSchema = z.object({
+  amount: z.coerce.number({ error: "Enter an amount" }).finite().gt(0, "Amount must be greater than 0"),
+  reason: z.string().trim().min(1, "Please give a reason for the credit").max(500),
+  date: dateStr,
+});
+
+/** Record a credit / adjustment on an invoice: reduces the balance (never below zero). */
+export async function addAdjustment(docId: number, raw: unknown): Promise<void> {
+  const p = adjustmentSchema.safeParse(raw);
+  if (!p.success) throw new DocError(p.error.issues[0].message);
+  const v = p.data;
+  await tx(async (c) => {
+    const d = await liveInvoice(c, docId, "issue a credit");
+    const doc = await getDocumentWith(c, docId);
+    if (v.amount > doc.balance + 0.005)
+      throw new DocError(`A credit of RM ${v.amount.toFixed(2)} is more than the outstanding balance of RM ${doc.balance.toFixed(2)}.`);
+    const ins = await c.query<{ id: number }>(
+      "insert into document_adjustments (document_id, adj_date, amount, reason) values ($1,$2,$3,$4) returning id",
+      [docId, v.date, v.amount, v.reason]);
+    await logAudit(c, {
+      action: "adjustment.added", entityType: "adjustment", entityId: ins.rows[0].id, docNumber: d.number,
+      summary: `Credit of ${rm(v.amount)} on ${d.number}: ${v.reason}`,
+      before: { balance: doc.balance }, after: { balance: round2(doc.balance - v.amount), amount: v.amount, reason: v.reason },
+    });
+  });
 }
 
 /** Quote -> new draft invoice (copies client, category, events, items, discount, tax, terms). */
@@ -648,6 +958,7 @@ export async function convertQuoteToInvoice(quoteId: number): Promise<number> {
     if (!q || q.doc_type !== "quote") throw new DocError("Quote not found.");
     if (q.status === "converted" || q.converted_to_id) throw new DocError("This quote has already been converted to an invoice.");
     if (q.status === "declined") throw new DocError("A declined quote can't be converted. Reopen it first.");
+    if (q.status === "void") throw new DocError("A voided quote can't be converted.");
     const bookingId = q.booking_id ?? (await createBookingForDocument(c, q));
     const number = await nextNumber(c, "invoice");
     const today = todayStr();
@@ -669,6 +980,10 @@ export async function convertQuoteToInvoice(quoteId: number): Promise<number> {
       [newId, quoteId],
     );
     await c.query("update documents set status = 'converted', converted_to_id = $2 where id = $1", [quoteId, newId]);
+    await logAudit(c, {
+      action: "document.created", entityType: "document", entityId: newId, docNumber: number,
+      summary: `Created invoice ${number} from quote ${q.number}`, before: { quote: q.number },
+    });
     return newId;
   });
 }
@@ -710,4 +1025,16 @@ export async function createBookingFromDocument(docId: number): Promise<number> 
     if (d.booking_id) throw new DocError("This document already belongs to a booking.");
     return createBookingForDocument(c, d);
   });
+}
+
+/** Quick-fill chips for the "Add extra charge" form: catalog add-ons for the invoice's category, plus the usual suspects. */
+export async function listAddOnChips(categoryId: number | null): Promise<{ label: string; description: string; rate: string }[]> {
+  const rows = categoryId
+    ? await query<{ name: string; price: string; unit_label: string | null }>(
+        "select name, price, unit_label from catalog_items where kind = 'addon' and active and category_id = $1 order by sort, id limit 6", [categoryId])
+    : [];
+  const chips = rows.map((r) => ({ label: r.name, description: r.name, rate: num(r.price) ? String(num(r.price)) : "" }));
+  for (const name of ["Overtime (per hour)", "Travel", "Extra edits"])
+    if (!chips.some((c) => c.label.toLowerCase() === name.toLowerCase())) chips.push({ label: name, description: name, rate: "" });
+  return chips;
 }
