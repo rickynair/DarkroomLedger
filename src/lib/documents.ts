@@ -1051,10 +1051,11 @@ export async function createBookingFromDocument(docId: number): Promise<number> 
 export async function listAddOnChips(categoryId: number | null): Promise<{ label: string; description: string; rate: string }[]> {
   const rows = categoryId
     ? await query<{ name: string; price: string; unit_label: string | null }>(
-        "select name, price, unit_label from catalog_items where kind = 'addon' and active and category_id = $1 order by sort, id limit 6", [categoryId])
+        "select name, price, unit_label from catalog_items where kind = 'addon' and active and category_id = $1 order by sort, id limit 12", [categoryId])
     : [];
   const chips = rows.map((r) => ({ label: r.name, description: r.name, rate: num(r.price) ? String(num(r.price)) : "" }));
-  for (const name of ["Overtime (per hour)", "Travel", "Extra edits"])
-    if (!chips.some((c) => c.label.toLowerCase() === name.toLowerCase())) chips.push({ label: name, description: name, rate: "" });
+  // starter chips, unless the catalog already has a similar one (e.g. "Travel (outstation)")
+  for (const [name, key] of [["Overtime (per hour)", "overtime"], ["Travel", "travel"], ["Extra edits", "extra edit"]])
+    if (!chips.some((c) => c.label.toLowerCase().includes(key))) chips.push({ label: name, description: name, rate: "" });
   return chips;
 }

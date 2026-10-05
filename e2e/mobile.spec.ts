@@ -60,7 +60,7 @@ test.describe("mobile 390px", () => {
     const save = await page.getByTestId("settings-save").boundingBox();
     const nav = await page.locator("nav.fixed").boundingBox();
     expect(save!.y + save!.height).toBeLessThanOrEqual(nav!.y + 1);
-    await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Log out", exact: true })).toBeVisible();
   });
 
   test("touch targets on clients list/forms >= 40px", async ({ page }) => {

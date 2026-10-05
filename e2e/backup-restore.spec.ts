@@ -67,6 +67,7 @@ test("setup + download: the backup has every table in FK order, counts, version,
   await sql("insert into booking_costs (booking_id, vendor_id, kind, amount, paid, paid_date) values ($1,$2,'vendor',70,true,'2013-03-04')", [bk, v]);
   await sql("insert into expenses (spent_date, amount, category, vendor, booking_id) values ('2013-03-05', 12.34, 'Gear', $1, $2)", [`${TAG} shop`, bk]);
   await sql("insert into freelance_gigs (name, payment_amount, paid, paid_date) values ($1, 99, true, '2013-03-06')", [`${TAG} gig`]);
+  await sql("delete from documents where number = 'QUO-0009'"); // may exist from earlier specs
   // a converted quote exercises the documents -> documents (self) foreign keys
   await sql(
     `insert into documents (doc_type, number, status, client_id, converted_to_id) values ('quote', 'QUO-0009', 'converted', (select id from clients where name like $1 limit 1), $2)`,
