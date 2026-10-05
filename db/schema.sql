@@ -281,7 +281,8 @@ create index if not exists assistant_usage_user_time on assistant_usage(user_id,
 
 -- ============================================================================
 -- v1.9 pwa-security: login throttling (state in the DB so it works on serverless) and session revocation
--- =====================================================================create table if not exists login_attempts (
+-- =====================================================================
+create table if not exists login_attempts (
   key text primary key,            -- 'email:<address>' or 'ip:<address>'
   count int not null default 0,
   window_start timestamptz not null default now(),
@@ -358,7 +359,6 @@ do $$ begin
     insert into counters (key, value) values ('seed_extras_v19', 1) on conflict do nothing;
   end if;
 end $$;
-=======
 -- v1.9 doc-lifecycle
 -- ============================================================================
 alter table documents add column if not exists void_reason text;
