@@ -71,9 +71,14 @@ export async function deleteCatalogItem(page: Page, kind: string, name: string, 
   await card.getByTestId(`${kind}-delete`).click();
 }
 
-export async function openNewDoc(page: Page, type: "invoice" | "quote", o: { client?: string; category?: string } = {}) {
+/** New invoices start with the deposit-first schedule; most specs want a blank schedule, so untick it unless `deposit: true`. */
+export async function openNewDoc(page: Page, type: "invoice" | "quote", o: { client?: string; category?: string; deposit?: boolean } = {}) {
   await page.goto(`/${type}s/new`);
   await hydrated(page);
+  if (type === "invoice" && !o.deposit) {
+    const t = page.getByTestId("deposit-toggle");
+    if (await t.count()) await t.uncheck();
+  }
   if (o.client) await page.getByTestId("doc-client").selectOption({ label: o.client });
   if (o.category) {
     await page.getByTestId("doc-category").selectOption({ label: o.category });

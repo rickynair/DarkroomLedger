@@ -1,7 +1,7 @@
 -- Optional: sample packages for Corporate Events and Award Ceremony (only inserted if the category is empty).
 begin;
 do $$ begin
-  if not exists (select 1 from catalog_items ci join categories c on c.id = ci.category_id where c.slug = 'corporate') then
+  if not exists (select 1 from catalog_items ci join categories c on c.id = ci.category_id where c.slug = 'corporate' and ci.name not in ('Overtime (per hour)','Travel (outstation)','Extra edited photos (per photo)','Rush delivery')) then
     insert into catalog_items (category_id, kind, name, description, price, unit_label, inclusions, active, sort) select id, 'package', 'Half-day Event Coverage', '', 1800.00, null, '["4 hours coverage", "1 photographer", "150 edited photos", "Online gallery", "5 working days delivery"]'::jsonb, true, 0 from categories where slug = 'corporate';
     insert into catalog_items (category_id, kind, name, description, price, unit_label, inclusions, active, sort) select id, 'package', 'Full-day Conference', '', 3800.00, null, '["8 hours coverage", "2 photographers", "400 edited photos", "Speaker, audience and networking shots", "Online gallery"]'::jsonb, true, 1 from categories where slug = 'corporate';
     insert into catalog_items (category_id, kind, name, description, price, unit_label, inclusions, active, sort) select id, 'package', 'Corporate Headshots / Portrait Day', '', 2200.00, null, '["Up to 4 hours on-site studio setup", "Up to 25 staff headshots", "1 retouched photo per person", "Online gallery"]'::jsonb, true, 2 from categories where slug = 'corporate';
@@ -16,7 +16,7 @@ do $$ begin
   end if;
 end $$;
 do $$ begin
-  if not exists (select 1 from catalog_items ci join categories c on c.id = ci.category_id where c.slug = 'award') then
+  if not exists (select 1 from catalog_items ci join categories c on c.id = ci.category_id where c.slug = 'award' and ci.name not in ('Overtime (per hour)','Travel (outstation)','Extra edited photos (per photo)','Rush delivery')) then
     insert into catalog_items (category_id, kind, name, description, price, unit_label, inclusions, active, sort) select id, 'package', 'Awards Night Standard', '', 2800.00, null, '["5 hours coverage", "1 photographer", "250 edited photos", "Stage and winner shots", "Online gallery"]'::jsonb, true, 0 from categories where slug = 'award';
     insert into catalog_items (category_id, kind, name, description, price, unit_label, inclusions, active, sort) select id, 'package', 'Gala Premium', '', 5500.00, null, '["7 hours coverage", "2 photographers", "450 edited photos", "Red-carpet arrivals", "Stage and winner shots", "Table group shots", "Online gallery", "Prints (20 x 5R)"]'::jsonb, true, 1 from categories where slug = 'award';
     insert into catalog_items (category_id, kind, name, description, price, unit_label, inclusions, active, sort) select id, 'package', 'Highlights Express', '', 1500.00, null, '["2 hours coverage", "1 photographer", "80 edited photos", "Key moments and winners", "Delivery within 48 hours"]'::jsonb, true, 2 from categories where slug = 'award';

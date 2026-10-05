@@ -1,12 +1,13 @@
 import { requireSession } from "@/lib/auth";
 import { DocumentForm } from "../../invoices/DocumentForm";
 import { getBookingPrefill } from "@/lib/bookings";
+import { getDepositDefaults } from "@/lib/deposit";
 import { blankInitial, loadFormData } from "../../invoices/formData";
 
 export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ client?: string; booking?: string }> }) {
   await requireSession();
   const sp = await searchParams;
-  const data = await loadFormData();
+  const [data, depositDefaults] = await Promise.all([loadFormData(), getDepositDefaults()]);
   const cid = Number(sp.client);
   const clientId = data.clients.some((c) => c.id === cid) ? cid : null;
   const initial = blankInitial("invoice", clientId);
@@ -24,7 +25,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
   return (
     <div className="grid gap-4 max-w-3xl">
       <h1 className="page-title">New invoice</h1>
-      <DocumentForm type="invoice" id={null} number={null} initial={initial} {...data} />
+      <DocumentForm type="invoice" id={null} number={null} initial={initial} {...data} depositDefaults={depositDefaults} />
     </div>
   );
 }

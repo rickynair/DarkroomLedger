@@ -7,11 +7,14 @@ import { SettingsForm, type Profile } from "./SettingsForm";
 import { ThemePicker } from "./ThemePicker";
 import { PasswordForm } from "./PasswordForm";
 import { NumberingForm } from "./NumberingForm";
+import { DepositDefaultsForm } from "./DepositDefaultsForm";
+import { getDepositDefaults } from "@/lib/deposit";
 import { query } from "@/lib/db";
 
 export default async function SettingsPage() {
   const session = await requireSession();
   const theme = await currentTheme();
+  const deposit = await getDepositDefaults();
   const counters = await query<{ key: string; value: number }>("select key, value from counters where key in ('invoice','quote')");
   const next = (k: string) => (counters.find((c) => c.key === k)?.value ?? 0) + 1;
   const profile = (await queryOne<Profile>(
@@ -40,6 +43,11 @@ export default async function SettingsPage() {
         <form action={logoutAction}>
           <button type="submit" className="btn btn-ghost w-full sm:w-auto text-badtext" data-testid="settings-logout">Log out</button>
         </form>
+      </section>
+
+      <section className="card grid gap-3" aria-labelledby="set-deposit">
+        <h2 id="set-deposit" className="font-semibold">Defaults</h2>
+        <DepositDefaultsForm percent={deposit.percent} termsDays={deposit.termsDays} />
       </section>
 
       <section className="card grid gap-3" aria-labelledby="set-num">
