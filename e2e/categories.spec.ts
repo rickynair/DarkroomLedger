@@ -34,7 +34,7 @@ test("seeded Corporate Events and Award Ceremony categories with packages, servi
   await expect(pk).toHaveCount(3);
   for (const n of ["Half-day Event Coverage", "Full-day Conference", "Corporate Headshots / Portrait Day"]) await expect(pk.filter({ hasText: n })).toHaveCount(1);
   await expect(page.getByTestId("section-unit").getByTestId("unit-card")).toHaveCount(3);
-  await expect(page.getByTestId("section-addon").getByTestId("addon-card")).toHaveCount(5);
+  await expect(page.getByTestId("section-addon").getByTestId("addon-card")).toHaveCount(9); // 5 sample + 4 starter extras
   // every seeded package lists inclusions
   for (const c of await pk.all()) expect(await c.locator("ul > li").count()).toBeGreaterThan(0);
   await page.goto("/catalog?cat=award");
@@ -43,7 +43,7 @@ test("seeded Corporate Events and Award Ceremony categories with packages, servi
   await expect(pk2).toHaveCount(3);
   for (const n of ["Awards Night Standard", "Gala Premium", "Highlights Express"]) await expect(pk2.filter({ hasText: n })).toHaveCount(1);
   await expect(page.getByTestId("section-unit").getByTestId("unit-card")).toHaveCount(2);
-  await expect(page.getByTestId("section-addon").getByTestId("addon-card")).toHaveCount(4);
+  await expect(page.getByTestId("section-addon").getByTestId("addon-card")).toHaveCount(8); // 4 sample + 4 starter extras
   for (const slug of ["corporate", "award"]) {
     await page.goto(`/catalog/terms?cat=${slug}`);
     expect((await page.getByTestId("terms-body").inputValue()).trim().length).toBeGreaterThan(20);

@@ -10,6 +10,9 @@ import { round2 } from "./money";
 export const BOOKING_STATUSES = ["enquiry", "confirmed", "shot", "editing", "delivered", "closed", "cancelled"] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
+import { ALBUM_STATUSES, type AlbumStatus } from "./album";
+export { ALBUM_LABELS, ALBUM_STATUSES, type AlbumStatus } from "./album";
+
 const hhmm = (v: string | null) => (v ? v.slice(0, 5) : null);
 
 /* ----------------------------- validation ------------------------------ */
@@ -28,6 +31,7 @@ export const bookingInputSchema = z.object({
   amendmentRounds: z.string().trim().max(60).default(""),
   dueDate: optDate,
   dueTime: z.enum(["", "AM", "PM"]).default(""),
+  followUpDate: optDate,
   notes: z.string().max(4000).default(""),
   events: z.array(z.object({
     label: z.string().trim().max(120).default(""),
@@ -64,6 +68,7 @@ type BookingRow = {
   id: number; client_id: number | null; category_id: number | null; title: string; status: BookingStatus;
   has_album: boolean; amendment_rounds: string; due_date: string | null; due_time: "" | "AM" | "PM";
   notes: string; checklist: unknown; created_at: Date;
+  delivered_date: string | null; gallery_url: string; album_status: AlbumStatus; album_notes: string; follow_up_date: string | null;
 };
 type EventRow = {
   id: number; booking_id: number; label: string; event_date: string | null; start_time: string | null;
@@ -103,6 +108,7 @@ export type Booking = {
   categoryId: number | null; categoryName: string | null; title: string; status: BookingStatus;
   hasAlbum: boolean; amendmentRounds: string; dueDate: string | null; dueTime: "" | "AM" | "PM";
   notes: string; checklist: Checklist; events: BookingEvent[]; createdAt: Date;
+  deliveredDate: string | null; galleryUrl: string; albumStatus: AlbumStatus; albumNotes: string; followUpDate: string | null;
 };
 
 export async function getBooking(bookingId: number): Promise<Booking | null> {
@@ -119,6 +125,7 @@ export async function getBooking(bookingId: number): Promise<Booking | null> {
     categoryId: b.category_id, categoryName: cat?.name ?? null, title: b.title, status: b.status,
     hasAlbum: b.has_album, amendmentRounds: b.amendment_rounds, dueDate: b.due_date, dueTime: b.due_time,
     notes: b.notes, checklist: mapChecklist(b.checklist), events: events.map(mapEvent), createdAt: b.created_at,
+    deliveredDate: b.delivered_date, galleryUrl: b.gallery_url, albumStatus: b.album_status, albumNotes: b.album_notes, followUpDate: b.follow_up_date,
   };
 }
 
@@ -127,7 +134,24 @@ export type BookingListRow = {
   categoryId: number | null; categoryName: string | null; hasAlbum: boolean;
   nextEventDate: string | null; dueDate: string | null; dueTime: "" | "AM" | "PM";
   progress: ReturnType<typeof progress>; invoiced: number; paid: number; balance: number;
+  deliveredDate: string | null; albumStatus: AlbumStatus; followUpDate: string | null;
+  /** shot/editing with a delivery due date in the past or within the next 7 days */
+  awaitingDelivery: boolean; deliveryOverdue: boolean;
+  /** enquiry whose follow-up date has arrived */
+  followUpDue: boolean;
 };
+
+/** Delivery/follow-up flags for one booking (pure, so lists and Home agree). */
+export function deliveryFlags(b: { status: string; dueDate: string | null; followUpDate: string | null }, today: string) {
+  const end = new Date(`${today}T00:00:00Z`); end.setUTCDate(end.getUTCDate() + 7);
+  const weekEnd = end.toISOString().slice(0, 10);
+  const inFlight = b.status === "shot" || b.status === "editing";
+  return {
+    awaitingDelivery: inFlight && !!b.dueDate && b.dueDate <= weekEnd,
+    deliveryOverdue: inFlight && !!b.dueDate && b.dueDate < today,
+    followUpDue: b.status === "enquiry" && !!b.followUpDate && b.followUpDate <= today,
+  };
+}
 
 export async function listBookings(opts: { search?: string | null; status?: string | null; categoryId?: number | null } = {}): Promise<BookingListRow[]> {
   const params: unknown[] = [];
@@ -163,6 +187,8 @@ export async function listBookings(opts: { search?: string | null; status?: stri
       categoryId: b.category_id, categoryName: b.category_name, hasAlbum: b.has_album,
       nextEventDate, dueDate: b.due_date, dueTime: b.due_time,
       progress: progress(mapChecklist(b.checklist), b.has_album), ...fin,
+      deliveredDate: b.delivered_date, albumStatus: b.album_status, followUpDate: b.follow_up_date,
+      ...deliveryFlags({ status: b.status, dueDate: b.due_date, followUpDate: b.follow_up_date }, today),
     };
   });
 }
@@ -209,16 +235,18 @@ export async function saveBooking(bookingId: number | null, raw: unknown): Promi
     let bid = bookingId;
     if (bid == null) {
       const r = await c.query<{ id: number }>(
-        `insert into bookings (client_id, category_id, title, status, has_album, amendment_rounds, due_date, due_time, notes)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
-        [d.clientId, d.categoryId, d.title, d.status, d.hasAlbum, d.amendmentRounds, d.dueDate, d.dueTime, d.notes],
+        `insert into bookings (client_id, category_id, title, status, has_album, amendment_rounds, due_date, due_time, notes, follow_up_date, delivered_date)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, case when $4 = 'delivered' then $11::date end) returning id`,
+        [d.clientId, d.categoryId, d.title, d.status, d.hasAlbum, d.amendmentRounds, d.dueDate, d.dueTime, d.notes, d.followUpDate, todayKL()],
       );
       bid = r.rows[0].id;
     } else {
       const r = await c.query(
         `update bookings set client_id=$2, category_id=$3, title=$4, status=$5, has_album=$6, amendment_rounds=$7,
-           due_date=$8, due_time=$9, notes=$10, updated_at=now() where id=$1`,
-        [bid, d.clientId, d.categoryId, d.title, d.status, d.hasAlbum, d.amendmentRounds, d.dueDate, d.dueTime, d.notes],
+           due_date=$8, due_time=$9, notes=$10, follow_up_date=$11,
+           delivered_date = case when $5 = 'delivered' and delivered_date is null then $12::date else delivered_date end,
+           updated_at=now() where id=$1`,
+        [bid, d.clientId, d.categoryId, d.title, d.status, d.hasAlbum, d.amendmentRounds, d.dueDate, d.dueTime, d.notes, d.followUpDate, todayKL()],
       );
       if (!r.rowCount) throw new DocError("Booking not found.");
       await c.query("delete from booking_events where booking_id = $1", [bid]);
@@ -245,4 +273,54 @@ export async function toggleChecklistStep(bookingId: number, key: string, value:
 /** Documents are kept (booking_id set to null by the FK). */
 export async function deleteBooking(bookingId: number): Promise<void> {
   await query("delete from bookings where id = $1", [bookingId]);
+}
+
+/* --------------------------- delivery & album --------------------------- */
+
+const deliverySchema = z.object({
+  deliveredDate: optDate,
+  galleryUrl: z.string().trim().max(500).default(""),
+  albumStatus: z.enum(ALBUM_STATUSES),
+  albumNotes: z.string().trim().max(2000).default(""),
+});
+
+/** Gallery links must be web links (the card makes them tappable); a bare "gallery.example/x" gets https://. */
+export function normaliseGalleryUrl(raw: string): string {
+  const v = raw.trim();
+  if (!v) return "";
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(v) && !/^[^/\s]+:\d+(\/|$)/.test(v) ? v : `https://${v}`;
+  try {
+    const u = new URL(withScheme);
+    if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error();
+    return u.toString();
+  } catch {
+    throw new DocError("Enter the gallery link as a web address, like https://pic-time.com/your-gallery.");
+  }
+}
+
+export async function saveDelivery(bookingId: number, raw: unknown): Promise<void> {
+  const r = deliverySchema.safeParse(raw);
+  if (!r.success) throw new DocError(friendlyIssue(r.error.issues[0]));
+  const d = r.data;
+  const url = normaliseGalleryUrl(d.galleryUrl);
+  const res = await query(
+    "update bookings set delivered_date=$2, gallery_url=$3, album_status=$4, album_notes=$5, updated_at=now() where id=$1 returning id",
+    [bookingId, d.deliveredDate, url, d.albumStatus, d.albumNotes],
+  );
+  if (!res.length) throw new DocError("Booking not found.");
+}
+
+export async function setAlbumStatus(bookingId: number, status: string): Promise<void> {
+  if (!(ALBUM_STATUSES as readonly string[]).includes(status)) throw new DocError("Unknown album status.");
+  const res = await query("update bookings set album_status=$2, updated_at=now() where id=$1 returning id", [bookingId, status]);
+  if (!res.length) throw new DocError("Booking not found.");
+}
+
+/** Quick "Mark delivered": status -> delivered, delivered date -> today (kept if already set). */
+export async function markDelivered(bookingId: number): Promise<void> {
+  const res = await query(
+    "update bookings set status='delivered', delivered_date=coalesce(delivered_date, $2::date), updated_at=now() where id=$1 and status <> 'cancelled' returning id",
+    [bookingId, todayKL()],
+  );
+  if (!res.length) throw new DocError("Booking not found or already cancelled.");
 }

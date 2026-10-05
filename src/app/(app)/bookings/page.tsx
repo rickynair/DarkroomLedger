@@ -7,6 +7,7 @@ import { addMonths, currentYm, isYm, monthLabel } from "@/lib/earnings";
 import { todayKL } from "@/lib/dates";
 import { rm } from "@/lib/money";
 import { fmtDate } from "../invoices/ui";
+import { ALBUM_LABELS } from "@/lib/album";
 
 type SP = { tab?: string; q?: string; status?: string; category?: string; filter?: string; ym?: string; saved?: string; deleted?: string };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -57,6 +58,10 @@ function BookingRow({ b }: { b: BookingListRow }) {
           <span>{b.nextEventDate ? fmtDate(b.nextEventDate) : "No date"}</span>
           <span className={b.progress.complete ? "text-ok" : ""} data-testid={`booking-card-progress-${b.id}`}>{b.progress.label}</span>
           {b.balance > 0 && <span className="text-amber font-semibold">{rm(b.balance)} to collect</span>}
+          {b.deliveryOverdue ? <span className="badge badge-overdue" data-testid={`booking-card-delivery-${b.id}`}>Delivery overdue</span>
+            : b.awaitingDelivery ? <span className="badge badge-sent" data-testid={`booking-card-delivery-${b.id}`}>Due {fmtDate(b.dueDate)}</span> : null}
+          {b.followUpDue && <span className="badge badge-overdue" data-testid={`booking-card-followup-${b.id}`}>Follow up</span>}
+          {b.hasAlbum && b.albumStatus !== "none" && b.status !== "closed" && <span className="badge" data-testid={`booking-card-album-${b.id}`}>Album: {ALBUM_LABELS[b.albumStatus]}</span>}
         </div>
       </Link>
     </li>

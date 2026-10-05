@@ -6,7 +6,7 @@ import { saveBookingAction } from "./actions";
 type Ev = { k: number; label: string; eventDate: string; startTime: string; endTime: string; venue: string; crew: string; notes: string };
 export type BookingInitial = {
   clientId: number | null; categoryId: number | null; title: string; status: string; hasAlbum: boolean;
-  amendmentRounds: string; dueDate: string; dueTime: "" | "AM" | "PM"; notes: string; events: Omit<Ev, "k">[];
+  amendmentRounds: string; dueDate: string; dueTime: "" | "AM" | "PM"; notes: string; followUpDate?: string; events: Omit<Ev, "k">[];
 };
 const STATUSES = ["enquiry", "confirmed", "shot", "editing", "delivered", "closed", "cancelled"];
 
@@ -24,11 +24,12 @@ export function BookingForm({
   const [dueDate, setDueDate] = useState(initial.dueDate);
   const [dueTime, setDueTime] = useState(initial.dueTime);
   const [notes, setNotes] = useState(initial.notes);
+  const [followUp, setFollowUp] = useState(initial.followUpDate ?? "");
   const [events, setEvents] = useState<Ev[]>(() => initial.events.map((e, i) => ({ ...e, k: i })));
   const up = (k: number, p: Partial<Ev>) => setEvents((c) => c.map((e) => (e.k === k ? { ...e, ...p } : e)));
 
   const payload = JSON.stringify({
-    clientId, categoryId, title, status, hasAlbum, amendmentRounds: rounds, dueDate, dueTime, notes,
+    clientId, categoryId, title, status, hasAlbum, amendmentRounds: rounds, dueDate, dueTime, notes, followUpDate: status === "enquiry" ? followUp : "",
     events: events.filter((e) => e.eventDate || e.label || e.venue || e.crew || e.notes).map((e) => ({
       label: e.label, eventDate: e.eventDate, startTime: e.startTime, endTime: e.endTime, venue: e.venue, crew: e.crew, notes: e.notes,
     })),
@@ -71,6 +72,12 @@ export function BookingForm({
             Includes an album
           </label>
         </div>
+        {status === "enquiry" && (
+          <div>
+            <label htmlFor="booking-follow-up" className="label">Follow up on</label>
+            <input id="booking-follow-up" data-testid="booking-follow-up" type="date" className="input" value={followUp} onChange={(e) => setFollowUp(e.target.value)} />
+          </div>
+        )}
         {hasAlbum && (
           <div>
             <label htmlFor="booking-rounds" className="label">Amendment rounds</label>
