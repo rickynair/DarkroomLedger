@@ -3,11 +3,12 @@ import { requireSession } from "@/lib/auth";
 import { rm } from "@/lib/money";
 import { todayKL } from "@/lib/dates";
 import {
-  addMonths, currentYm, isYm, monthLabel, pctChange, receivedByMonth, receivedBySource, stillToCollect, MONTHS_SHORT, type Month,
+  addMonths, currentYm, isYm, monthLabel, pctChange, profitByMonth, receivedByMonth, receivedBySource, stillToCollect, stillToPay, MONTHS_SHORT, type Month,
 } from "@/lib/earnings";
 import { EarningsChart } from "./EarningsChart";
+import { ProfitSection } from "./ProfitSection";
 
-type SP = Promise<{ view?: string; m?: string; y?: string }>;
+type SP = Promise<{ view?: string; m?: string; y?: string; mode?: string }>;
 
 const Trend = ({ now, before, vs, partial }: { now: number; before: number; vs: string; partial?: boolean }) => {
   if (partial) return <span className="text-xs text-muted" data-testid="earnings-trend">Month in progress · {rm(before)} in {vs}</span>;
@@ -42,11 +43,34 @@ export default async function EarningsPage({ searchParams }: { searchParams: SP 
   const view = sp.view === "year" ? "year" : "month";
   const nowYm = currentYm();
   const collect = await stillToCollect();
+  const profit = sp.mode === "profit";
+  const mq = profit ? "&mode=profit" : "";
+  const sumOf = (r: { total: number; costs: number; expenses: number; profit: number }[]) => ({
+    received: r.reduce((s, m) => s + m.total, 0), costs: r.reduce((s, m) => s + m.costs, 0),
+    expenses: r.reduce((s, m) => s + m.expenses, 0), profit: r.reduce((s, m) => s + m.profit, 0),
+  });
+  const modes = (
+    <div role="tablist" aria-label="What to show" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface2 border border-line">
+      {([["received", "Received"], ["profit", "Profit"]] as const).map(([k, label]) => (
+        <Link key={k} role="tab" aria-selected={(k === "profit") === profit} href={`/earnings?view=${view}${sp.m && view === "month" ? `&m=${sp.m}` : ""}${sp.y && view === "year" ? `&y=${sp.y}` : ""}${k === "profit" ? "&mode=profit" : ""}`}
+          data-testid={`earnings-mode-${k}`}
+          className={`min-h-11 grid place-items-center rounded-lg text-sm font-semibold ${(k === "profit") === profit ? "bg-accent-solid text-[color:var(--on-accent)]" : "text-muted"}`}>
+          {label}
+        </Link>
+      ))}
+    </div>
+  );
+  const more = (
+    <section className="card grid gap-1" aria-label="More">
+      <Link href="/earnings/expenses" className="min-h-11 inline-flex items-center text-sm hover:underline underline-offset-2" data-testid="earnings-link-expenses">Expenses (gear, travel, software…)</Link>
+      <Link href="/settings#accountant" className="min-h-11 inline-flex items-center text-sm hover:underline underline-offset-2" data-testid="earnings-link-accountant">For your accountant (CSV downloads)</Link>
+    </section>
+  );
 
   const tabs = (
     <div role="tablist" aria-label="Period" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface2 border border-line">
       {(["month", "year"] as const).map((v) => (
-        <Link key={v} role="tab" aria-selected={view === v} href={`/earnings?view=${v}`} data-testid={`earnings-tab-${v}`}
+        <Link key={v} role="tab" aria-selected={view === v} href={`/earnings?view=${v}${mq}`} data-testid={`earnings-tab-${v}`}
           className={`min-h-11 grid place-items-center rounded-lg text-sm font-semibold ${view === v ? "bg-accent-solid text-[color:var(--on-accent)]" : "text-muted"}`}>
           {v === "month" ? "Month" : "Year"}
         </Link>
@@ -68,6 +92,8 @@ export default async function EarningsPage({ searchParams }: { searchParams: SP 
   if (view === "month") {
     const ym = isYm(sp.m) ? sp.m : nowYm;
     const rows = await receivedByMonth(addMonths(ym, -6), ym);
+    const pRows = profit ? await profitByMonth(addMonths(ym, -6), ym) : [];
+    const toPay = profit ? await stillToPay() : { total: 0, count: 0 };
     const cur = rows[rows.length - 1];
     const prev = rows[rows.length - 2];
     const prevYm = addMonths(ym, -1);
@@ -76,10 +102,11 @@ export default async function EarningsPage({ searchParams }: { searchParams: SP 
       <div className="grid gap-4 min-w-0">
         <h1 className="page-title">Earnings</h1>
         {tabs}
+        {modes}
         <div className="flex items-center justify-between gap-2">
-          <Link href={`/earnings?view=month&m=${prevYm}`} aria-label="Previous month" className="btn btn-ghost min-w-11 !px-3" data-testid="earnings-prev">‹</Link>
+          <Link href={`/earnings?view=month&m=${prevYm}${mq}`} aria-label="Previous month" className="btn btn-ghost min-w-11 !px-3" data-testid="earnings-prev">‹</Link>
           <h2 className="font-semibold" data-testid="earnings-period">{monthLabel(ym, true)}</h2>
-          {ym < nowYm ? <Link href={`/earnings?view=month&m=${nextYm}`} aria-label="Next month" className="btn btn-ghost min-w-11 !px-3" data-testid="earnings-next">›</Link> : <span className="min-w-11" />}
+          {ym < nowYm ? <Link href={`/earnings?view=month&m=${nextYm}${mq}`} aria-label="Next month" className="btn btn-ghost min-w-11 !px-3" data-testid="earnings-next">›</Link> : <span className="min-w-11" />}
         </div>
         <section className="card grid gap-1" aria-label="Received">
           <div className="label !mb-0">Received</div>
@@ -88,8 +115,10 @@ export default async function EarningsPage({ searchParams }: { searchParams: SP 
         </section>
         <section className="card"><EarningsChart key={ym} caption={`Money received, last 7 months to ${monthLabel(ym)}`} selected={ym}
           bars={rows.map((r) => ({ key: r.ym, label: monthLabel(r.ym), mine: r.mine, freelance: r.freelance }))} /></section>
+        {profit && <ProfitSection rows={pRows} totals={sumOf(pRows.slice(-1))} selected={ym} periodLabel={monthLabel(ym, true)} caption={`Profit, last 7 months to ${monthLabel(ym)}`} toPay={toPay} />}
         {ym === nowYm && toCollect}
         <Table rows={rows} label={(r) => monthLabel(r.ym)} />
+        {more}
       </div>
     );
   }
@@ -97,6 +126,8 @@ export default async function EarningsPage({ searchParams }: { searchParams: SP 
   const thisYear = Number(todayKL().slice(0, 4));
   const y = Number(sp.y) >= 2000 && Number(sp.y) <= thisYear ? Number(sp.y) : thisYear;
   const [two, sources] = await Promise.all([receivedByMonth(`${y - 1}-01`, `${y}-12`), receivedBySource(y)]);
+  const pRows = profit ? await profitByMonth(`${y}-01`, `${y}-12`) : [];
+  const toPay = profit ? await stillToPay() : { total: 0, count: 0 };
   const lastYr = two.slice(0, 12);
   const rows = two.slice(12);
   const cutoff = y === thisYear ? Number(nowYm.slice(5)) : 12;
@@ -109,10 +140,11 @@ export default async function EarningsPage({ searchParams }: { searchParams: SP 
     <div className="grid gap-4 min-w-0">
       <h1 className="page-title">Earnings</h1>
       {tabs}
+      {modes}
       <div className="flex items-center justify-between gap-2">
-        <Link href={`/earnings?view=year&y=${y - 1}`} aria-label="Previous year" className="btn btn-ghost min-w-11 !px-3" data-testid="earnings-prev">‹</Link>
+        <Link href={`/earnings?view=year&y=${y - 1}${mq}`} aria-label="Previous year" className="btn btn-ghost min-w-11 !px-3" data-testid="earnings-prev">‹</Link>
         <h2 className="font-semibold" data-testid="earnings-period">{y}</h2>
-        {y < thisYear ? <Link href={`/earnings?view=year&y=${y + 1}`} aria-label="Next year" className="btn btn-ghost min-w-11 !px-3" data-testid="earnings-next">›</Link> : <span className="min-w-11" />}
+        {y < thisYear ? <Link href={`/earnings?view=year&y=${y + 1}${mq}`} aria-label="Next year" className="btn btn-ghost min-w-11 !px-3" data-testid="earnings-next">›</Link> : <span className="min-w-11" />}
       </div>
       <section className="card grid gap-1" aria-label="Received">
         <div className="label !mb-0">Received in {y}</div>
@@ -121,6 +153,7 @@ export default async function EarningsPage({ searchParams }: { searchParams: SP 
       </section>
       <section className="card"><EarningsChart key={y} caption={`Money received each month of ${y}`} selected={rows.findLast((r) => r.total > 0)?.ym ?? rows[0].ym}
         bars={rows.map((r) => ({ key: r.ym, label: monthLabel(r.ym), mine: r.mine, freelance: r.freelance }))} /></section>
+      {profit && <ProfitSection rows={pRows} totals={sumOf(pRows)} periodLabel={String(y)} caption={`Profit each month of ${y}`} toPay={toPay} />}
       {top.length > 0 && (
         <section className="card grid gap-3" aria-label="Top sources" data-testid="earnings-sources">
           <h2 className="font-semibold">Where it came from</h2>
@@ -136,6 +169,7 @@ export default async function EarningsPage({ searchParams }: { searchParams: SP 
       )}
       {y === thisYear && toCollect}
       <Table rows={rows} label={(r) => monthLabel(r.ym)} />
+      {more}
     </div>
   );
 }

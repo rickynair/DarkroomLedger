@@ -9,6 +9,8 @@ import { PasswordForm } from "./PasswordForm";
 import { LogoutAllButton } from "./LogoutAllButton";
 import { NumberingForm } from "./NumberingForm";
 import { query } from "@/lib/db";
+import { BackupExtras } from "./BackupExtras";
+import { AccountantCard } from "./AccountantCard";
 
 export default async function SettingsPage() {
   const session = await requireSession();
@@ -57,8 +59,11 @@ export default async function SettingsPage() {
         <h2 id="set-more" className="font-semibold">Documents &amp; data</h2>
         <Link href="/catalog/terms" className="btn btn-ghost justify-start" data-testid="settings-terms">Edit terms &amp; conditions</Link>
         <a href="/settings/backup" className="btn btn-ghost justify-start" data-testid="settings-backup" download>Download my data (backup)</a>
-        <p className="text-xs text-muted">The backup is a JSON file with your clients, documents, bookings and freelance jobs. It does not include passwords.</p>
+        <p className="text-xs text-muted">The backup is a JSON file with all your business data: clients, documents, payments, bookings, costs, expenses and freelance jobs. It does not include passwords.</p>
+        <BackupExtras />
       </section>
+
+      <AccountantCard />
     </div>
   );
 }

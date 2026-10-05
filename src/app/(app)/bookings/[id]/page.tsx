@@ -9,6 +9,7 @@ import { StatusBadge, fmtDate } from "../../invoices/ui";
 import { deleteBookingAction } from "../actions";
 import { Checklist } from "./Checklist";
 import CostsSection from "./CostsSection";
+import BookingProfit from "./BookingProfit";
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -83,6 +84,8 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
       </section>
 
       <Checklist bookingId={b.id} hasAlbum={b.hasAlbum} checklist={b.checklist} suggestInvoiceSent={sentInvoice} />
+
+      <BookingProfit bookingId={b.id} invoiced={fin.invoiced} received={fin.paid} />
 
       <div data-testid="booking-costs-slot">
         <CostsSection bookingId={b.id} />
