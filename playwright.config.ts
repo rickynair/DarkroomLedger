@@ -15,12 +15,12 @@ function findChromium(): string | undefined {
 const executablePath = process.env.PW_CHROMIUM || findChromium();
 const launchOptions = executablePath ? { executablePath, args: ["--no-sandbox"] } : {};
 
-const PORT = 3100;
+const PORT = Number(process.env.E2E_PORT ?? 3100);
 // E2E_MODE=build uses a production build; default is dev (robust against half-built pages elsewhere).
 const server =
   process.env.E2E_MODE === "build"
-    ? `NEXT_DIST_DIR=.next-e2e npx next build && NEXT_DIST_DIR=.next-e2e npx next start -p ${PORT}`
-    : `NEXT_DIST_DIR=.next-e2e npx next dev -p ${PORT}`;
+    ? `NEXT_DIST_DIR=.next-e2e-${PORT} npx next build && NEXT_DIST_DIR=.next-e2e-${PORT} npx next start -p ${PORT}`
+    : `NEXT_DIST_DIR=.next-e2e-${PORT} npx next dev -p ${PORT}`;
 
 export default defineConfig({
   testDir: "e2e",

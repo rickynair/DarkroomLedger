@@ -94,7 +94,7 @@ test("validation error keeps what the user typed", async ({ page }) => {
 // ---------------------------------------------------------------------------------------------------------------------------
 // Settings hub: account, password, logout, terms link, backup
 // ---------------------------------------------------------------------------------------------------------------------------
-const BASE = "http://localhost:3100";
+const BASE = `http://localhost:${process.env.E2E_PORT ?? 3100}`;
 const NEW_PW = "changed-5678-Xy";
 
 async function signIn(browser: Browser, password: string) {

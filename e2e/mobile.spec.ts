@@ -22,7 +22,7 @@ test.describe("mobile 390px", () => {
   test("login page has no overflow", async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: { cookies: [], origins: [] } });
     const page = await ctx.newPage();
-    await page.goto("http://localhost:3100/login");
+    await page.goto(`http://localhost:${process.env.E2E_PORT ?? 3100}/login`);
     await expect(page.getByRole("heading", { name: "Darkroom Ledger" })).toBeVisible();
     const o = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(o).toBeLessThanOrEqual(0);
@@ -159,7 +159,7 @@ test.describe("mobile 390px core flows", () => {
     await expect(bottom.getByText("More", { exact: true })).toHaveCount(0);
     await expect(bottom.locator("svg")).toHaveCount(5);
     await expect(bottom.getByRole("link")).toHaveText(["Home", "Bookings", "Earnings", "Invoices", "Clients"]);
-    for (const [label, url] of [["Bookings", /\/bookings$/], ["Earnings", /\/earnings$/], ["Clients", /\/clients$/], ["Invoices", /\/invoices$/], ["Home", /localhost:3100\/$/]] as const) {
+    for (const [label, url] of [["Bookings", /\/bookings$/], ["Earnings", /\/earnings$/], ["Clients", /\/clients$/], ["Invoices", /\/invoices$/], ["Home", new RegExp(`localhost:${process.env.E2E_PORT ?? 3100}/$`)]] as const) {
       await bottom.getByRole("link", { name: label }).click();
       await expect(page).toHaveURL(url);
       await hideDev();

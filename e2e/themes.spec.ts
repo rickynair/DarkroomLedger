@@ -7,7 +7,7 @@ import { THEMES } from "../src/lib/themes";
 // The theme lives on the account (users.theme) so it follows the owner to every device. These tests change it, then put it back.
 test.describe.configure({ mode: "serial" });
 
-const BASE = "http://localhost:3100";
+const BASE = `http://localhost:${process.env.E2E_PORT ?? 3100}`;
 const dbTheme = async () => (await sql<{ theme: string }>("select theme from users where email = $1", [OWNER.email]))[0].theme;
 const html = (p: Page) => p.locator("html");
 const overflow = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

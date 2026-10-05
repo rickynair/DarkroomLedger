@@ -8,7 +8,7 @@ const gear = (p: Page) => p.getByTestId("settings-gear");
 const ask = (p: Page) => p.getByTestId("assistant-open");
 
 const TABS = ["Home", "Bookings", "Earnings", "Invoices", "Clients"];
-const TAB_URLS = [/localhost:3100\/$/, /\/bookings$/, /\/earnings$/, /\/invoices$/, /\/clients$/];
+const TAB_URLS = [new RegExp(`localhost:${process.env.E2E_PORT ?? 3100}/$`), /\/bookings$/, /\/earnings$/, /\/invoices$/, /\/clients$/];
 const APP_PAGES = ["/", "/bookings", "/bookings?tab=freelance", "/bookings/new", "/earnings", "/earnings?view=year", "/invoices", "/quotes", "/clients", "/catalog", "/gigs/new", "/settings"];
 
 test.describe("mobile bottom bar (390px)", () => {
