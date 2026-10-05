@@ -177,7 +177,7 @@ test("add-on invoice: chips from catalog, linked, combined 1500 + 200", async ({
 
     await page.getByTestId("addon-open").click();
     await expect(page.getByTestId("addon-chip").filter({ hasText: ADDON })).toBeVisible();
-    await expect(page.getByTestId("addon-chip").filter({ hasText: "Travel" })).toBeVisible();
+    await expect(page.getByTestId("addon-chip").filter({ hasText: "Travel" }).first()).toBeVisible();
     await page.getByTestId("addon-chip").filter({ hasText: ADDON }).click();
     await expect(page.getByTestId("addon-description")).toHaveValue(ADDON);
     await expect(page.getByTestId("addon-rate")).toHaveValue("100");
