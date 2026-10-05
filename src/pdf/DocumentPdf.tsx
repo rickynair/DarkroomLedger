@@ -14,7 +14,6 @@ const s = StyleSheet.create({
   page: { paddingTop: 36, paddingBottom: 56, paddingHorizontal: 40, fontSize: 9.5, fontFamily: REG, color: INK, backgroundColor: "#ffffff" },
   row: { flexDirection: "row" },
   head: { flexDirection: "row", justifyContent: "space-between", marginBottom: 18 },
-  logo: { width: 56, height: 56, objectFit: "contain", marginRight: 12 },
   bizName: { fontSize: 14, fontFamily: BOLD },
   small: { fontSize: 8.5, color: MUTED, lineHeight: 1.4 },
   title: { fontSize: 22, fontFamily: BOLD, color: ACCENT, textAlign: "right", letterSpacing: 1 },
@@ -62,12 +61,12 @@ export function DocumentPdf({ doc, biz }: { doc: PdfDocument; biz: PdfBusiness }
     <Document title={`${doc.number}`} author={biz.name || undefined} creator="Darkroom Ledger">
       <Page size="A4" style={s.page}>
         <View style={s.head}>
-          <View style={[s.row, { flex: 1, paddingRight: 16 }]}>
+          <View style={{ flex: 1, paddingRight: 16 }}>
             {logoOk && (
               // eslint-disable-next-line jsx-a11y/alt-text
-              <Image src={biz.logo_data!} style={s.logo} />
+              <Image src={biz.logo_data!} style={{ width: biz.logo_w ?? 56, height: biz.logo_h ?? 56, marginBottom: 8 }} />
             )}
-            <View style={{ flex: 1 }}>
+            <View>
               <Text style={s.bizName}>{biz.name || "Your Business"}</Text>
               {!!biz.registration_no?.trim() && <Text style={s.small}>SSM: {biz.registration_no.trim()}</Text>}
               {!!biz.address && <Text style={s.small}>{biz.address}</Text>}

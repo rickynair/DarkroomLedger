@@ -6,6 +6,9 @@ export type PdfBusiness = {
   phone: string;
   email: string;
   logo_data: string | null;
+  /** Logo size in PDF points (fitted into a 170x48 box, aspect ratio kept). Set by getBusiness(). */
+  logo_w?: number;
+  logo_h?: number;
   bank_name: string;
   bank_account_name: string;
   bank_account_no: string;

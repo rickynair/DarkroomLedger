@@ -70,6 +70,18 @@ test("detail page PDF link points to the PDF", async ({ page }) => {
   await expect(page.getByTestId("doc-pdf")).toHaveAttribute("href", `/api/documents/${inv.id}/pdf`);
 });
 
+test("PDF links never trap the user: View opens in a new tab, Download is an attachment", async ({ page }) => {
+  await page.goto(`/invoices/${inv.id}`);
+  const view = page.getByTestId("doc-pdf");
+  await expect(view).toHaveAttribute("target", "_blank");
+  await expect(view).toHaveAttribute("rel", /noopener/);
+  const dl = page.getByTestId("doc-pdf-download");
+  await expect(dl).toHaveAttribute("href", `/api/documents/${inv.id}/pdf?download=1`);
+  await expect(dl).toHaveAttribute("download", "");
+  const r = await page.request.get((await dl.getAttribute("href"))!);
+  expect(r.headers()["content-disposition"]).toContain("attachment");
+});
+
 test("?stage= works; bad stage 404", async ({ page }) => {
   const r = await page.request.get(`/api/documents/${inv.id}/pdf?stage=${stageId}`);
   expect(r.status()).toBe(200);

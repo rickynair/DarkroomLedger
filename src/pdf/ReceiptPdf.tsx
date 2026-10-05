@@ -48,12 +48,12 @@ export function ReceiptPdf({ r, biz }: { r: PdfReceipt; biz: PdfBusiness }) {
     <Document title={r.receipt_no} author={biz.name || undefined} creator="Darkroom Ledger">
       <Page size="A4" style={s.page}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 18 }}>
-          <View style={[s.row, { flex: 1, paddingRight: 16 }]}>
+          <View style={{ flex: 1, paddingRight: 16 }}>
             {logoOk && (
               // eslint-disable-next-line jsx-a11y/alt-text
-              <Image src={biz.logo_data!} style={{ width: 56, height: 56, objectFit: "contain", marginRight: 12 }} />
+              <Image src={biz.logo_data!} style={{ width: biz.logo_w ?? 56, height: biz.logo_h ?? 56, marginBottom: 8 }} />
             )}
-            <View style={{ flex: 1 }}>
+            <View>
               <Text style={{ fontSize: 14, fontFamily: BOLD }}>{biz.name || "Your Business"}</Text>
               {!!biz.registration_no?.trim() && <Text style={s.small}>SSM: {biz.registration_no.trim()}</Text>}
               {!!biz.address && <Text style={s.small}>{biz.address}</Text>}
