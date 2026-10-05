@@ -17,6 +17,13 @@ export default async function EditQuotePage({ params }: { params: Promise<{ id: 
         <Link href={`/quotes/${doc.id}`} className="btn btn-ghost">Back to quote</Link>
       </div>
     );
+  if (doc.storedStatus === "void")
+    return (
+      <div className="card max-w-xl grid gap-3">
+        <p>This quote has been voided and can no longer be edited.</p>
+        <Link href={`/quotes/${doc.id}`} className="btn btn-ghost">Back to quote</Link>
+      </div>
+    );
   const data = await loadFormData(doc.categoryId);
   return (
     <div className="grid gap-4 max-w-3xl">

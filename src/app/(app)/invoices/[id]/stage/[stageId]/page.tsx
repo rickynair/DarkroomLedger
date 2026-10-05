@@ -12,6 +12,7 @@ export default async function StageInvoicePage({ params }: { params: Promise<{ i
   const doc = await getDocument(Number(id));
   const stage = doc?.stages.find((s) => s.id === Number(stageId));
   if (!doc || doc.docType !== "invoice" || !stage) notFound();
+  if (doc.storedStatus === "void") notFound();
   return (
     <div className="grid gap-4 max-w-xl">
       <h1 className="page-title">{doc.number} · {stage.label}</h1>

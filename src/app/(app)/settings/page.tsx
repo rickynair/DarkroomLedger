@@ -52,6 +52,7 @@ export default async function SettingsPage() {
       <section className="card grid gap-3" aria-labelledby="set-more">
         <h2 id="set-more" className="font-semibold">Documents &amp; data</h2>
         <Link href="/catalog/terms" className="btn btn-ghost justify-start" data-testid="settings-terms">Edit terms &amp; conditions</Link>
+        <Link href="/settings/activity" className="btn btn-ghost justify-start" data-testid="settings-activity">Activity log</Link>
         <a href="/settings/backup" className="btn btn-ghost justify-start" data-testid="settings-backup" download>Download my data (backup)</a>
         <p className="text-xs text-muted">The backup is a JSON file with your clients, documents, bookings and freelance jobs. It does not include passwords.</p>
       </section>

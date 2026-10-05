@@ -40,6 +40,14 @@ export type PdfDocument = {
   payments: { paid_date: string; amount: number; method: string; note: string }[];
   paid: number;
   balance: number;
+  /** Credits / adjustments (amount = credited amount). */
+  adjustments?: { date: string; reason: string; amount: number }[];
+  credited?: number;
+  is_void?: boolean;
+  void_reason?: string | null;
+  /** "INV-0001" when this invoice revises / is an add-on to another. */
+  revises_number?: string | null;
+  parent_number?: string | null;
   /** When set, render a single-stage invoice for this stage id. */
   stageId?: number | null;
 };

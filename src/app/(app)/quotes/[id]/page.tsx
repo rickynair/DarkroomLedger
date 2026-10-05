@@ -9,6 +9,7 @@ import { ActionButton } from "../../invoices/ActionButton";
 import { DocBody, StatusBadge, fmtDate } from "../../invoices/ui";
 import { deleteDocumentAction, markSentAction } from "../../invoices/actions";
 import { convertQuoteAction, setQuoteStatusAction } from "../actions";
+import { VoidPanel } from "../../invoices/LifecycleForms";
 
 export default async function QuotePage({ params }: { params: Promise<{ id: string }> }) {
   await requireSession();
@@ -16,7 +17,9 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   const doc = await getDocument(Number(id));
   if (!doc || doc.docType !== "quote") notFound();
   const s = doc.storedStatus;
-  const converted = s === "converted";
+  const isVoid = s === "void";
+  const converted = s === "converted" || isVoid;
+  const canVoid = s === "sent" || s === "accepted" || s === "declined";
   return (
     <div className="grid gap-4 max-w-3xl">
       <BusinessHeader />
@@ -30,6 +33,12 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
         </div>
         <StatusBadge status={doc.status} />
       </div>
+      {isVoid && (
+        <div role="status" className="card border-bad text-sm" data-testid="void-banner">
+          <p className="font-semibold">This quote is void.</p>
+          <p className="text-muted">Reason: <span data-testid="void-reason-text">{doc.voidReason}</span></p>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2 items-start">
         {!converted && <Link href={`/quotes/${doc.id}/edit`} data-testid="doc-edit" className="btn btn-ghost">Edit</Link>}
         {s === "draft" && <ActionButton action={markSentAction.bind(null, doc.id)} label="Mark as sent" testid="doc-mark-sent" className="btn btn-ghost" />}
@@ -47,6 +56,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
         {!converted && <ActionButton action={deleteDocumentAction.bind(null, doc.id)} label="Delete" testid="doc-delete" className="btn btn-danger" confirmText="Delete this quote?" />}
       </div>
       <DocBody doc={doc} />
+      {canVoid && <VoidPanel docId={doc.id} kind="quote" />}
     </div>
   );
 }

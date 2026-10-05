@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth";
 import {
-  DocError, deleteDocument, deletePayment, issueStage, markSent, recordPayment, saveDocument, type DocType,
+  DocError, addAdjustment, createAddOn, createRevision, deleteDocument, deletePayment, issueStage, markSent,
+  recordPayment, restorePayment, saveDocument, voidDocument, type DocType,
 } from "@/lib/documents";
 
 export type ActionState = { error?: string; ok?: string } | null;
@@ -55,11 +56,62 @@ export async function recordPaymentAction(docId: number, _prev: ActionState, fd:
   return { ok: "Payment recorded." };
 }
 
-export async function deletePaymentAction(docId: number, paymentId: number): Promise<ActionState> {
+export async function deletePaymentAction(docId: number, paymentId: number, _prev: ActionState, fd: FormData): Promise<ActionState> {
   await requireSession();
-  await deletePayment(docId, paymentId);
-  revalidatePath(`/invoices/${docId}`);
+  try { await deletePayment(docId, paymentId, String(fd.get("reason") ?? "")); } catch (e) { return fail(e); }
+  revalidatePath(`/invoices/${docId}`); revalidatePath("/invoices");
   return { ok: "Payment removed." };
+}
+
+export async function restorePaymentAction(docId: number, paymentId: number): Promise<ActionState> {
+  await requireSession();
+  try { await restorePayment(docId, paymentId); } catch (e) { return fail(e); }
+  revalidatePath(`/invoices/${docId}`); revalidatePath("/invoices");
+  return { ok: "Payment restored." };
+}
+
+export async function voidDocumentAction(id: number, _prev: ActionState, fd: FormData): Promise<ActionState> {
+  await requireSession();
+  try { await voidDocument(id, fd.get("reason")); } catch (e) { return fail(e); }
+  revalidatePath("/invoices"); revalidatePath("/quotes"); revalidatePath(`/invoices/${id}`); revalidatePath(`/quotes/${id}`);
+  return { ok: "Document voided." };
+}
+
+/** Send a revised invoice: also voids the original and (optionally) moves its payments over. */
+export async function sendRevisionAction(id: number, _prev: ActionState, fd: FormData): Promise<ActionState> {
+  await requireSession();
+  try { await markSent(id, { transferPayments: fd.get("transfer") === "on" }); } catch (e) { return fail(e); }
+  revalidatePath("/invoices"); revalidatePath(`/invoices/${id}`);
+  return { ok: "Marked as sent. The original invoice has been voided." };
+}
+
+export async function createRevisionAction(id: number): Promise<ActionState> {
+  await requireSession();
+  let newId: number;
+  try { newId = await createRevision(id); } catch (e) { return fail(e); }
+  revalidatePath("/invoices");
+  redirect(`/invoices/${newId}`);
+}
+
+export async function createAddOnAction(parentId: number, _prev: ActionState, fd: FormData): Promise<ActionState> {
+  await requireSession();
+  let newId: number;
+  try {
+    newId = await createAddOn(parentId, {
+      description: String(fd.get("description") ?? ""), qty: String(fd.get("qty") ?? ""), rate: String(fd.get("rate") ?? ""),
+    });
+  } catch (e) { return fail(e); }
+  revalidatePath("/invoices"); revalidatePath(`/invoices/${parentId}`);
+  redirect(`/invoices/${newId}`);
+}
+
+export async function addAdjustmentAction(docId: number, _prev: ActionState, fd: FormData): Promise<ActionState> {
+  await requireSession();
+  try {
+    await addAdjustment(docId, { amount: String(fd.get("amount") ?? ""), reason: String(fd.get("reason") ?? ""), date: String(fd.get("date") ?? "") });
+  } catch (e) { return fail(e); }
+  revalidatePath(`/invoices/${docId}`); revalidatePath("/invoices");
+  return { ok: "Credit recorded." };
 }
 
 export async function issueStageAction(docId: number, stageId: number): Promise<ActionState> {

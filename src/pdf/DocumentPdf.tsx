@@ -56,10 +56,16 @@ export function DocumentPdf({ doc, biz }: { doc: PdfDocument; biz: PdfBusiness }
   const hasBank = !!(biz.bank_name || biz.bank_account_name || biz.bank_account_no || biz.payment_notes);
   const dueDate = stage ? stage.due_date ?? doc.due_date : doc.due_date;
   const amountDue = stage ? stage.outstanding : doc.balance;
+  const credited = doc.credited ?? 0;
 
   return (
     <Document title={`${doc.number}`} author={biz.name || undefined} creator="Darkroom Ledger">
       <Page size="A4" style={s.page}>
+        {doc.is_void && (
+          <View fixed style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center" }}>
+            <Text style={{ fontFamily: BOLD, fontSize: 140, color: ACCENT, opacity: 0.16, letterSpacing: 8, transform: "rotate(-40deg)" }}>VOID</Text>
+          </View>
+        )}
         <View style={s.head}>
           <View style={{ flex: 1, paddingRight: 16 }}>
             {logoOk && (
@@ -84,6 +90,16 @@ export function DocumentPdf({ doc, biz }: { doc: PdfDocument; biz: PdfBusiness }
           </View>
         </View>
         <View style={s.rule} />
+
+        {isInvoice && doc.parent_number && (
+          <Text style={{ fontFamily: BOLD, marginBottom: 10 }}>Additional charges for {doc.parent_number}</Text>
+        )}
+        {isInvoice && doc.revises_number && (
+          <Text style={{ fontFamily: BOLD, marginBottom: 10 }}>Revised invoice (replaces {doc.revises_number})</Text>
+        )}
+        {doc.is_void && (
+          <Text style={{ color: ACCENT, fontFamily: BOLD, marginBottom: 10 }}>VOID{doc.void_reason ? ` - ${doc.void_reason}` : ""}</Text>
+        )}
 
         {stage && (
           <View style={s.stageBanner}>
@@ -156,9 +172,10 @@ export function DocumentPdf({ doc, biz }: { doc: PdfDocument; biz: PdfBusiness }
             <View style={s.totRow}><Text>{doc.tax_label}</Text><Text>{rm(doc.totals.tax)}</Text></View>
           )}
           <View style={[s.totRow, s.grand]}><Text>Total</Text><Text>{rm(doc.totals.total)}</Text></View>
-          {isInvoice && doc.paid > 0 && (
+          {isInvoice && !doc.is_void && (doc.paid > 0 || credited > 0) && (
             <>
-              <View style={s.totRow}><Text>Payments received</Text><Text>- {rm(doc.paid)}</Text></View>
+              {credited > 0 && <View style={s.totRow}><Text>Credit / adjustment</Text><Text>- {rm(credited)}</Text></View>}
+              {doc.paid > 0 && <View style={s.totRow}><Text>Payments received</Text><Text>- {rm(doc.paid)}</Text></View>}
               <View style={[s.totRow, { fontFamily: BOLD }]}><Text>Balance due</Text><Text style={{ color: ACCENT }}>{rm(doc.balance)}</Text></View>
             </>
           )}
@@ -194,6 +211,19 @@ export function DocumentPdf({ doc, biz }: { doc: PdfDocument; biz: PdfBusiness }
           </View>
         )}
 
+        {isInvoice && !doc.is_void && (doc.adjustments?.length ?? 0) > 0 && (
+          <View style={{ marginTop: 14 }} wrap={false}>
+            <Text style={s.h2}>Credit / adjustment</Text>
+            {doc.adjustments!.map((a, i) => (
+              <View key={i} style={s.tr}>
+                <Text style={{ width: 80 }}>{fmtDate(a.date)}</Text>
+                <Text style={{ flex: 1 }}>{a.reason}</Text>
+                <Text style={[s.right, { width: 90 }]}>- {rm(a.amount)}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+
         {isInvoice && doc.payments.length > 0 && (
           <View style={{ marginTop: 14 }} wrap={false}>
             <Text style={s.h2}>Payments received</Text>
@@ -207,7 +237,7 @@ export function DocumentPdf({ doc, biz }: { doc: PdfDocument; biz: PdfBusiness }
           </View>
         )}
 
-        {isInvoice && hasBank && (
+        {isInvoice && !doc.is_void && hasBank && (
           <View style={{ marginTop: 16, padding: 8, borderWidth: 0.5, borderColor: LINE }} wrap={false}>
             <Text style={s.label}>Payment details</Text>
             {!!biz.bank_name && <Text>Bank: {biz.bank_name}</Text>}

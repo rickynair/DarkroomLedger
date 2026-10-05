@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 const TABLES = [
   "business_profile", "clients", "categories", "catalog_items", "terms", "documents", "document_events", "document_items",
   "payment_stages", "payments", "bookings", "booking_events", "vendors", "booking_costs", "freelance_gigs",
+  "document_adjustments", "audit_log",
 ];
 
 export async function GET() {
