@@ -242,8 +242,8 @@ test("logout from Settings ends the session", async ({ browser }) => {
 test.describe("backup", () => {
   const TABLES = [
     "business_profile", "clients", "categories", "catalog_items", "terms", "documents", "document_events", "document_items",
-    "payment_stages", "payments", "bookings", "booking_events", "vendors", "booking_costs", "freelance_gigs",
-  ];
+    "payment_stages", "payments", "bookings", "booking_events", "vendors", "booking_costs", "freelance_gigs", "counters", "expenses",
+  ]; // other streams may add tables: the backup discovers them, so the checks below are "at least these"
 
   test("GET /settings/backup returns a JSON attachment with every table, today's date and the owner's data", async ({ page }) => {
     const client = await createClient(page, { name: uid("BackupClient"), name2: "" });
@@ -257,7 +257,7 @@ test.describe("backup", () => {
     const j = await res.json();
     expect(j.app).toBe("Darkroom Ledger");
     expect(j.exportedOn).toBe(kl(0));
-    expect(Object.keys(j.tables).sort()).toEqual([...TABLES].sort());
+    expect(Object.keys(j.tables)).toEqual(expect.arrayContaining(TABLES));
     for (const t of TABLES) expect(Array.isArray(j.tables[t]), t).toBe(true);
     expect(j.tables.clients.some((c: { name: string }) => c.name === client.name)).toBe(true);
     const g = j.tables.freelance_gigs.find((x: { name: string }) => x.name === gigName);
@@ -280,7 +280,7 @@ test.describe("backup", () => {
     const { readFileSync } = await import("node:fs");
     const j = JSON.parse(readFileSync(path!, "utf8"));
     expect(j.app).toBe("Darkroom Ledger");
-    expect(Object.keys(j.tables)).toHaveLength(TABLES.length);
+    expect(Object.keys(j.tables).length).toBeGreaterThanOrEqual(TABLES.length);
   });
 
   test("requires login: signed-out requests get no data", async ({ browser }) => {
