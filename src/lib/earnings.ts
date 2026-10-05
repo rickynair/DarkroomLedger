@@ -93,3 +93,43 @@ export function pctChange(now: number, before: number): { pct: number; label: st
 }
 
 export const currentYm = () => todayKL().slice(0, 7);
+
+/* ------------------------------- profit view ------------------------------ */
+
+/** A booking cost counts when it is paid: on its paid date, else (older rows) its due date, else the day it was entered. */
+const COST_DATE = "coalesce(paid_date, due_date, (created_at at time zone 'Asia/Kuala_Lumpur')::date)";
+
+export type ProfitMonth = Month & { costs: number; expenses: number; profit: number };
+
+/** Profit per month = received (jobs + freelance) - booking costs paid - other expenses, for [fromYm, toYm] inclusive. */
+export async function profitByMonth(fromYm: string, toYm: string): Promise<ProfitMonth[]> {
+  const from = `${fromYm}-01`;
+  const to = `${addMonths(toYm, 1)}-01`;
+  const [months, costs, exps] = await Promise.all([
+    receivedByMonth(fromYm, toYm),
+    query<{ ym: string; s: string }>(
+      `select to_char(${COST_DATE},'YYYY-MM') ym, sum(amount)::text s from booking_costs
+       where paid and ${COST_DATE} >= $1 and ${COST_DATE} < $2 group by 1`,
+      [from, to],
+    ),
+    query<{ ym: string; s: string }>(
+      `select to_char(spent_date,'YYYY-MM') ym, sum(amount)::text s from expenses
+       where spent_date >= $1 and spent_date < $2 group by 1`,
+      [from, to],
+    ),
+  ]);
+  return months.map((m) => {
+    const c = round(Number(costs.find((r) => r.ym === m.ym)?.s ?? 0));
+    const e = round(Number(exps.find((r) => r.ym === m.ym)?.s ?? 0));
+    return { ...m, costs: c, expenses: e, profit: round(m.total - c - e) };
+  });
+}
+
+/** Booking costs not yet paid (all time), shown as "still to pay". */
+export async function stillToPay(): Promise<{ total: number; count: number }> {
+  const r = await query<{ s: string; n: string }>("select coalesce(sum(amount),0)::text s, count(*)::text n from booking_costs where not paid");
+  return { total: round(Number(r[0]?.s ?? 0)), count: Number(r[0]?.n ?? 0) };
+}
+
+/** Margin as a whole-number percent of received, or null when nothing was received. */
+export const marginPct = (profit: number, received: number) => (received > 0 ? Math.round((profit / received) * 100) : null);
