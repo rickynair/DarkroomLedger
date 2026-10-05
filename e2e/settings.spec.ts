@@ -243,6 +243,7 @@ test.describe("backup", () => {
   const TABLES = [
     "business_profile", "clients", "categories", "catalog_items", "terms", "documents", "document_events", "document_items",
     "payment_stages", "payments", "bookings", "booking_events", "vendors", "booking_costs", "freelance_gigs",
+    "document_adjustments", "audit_log",
   ];
 
   test("GET /settings/backup returns a JSON attachment with every table, today's date and the owner's data", async ({ page }) => {
