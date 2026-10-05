@@ -26,6 +26,11 @@ export async function DocList({ type, q, status }: { type: DocType; q: string; s
             className={`min-h-11 grid place-items-center rounded-lg text-sm font-semibold ${type === t ? "bg-accent-solid text-[color:var(--on-accent)]" : "text-muted"}`}>{label}</Link>
         ))}
       </div>
+      {type === "invoice" && (
+        <Link href="/reminders" data-testid="doc-reminders-link" className="text-sm text-amber underline min-h-11 inline-flex items-center justify-self-start">
+          WhatsApp reminders &rsaquo;
+        </Link>
+      )}
       <form role="search" className="flex gap-2">
         {status && <input type="hidden" name="status" value={status} />}
         <label htmlFor="doc-search" className="sr-only">Search</label>

@@ -13,6 +13,10 @@ export type PdfBusiness = {
   bank_account_name: string;
   bank_account_no: string;
   payment_notes: string;
+  duitnow_id?: string;
+  /** Plain RGBA PNG data URL (set by getBusiness()), drawn square at ~90pt. */
+  duitnow_qr_data?: string | null;
+  payment_reference_prefix?: string;
 };
 
 export type PdfDocument = {

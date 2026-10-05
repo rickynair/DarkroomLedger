@@ -53,6 +53,17 @@ export default async function Home() {
         )}
       </section>
 
+      <Link href="/reminders" data-testid="home-nudge" className="card flex items-center justify-between gap-3 min-h-14 hover:bg-surface2">
+        <span className="grid">
+          <span className="font-semibold">Needs a nudge</span>
+          <span className="text-xs text-muted">{s.nudges ? `${plural(s.nudges, "reminder")} ready to send on WhatsApp` : "You're all caught up"}</span>
+        </span>
+        {s.nudges > 0 ? (
+          <span data-testid="home-nudge-badge" aria-label={`${s.nudges} to nudge`}
+            className="min-w-6 h-6 px-1.5 rounded-full bg-accent-solid text-[color:var(--on-accent)] text-xs font-bold grid place-items-center">{s.nudges}</span>
+        ) : <span className="text-muted" aria-hidden="true">&rsaquo;</span>}
+      </Link>
+
       <nav aria-label="Modules" className="grid grid-cols-2 gap-3">
         {tiles.map((t) => (
           <Link key={t.id} href={t.href} data-testid={`tile-${t.id}`} className="card relative grid gap-2 content-start min-h-28 hover:bg-surface2">

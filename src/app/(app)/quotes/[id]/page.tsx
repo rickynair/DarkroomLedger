@@ -3,6 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { getDocument } from "@/lib/documents";
+import { daysBetween, klDate, todayKL } from "@/lib/dates";
+import { QUOTE_WAIT_DAYS, getMsgBiz } from "@/lib/reminders";
+import { firstName, quoteFollowUpMessage, remindedAgo, waLink } from "@/lib/whatsapp";
+import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { BusinessHeader } from "../../invoices/BusinessHeader";
 import { createBookingFromDocumentAction } from "../../bookings/actions";
 import { ActionButton } from "../../invoices/ActionButton";
@@ -17,6 +21,12 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   if (!doc || doc.docType !== "quote") notFound();
   const s = doc.storedStatus;
   const converted = s === "converted";
+  // Follow-up nudge once a sent quote has waited a few days
+  const sentDate = klDate(doc.sentAt ?? doc.createdAt);
+  const waiting = s === "sent" && daysBetween(sentDate, todayKL()) >= QUOTE_WAIT_DAYS;
+  const followHref = waiting
+    ? waLink(doc.client?.phone, quoteFollowUpMessage({ clientName: doc.clientName, number: doc.number, biz: await getMsgBiz(), total: doc.totals.total, sentDate }))
+    : null;
   return (
     <div className="grid gap-4 max-w-3xl">
       <BusinessHeader />
@@ -46,6 +56,20 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
         {!converted && s !== "declined" && <ActionButton action={convertQuoteAction.bind(null, doc.id)} label="Convert to invoice" testid="quote-convert" />}
         {!converted && <ActionButton action={deleteDocumentAction.bind(null, doc.id)} label="Delete" testid="doc-delete" className="btn btn-danger" confirmText="Delete this quote?" />}
       </div>
+      {waiting && (followHref ? (
+        <div className="grid gap-1 justify-items-start">
+          <WhatsAppButton href={followHref} label="Follow up on WhatsApp" documentId={doc.id} className="btn w-full sm:w-auto" testid="quote-follow-wa" />
+          {remindedAgo(doc.lastRemindedAt, doc.reminderCount) && (
+            <p className="text-xs text-muted" data-testid="doc-reminded">{remindedAgo(doc.lastRemindedAt, doc.reminderCount)}</p>
+          )}
+        </div>
+      ) : doc.clientId ? (
+        <p className="text-sm text-muted" data-testid="doc-remind-nophone">
+          Add a mobile number for {firstName(doc.client?.name)} to follow up on WhatsApp.{" "}
+          <Link href={`/clients/${doc.clientId}`} className="text-amber underline">Edit client</Link>
+        </p>
+      ) : null)}
+
       <DocBody doc={doc} />
     </div>
   );
