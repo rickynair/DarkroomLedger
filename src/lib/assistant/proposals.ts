@@ -95,7 +95,7 @@ export async function validateDocumentProposal(input: unknown, opts: { today?: s
   let newClient: ClientFields | null = null;
   if (d.client_id && d.new_client) errors.push("Give either client_id or new_client, not both.");
   else if (d.client_id) {
-    const c = await queryOne<{ id: number; name: string; name2: string | null }>("select id, name, name2 from clients where id = $1", [d.client_id]);
+    const c = await queryOne<{ id: number; name: string; name2: string | null }>("select id, name, name2 from clients where id = $1 and kind = 'own'", [d.client_id]);
     if (!c) errors.push(`client_id ${d.client_id} does not exist. Use find_clients.`); else clientName = clientDisplayName(c);
   } else if (d.new_client) {
     newClient = normClient(d.new_client);

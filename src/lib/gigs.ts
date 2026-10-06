@@ -5,6 +5,7 @@ export type Gig = {
   name: string;
   owner_name: string;
   owner_contact: string;
+  client_id: number | null;
   shoot_date: string | null;
   shoot_time: "" | "AM" | "PM";
   location: string;
@@ -71,4 +72,14 @@ export async function getYearsWithGigs(): Promise<number[]> {
     "select distinct extract(year from shoot_date)::int y from freelance_gigs where shoot_date is not null order by y desc",
   );
   return rows.map((r) => r.y);
+}
+
+/** A freelance client's jobs, newest first, with what they have paid and what is still to collect. */
+export async function gigsForClient(clientId: number) {
+  const rows = await query<Row>(
+    "select * from freelance_gigs where client_id = $1 order by shoot_date desc nulls last, id desc", [clientId]);
+  const gigs = rows.map(map);
+  const total = gigs.reduce((s, g) => s + g.payment_amount, 0);
+  const paid = gigs.filter((g) => g.paid).reduce((s, g) => s + g.payment_amount, 0);
+  return { gigs, total, paid, unpaid: Math.round((total - paid) * 100) / 100 };
 }

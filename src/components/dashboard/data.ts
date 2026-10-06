@@ -72,7 +72,7 @@ export async function homeSummary(): Promise<HomeSummary> {
     listDocuments({ type: "quote" }),
     listBookings(),
     query<{ clients: string; services: string }>(
-      `select (select count(*) from clients)::text clients, (select count(*) from catalog_items where active)::text services`,
+      `select (select count(*) from clients where kind = 'own')::text clients, (select count(*) from catalog_items where active)::text services`,
     ),
   ]);
   const open = invoices.filter((r) => r.storedStatus !== "draft" && r.storedStatus !== "void" && r.balance > 0);
