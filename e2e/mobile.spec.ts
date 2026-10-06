@@ -4,7 +4,7 @@ import { createClient, deleteDoc, fillItem, hydrated, kl, openNewDoc, quickInvoi
 import { createBooking, deleteBooking } from "./bk";
 import { sql } from "./dbx";
 
-const PAGES = ["/", "/clients", "/clients/new", "/catalog", "/catalog/terms", "/settings", "/earnings", "/earnings?view=year", "/bookings", "/bookings?tab=freelance", "/gigs/new"];
+const PAGES = ["/", "/clients", "/clients/new", "/clients/new?kind=freelance", "/clients?kind=freelance", "/catalog", "/catalog/terms", "/settings", "/earnings", "/earnings?view=year", "/bookings", "/bookings?tab=freelance", "/gigs/new"];
 
 test.describe("mobile 390px", () => {
   test.use({ viewport: { width: 390, height: 844 } });
@@ -63,8 +63,25 @@ test.describe("mobile 390px", () => {
     await expect(page.getByRole("button", { name: "Log out", exact: true })).toBeVisible();
   });
 
-  test("touch targets on clients list/forms >= 40px", async ({ page }) => {
+  test("client chooser cards and kind tabs have big tap targets", async ({ page }) => {
     await page.goto("/clients/new");
+    for (const id of ["kind-own", "kind-freelance"]) {
+      const b = await page.getByTestId(id).boundingBox();
+      expect(b!.height).toBeGreaterThanOrEqual(88);
+      expect(b!.width).toBeGreaterThanOrEqual(300);
+    }
+    await page.goto("/clients");
+    for (const id of ["clients-tab-own", "clients-tab-freelance"]) {
+      const b = await page.getByTestId(id).boundingBox();
+      expect(b!.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByTestId("clients-tab-freelance").click();
+    await expect(page).toHaveURL(/kind=freelance/);
+    await expect(page.getByTestId("clients-tab-freelance")).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("touch targets on clients list/forms >= 40px", async ({ page }) => {
+    await page.goto("/clients/new?kind=own");
     for (const id of ["client-name", "client-save"]) {
       const b = await page.getByTestId(id).boundingBox();
       expect(b!.height).toBeGreaterThanOrEqual(40);
