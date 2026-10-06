@@ -38,7 +38,7 @@ export async function hydrated(page: Page, testid = "doc-form") {
 export async function createClient(page: Page, o: { name?: string; name2?: string; company?: string } = {}) {
   const name = o.name ?? uid("Arun");
   const name2 = o.name2 ?? "Priya";
-  await page.goto("/clients/new");
+  await page.goto("/clients/new?kind=own");
   await hydrated(page, "client-save").catch(() => {});
   await page.getByTestId("client-name").fill(name);
   if (name2) await page.getByTestId("client-name2").fill(name2);

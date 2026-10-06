@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { uid } from "./helpers";
 
 async function createClient(page: Page, f: { name: string; name2?: string; company?: string; email?: string; phone?: string }) {
-  await page.goto("/clients/new");
+  await page.goto("/clients/new?kind=own");
   await page.getByTestId("client-name").fill(f.name);
   if (f.name2) await page.getByTestId("client-name2").fill(f.name2);
   if (f.company) await page.getByTestId("client-company").fill(f.company);
@@ -87,7 +87,7 @@ test("edit client", async ({ page }) => {
 });
 
 test("validation: name required and invalid email", async ({ page }) => {
-  await page.goto("/clients/new");
+  await page.goto("/clients/new?kind=own");
   await page.getByTestId("client-name").fill("   ");
   await page.getByTestId("client-save").click();
   // whitespace passes native required; server must reject
@@ -130,7 +130,7 @@ test("unknown client id shows not found", async ({ page }) => {
 });
 
 test("validation error keeps what the user typed", async ({ page }) => {
-  await page.goto("/clients/new");
+  await page.goto("/clients/new?kind=own");
   await page.getByTestId("client-name").fill("Keep Me");
   await page.getByTestId("client-phone").fill("0123456");
   await page.getByTestId("client-email").fill("bad-email");

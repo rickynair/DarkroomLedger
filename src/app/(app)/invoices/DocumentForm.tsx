@@ -162,7 +162,7 @@ export function DocumentForm({
             <option value="">Select a client…</option>
             {clients.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
-          {clients.length === 0 && <p className="text-sm text-muted mt-1"><Link className="text-amber underline" href="/clients/new">Add a client</Link> first.</p>}
+          {clients.length === 0 && <p className="text-sm text-muted mt-1"><Link className="text-amber underline" href="/clients/new?kind=own">Add a client</Link> first.</p>}
         </div>
         <div className="md:col-span-2">
           <label htmlFor="doc-category" className="label">Category</label>

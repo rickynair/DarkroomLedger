@@ -3,29 +3,36 @@ import { useActionState, useState, startTransition } from "react";
 import Link from "next/link";
 import { saveGig, type GigFormState } from "./actions";
 import type { Gig } from "@/lib/gigs";
+import type { GigClientOption } from "@/lib/clients";
 
 const BLANK = {
-  name: "", owner_name: "", owner_contact: "", shoot_date: "", shoot_time: "", location: "",
+  name: "", client_id: "", owner_name: "", owner_contact: "", shoot_date: "", shoot_time: "", location: "",
   shooter_role: "Main", payment_amount: "", paid: false, paid_date: "", photos_handover: "Incomplete",
   next_action: "", due_date: "", due_time: "", notes: "",
 };
 
-export function GigForm({ gig }: { gig?: Gig }) {
+export function GigForm({ gig, clients = [], initialClientId = null }: { gig?: Gig; clients?: GigClientOption[]; initialClientId?: number | null }) {
+  const pre = initialClientId ? clients.find((c) => c.id === initialClientId) : undefined;
   const [state, action, pending] = useActionState<GigFormState, FormData>(saveGig, {});
   const [v, setV] = useState({
     ...BLANK,
     ...(gig && {
-      name: gig.name, owner_name: gig.owner_name, owner_contact: gig.owner_contact, shoot_date: gig.shoot_date ?? "",
+      client_id: gig.client_id ? String(gig.client_id) : "", name: gig.name, owner_name: gig.owner_name, owner_contact: gig.owner_contact, shoot_date: gig.shoot_date ?? "",
       shoot_time: gig.shoot_time, location: gig.location, shooter_role: gig.shooter_role,
       payment_amount: gig.payment_amount.toFixed(2), paid: gig.paid, paid_date: gig.paid_date ?? "",
       photos_handover: gig.photos_handover, next_action: gig.next_action, due_date: gig.due_date ?? "",
       due_time: gig.due_time, notes: gig.notes,
     }),
+    ...(pre && { client_id: String(pre.id), owner_name: pre.owner, owner_contact: pre.contact }),
   });
   const set = (k: keyof typeof BLANK) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setV((p) => ({ ...p, [k]: e.target.value }));
+  const pickClient = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const c = clients.find((x) => String(x.id) === e.target.value);
+    setV((p) => ({ ...p, client_id: e.target.value, ...(c && { owner_name: c.owner, owner_contact: c.contact }) }));
+  };
   const fe = state.fieldErrors ?? {};
-  const moreOpen = !!(gig && (gig.owner_contact || gig.location || gig.next_action || gig.due_date || gig.notes || gig.photos_handover === "Complete")) || !!(fe.due_date || fe.paid_date);
+  const moreOpen = !!(pre?.contact) || !!(gig && (gig.owner_contact || gig.location || gig.next_action || gig.due_date || gig.notes || gig.photos_handover === "Complete")) || !!(fe.due_date || fe.paid_date);
   const err = (k: string) => (fe[k] ? <p className="text-bad text-xs mt-1" role="alert">{fe[k]}</p> : null);
 
   return (
@@ -45,6 +52,15 @@ export function GigForm({ gig }: { gig?: Gig }) {
           <label className="label" htmlFor="g-name">Job name</label>
           <input id="g-name" name="name" className="input" value={v.name} onChange={set("name")} maxLength={200} data-testid="gig-name" />
           {err("name")}
+        </div>
+        <div>
+          <label className="label" htmlFor="g-client">Freelance client</label>
+          <select id="g-client" name="client_id" className="select" value={v.client_id} onChange={pickClient} data-testid="gig-client">
+            <option value="">- None (type a name below) -</option>
+            {clients.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+          <Link href={`/clients/new?kind=freelance&next=${encodeURIComponent(gig ? `/gigs/${gig.id}/edit` : "/gigs/new")}`}
+            className="text-sm text-amber underline min-h-11 inline-flex items-center" data-testid="gig-new-client">New freelance client</Link>
         </div>
         <div>
           <label className="label" htmlFor="g-owner">Hired by (owner name)</label>

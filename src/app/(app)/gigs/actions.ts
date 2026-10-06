@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireSession } from "@/lib/auth";
-import { query } from "@/lib/db";
+import { query, queryOne } from "@/lib/db";
 import { todayKL } from "@/lib/dates";
 
 export type GigFormState = { error?: string; fieldErrors?: Record<string, string> };
@@ -15,6 +15,7 @@ const GigSchema = z.object({
   name: z.string().trim().min(1, "Job name is required").max(200, "Job name is too long"),
   owner_name: z.string().trim().max(200).default(""),
   owner_contact: z.string().trim().max(200).default(""),
+  client_id: z.union([z.literal(""), z.coerce.number().int().positive()]).default(""),
   shoot_date: optDate,
   shoot_time: ampm,
   location: z.string().trim().max(300).default(""),
@@ -39,30 +40,43 @@ export async function saveGig(_prev: GigFormState, formData: FormData): Promise<
     return { error: Object.values(fieldErrors)[0], fieldErrors };
   }
   const d = parsed.data;
+  // A job may point at a freelance client; an unknown or non-freelance id is ignored. The owner fields stay filled so
+  // PDFs, exports and older code keep working.
+  let clientId: number | null = null;
+  if (d.client_id !== "") {
+    const c = await queryOne<{ name: string; contact_person: string | null; phone: string | null }>(
+      "select name, contact_person, phone from clients where id = $1 and kind = 'freelance'", [d.client_id]);
+    if (c) {
+      clientId = d.client_id;
+      if (!d.owner_name) d.owner_name = c.name;
+      if (!d.owner_contact) d.owner_contact = [c.contact_person, c.phone].filter(Boolean).join(" · ");
+    }
+  }
   const paidDate = d.paid ? d.paid_date ?? todayKL() : null;
   const idRaw = formData.get("id");
   const id = idRaw ? Number(idRaw) : null;
   const vals = [d.name, d.owner_name, d.owner_contact, d.shoot_date, d.shoot_time, d.location, d.shooter_role,
-    d.payment_amount, d.paid, paidDate, d.photos_handover, d.next_action, d.due_date, d.due_time, d.notes];
+    d.payment_amount, d.paid, paidDate, d.photos_handover, d.next_action, d.due_date, d.due_time, d.notes, clientId];
   if (id) {
     const r = await query(
       `update freelance_gigs set name=$1, owner_name=$2, owner_contact=$3, shoot_date=$4, shoot_time=$5, location=$6,
          shooter_role=$7, payment_amount=$8, paid=$9, paid_date=$10, photos_handover=$11, next_action=$12,
-         due_date=$13, due_time=$14, notes=$15, updated_at=now() where id=$16 returning id`,
+         due_date=$13, due_time=$14, notes=$15, client_id=$16, updated_at=now() where id=$17 returning id`,
       [...vals, id],
     );
     if (!r.length) return { error: "This job no longer exists." };
   } else {
     await query(
       `insert into freelance_gigs (name, owner_name, owner_contact, shoot_date, shoot_time, location, shooter_role,
-         payment_amount, paid, paid_date, photos_handover, next_action, due_date, due_time, notes)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+         payment_amount, paid, paid_date, photos_handover, next_action, due_date, due_time, notes, client_id)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
       vals,
     );
   }
   revalidatePath("/bookings");
   revalidatePath("/");
   revalidatePath("/earnings");
+  revalidatePath("/clients");
   redirect("/bookings?tab=freelance&saved=1");
 }
 
