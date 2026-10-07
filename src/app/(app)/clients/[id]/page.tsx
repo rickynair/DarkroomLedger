@@ -48,9 +48,12 @@ export default async function EditClientPage({ params }: { params: Promise<{ id:
       )}
       {g && (
         <section className="grid gap-3" aria-label="Freelance jobs" data-testid="client-gigs">
-          <Link href={`/gigs/new?client=${id}`} className="btn w-full sm:w-fit min-h-12" data-testid="client-add-gig">Add a freelance job</Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/gigs/new?client=${id}`} className="btn w-full sm:w-fit min-h-12" data-testid="client-add-gig">Add a freelance job</Link>
+            <Link href={`/invoices/new?client=${id}`} className="btn btn-ghost w-full sm:w-fit min-h-12" data-testid="client-new-invoice">New invoice</Link>
+          </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="card min-w-0 !p-3"><div className="label">Total earned</div><div className="font-bold break-words" data-testid="client-earned">{rm(g.paid)}</div></div>
+            <div className="card min-w-0 !p-3"><div className="label">Total earned</div><div className="font-bold break-words" data-testid="client-earned">{rm(g.earned)}</div></div>
             <div className="card min-w-0 !p-3"><div className="label">Still to collect</div><div className="font-bold text-amber break-words" data-testid="client-to-collect">{rm(g.unpaid)}</div></div>
           </div>
           {g.gigs.length === 0 ? (
@@ -67,6 +70,7 @@ export default async function EditClientPage({ params }: { params: Promise<{ id:
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted mt-1.5">
                       <span>{j.shoot_date ? fmtDate(j.shoot_date) : "No date"}</span>
                       <span className={`badge ${j.paid ? "badge-paid" : "badge-overdue"}`}>{j.paid ? "Paid" : "Unpaid"}</span>
+                      {j.invoice && <span className="badge badge-sent">{j.invoice.number}</span>}
                       <span className={`badge ${j.photos_handover === "Complete" ? "badge-paid" : "badge-sent"}`}>
                         {j.photos_handover === "Complete" ? "Photos handed over" : "Photos to hand over"}
                       </span>
@@ -75,6 +79,27 @@ export default async function EditClientPage({ params }: { params: Promise<{ id:
                 </li>
               ))}
             </ul>
+          )}
+          {g.invoices.length > 0 && (
+            <div className="grid gap-2" data-testid="client-invoices">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Invoices</h2>
+              <ul className="grid gap-2">
+                {g.invoices.map((d) => (
+                  <li key={d.id}>
+                    <Link href={`/invoices/${d.id}`} className="card block !py-3 hover:bg-surface2" data-testid={`client-invoice-${d.number}`}>
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="font-semibold">{d.number}</span>
+                        <span className="font-semibold shrink-0">{rm(d.total)}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted mt-1.5">
+                        <span className="badge badge-sent">{d.status}</span>
+                        <span>{d.storedStatus === "void" || d.storedStatus === "draft" ? "Not counted" : `Balance ${rm(d.balance)}`}</span>
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </section>
       )}

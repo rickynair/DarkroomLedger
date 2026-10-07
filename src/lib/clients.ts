@@ -31,16 +31,19 @@ export function clientLabel(c: { name: string; name2?: string | null; company?: 
 
 const COLS = "id, name, name2, company, email, phone, address, kind, notes, contact_person";
 
-/** Clients of one kind (default "own", so pickers and the assistant never see freelance clients by accident). */
-export async function listClients(search?: string, kind: ClientKind = "own"): Promise<Client[]> {
+/** Clients of one kind (default "own": booking pickers stay own-only). Pass "all" for invoice/quote pickers and the
+ *  assistant: own clients first, then freelance ones. */
+export async function listClients(search?: string, kind: ClientKind | "all" = "own"): Promise<Client[]> {
   const q = search?.trim();
-  if (!q) return query<Client>(`select ${COLS} from clients where kind = $1 order by lower(name), id`, [kind]);
+  const all = kind === "all";
+  const order = "order by (kind = 'freelance'), lower(name), id";
+  if (!q) return query<Client>(`select ${COLS} from clients where ${all ? "true" : "kind = $1"} ${order}`, all ? [] : [kind]);
   const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
   return query<Client>(
     `select ${COLS} from clients
-     where kind = $2 and (name ilike $1 or coalesce(name2,'') ilike $1 or coalesce(company,'') ilike $1 or coalesce(email,'') ilike $1)
-     order by lower(name), id`,
-    [like, kind],
+     where ${all ? "true" : "kind = $2"} and (name ilike $1 or coalesce(name2,'') ilike $1 or coalesce(company,'') ilike $1 or coalesce(email,'') ilike $1)
+     ${order}`,
+    all ? [like] : [like, kind],
   );
 }
 

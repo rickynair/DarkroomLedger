@@ -258,6 +258,7 @@ type DocRow = {
   voided_at: Date | null;
   revises_id: number | null;
   parent_id: number | null;
+  gig_id: number | null;
   created_at: Date;
   sent_at: Date | null;
   last_reminded_at: Date | null;
@@ -342,6 +343,7 @@ export type DocumentFull = ReturnType<typeof summarize> & {
   revisesId: number | null; revisesNumber: string | null;
   revisedBy: { id: number; number: string }[];
   parentId: number | null; parentNumber: string | null;
+  gigId: number | null; gigName: string | null;
   deletedPayments: DocDeletedPayment[];
   createdAt: Date; events: DocEvent[];
   sentAt: Date | null; lastRemindedAt: Date | null; reminderCount: number;
@@ -351,13 +353,13 @@ export async function getDocument(id: number): Promise<DocumentFull | null> {
   if (!Number.isInteger(id)) return null;
   const d = await queryOne<DocRow>("select * from documents where id = $1", [id]);
   if (!d) return null;
-  const [itemRows, stageRows, payRows, eventRows, client, cat, links, booking, adjRows, delRows, revBy] = await Promise.all([
+  const [itemRows, stageRows, payRows, eventRows, client, cat, links, booking, adjRows, delRows, revBy, gig] = await Promise.all([
     query<ItemRow>("select * from document_items where document_id = $1 order by position, id", [id]),
     query<StageRowDb>("select * from payment_stages where document_id = $1 order by position, id", [id]),
     query<PaymentRowDb>("select * from payments where document_id = $1 and deleted_at is null order by paid_date, id", [id]),
     query<EventRowDb>("select * from document_events where document_id = $1 order by event_date, start_time nulls last, id", [id]),
     d.client_id
-      ? queryOne<Client>("select id, name, name2, company, email, phone, address from clients where id = $1", [d.client_id])
+      ? queryOne<Client>("select id, name, name2, company, email, phone, address, kind from clients where id = $1", [d.client_id])
       : Promise.resolve(null),
     d.category_id ? queryOne<{ name: string }>("select name from categories where id = $1", [d.category_id]) : Promise.resolve(null),
     query<{ id: number; number: string }>("select id, number from documents where id = any($1::int[])", [
@@ -367,6 +369,7 @@ export async function getDocument(id: number): Promise<DocumentFull | null> {
     query<AdjRowDb>("select * from document_adjustments where document_id = $1 order by adj_date, id", [id]),
     query<PaymentRowDb>("select * from payments where document_id = $1 and deleted_at is not null order by deleted_at, id", [id]),
     query<{ id: number; number: string }>("select id, number from documents where revises_id = $1 order by id", [id]),
+    d.gig_id ? queryOne<{ name: string }>("select name from freelance_gigs where id = $1", [d.gig_id]) : Promise.resolve(null),
   ]);
   const s = summarize(d, itemRows, stageRows, payRows, adjRows);
   return {
@@ -385,6 +388,7 @@ export async function getDocument(id: number): Promise<DocumentFull | null> {
     revisesId: d.revises_id, revisesNumber: links.find((l) => l.id === d.revises_id)?.number ?? null,
     revisedBy: revBy,
     parentId: d.parent_id, parentNumber: links.find((l) => l.id === d.parent_id)?.number ?? null,
+    gigId: d.gig_id, gigName: gig?.name ?? null,
     deletedPayments: delRows.map((p) => ({
       id: p.id, stageId: p.stage_id, paidDate: p.paid_date, amount: num(p.amount), method: p.method, note: p.note,
       deletedAt: p.deleted_at ?? null, deletedReason: p.deleted_reason ?? "",
@@ -405,7 +409,7 @@ export type DocumentListRow = {
   total: number; paid: number; balance: number; createdAt: Date;
   /** Reminder support: client phone, when it was sent, when/how often we nudged, and the payment stages. */
   clientPhone: string | null; sentAt: Date | null; lastRemindedAt: Date | null; reminderCount: number; stages: DocStage[];
-  parentId: number | null; revisesId: number | null;
+  parentId: number | null; revisesId: number | null; gigId: number | null;
 };
 
 export async function listDocuments(opts: {
@@ -467,7 +471,7 @@ export async function listDocuments(opts: {
       issueDate: d.issue_date, dueDate: d.due_date, nextDue: s.nextDue,
       total: s.totals.total, paid: s.paid, balance: s.balance, createdAt: d.created_at,
       clientPhone: d.c_phone, sentAt: d.sent_at, lastRemindedAt: d.last_reminded_at, reminderCount: d.reminder_count ?? 0, stages: s.stages,
-      parentId: d.parent_id, revisesId: d.revises_id,
+      parentId: d.parent_id, revisesId: d.revises_id, gigId: d.gig_id,
     });
   }
   return out;
@@ -521,13 +525,36 @@ const snapshot = (totals: { subtotal: number; discount: number; tax: number; tot
 });
 const typeLabel = (t: DocType) => (t === "invoice" ? "invoice" : "quote");
 
+/** Keep a freelance job's paid flag in step with its invoice(s). While a job has a live (sent, not void) invoice, the
+ *  invoice's payments are the income; the job's flag just mirrors "fully paid" so lists and filters stay right. */
+export async function syncGigPaid(c: PoolClient, docId: number): Promise<void> {
+  const g = (await c.query<{ gig_id: number | null }>("select gig_id from documents where id = $1", [docId])).rows[0]?.gig_id;
+  if (!g) return;
+  const live = (await c.query<{ id: number }>(
+    "select id from documents where gig_id = $1 and doc_type = 'invoice' and status not in ('void','draft')", [g])).rows;
+  let paid = live.length > 0;
+  let last: string | null = null;
+  for (const l of live) {
+    const d = await getDocumentWith(c, l.id);
+    if (d.balance > 0.005) paid = false;
+    for (const p of d.payments) if (!last || p.paidDate > last) last = p.paidDate;
+  }
+  await c.query("update freelance_gigs set paid = $2, paid_date = $3, updated_at = now() where id = $1", [g, paid, paid ? last ?? todayStr() : null]);
+}
+
+/** Mark job expenses as billed on this invoice; refuses any that are already billed elsewhere, so nothing is billed twice. */
+export async function billExpenses(c: PoolClient, docId: number, ids: number[]): Promise<void> {
+  const r = await c.query("update expenses set billed_document_id = $1 where id = any($2::int[]) and billed_document_id is null", [docId, ids]);
+  if (r.rowCount !== ids.length) throw new DocError("Some of those expenses have already been billed on an invoice.");
+}
+
 async function paidTotal(c: PoolClient, id: number) {
   const r = await c.query<{ s: string }>("select coalesce(sum(amount),0)::text s from payments where document_id = $1 and deleted_at is null", [id]);
   return num(r.rows[0].s);
 }
 
 /** Create (id = null) or update a document. Number is allocated atomically on first save. */
-export async function saveDocument(type: DocType, id: number | null, raw: unknown): Promise<{ id: number; number: string }> {
+export async function saveDocument(type: DocType, id: number | null, raw: unknown, opts: { gigId?: number | null; billExpenseIds?: number[] } = {}): Promise<{ id: number; number: string }> {
   const d = parseDocumentInput(raw);
   const totals = computeTotals({
     items: d.items, discountType: d.discountType, discountValue: d.discountValue,
@@ -545,9 +572,9 @@ export async function saveDocument(type: DocType, id: number | null, raw: unknow
       number = await nextNumber(c, type);
       const r = await c.query<{ id: number }>(
         `insert into documents (doc_type, number, status, client_id, category_id, issue_date, due_date,
-           discount_type, discount_value, tax_enabled, tax_rate, notes, terms_text, booking_id)
-         values ($1,$2,'draft',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning id`,
-        [type, number, d.clientId, d.categoryId, d.issueDate, d.dueDate, d.discountType, d.discountValue, d.taxEnabled, d.taxRate, d.notes, d.termsText, d.bookingId],
+           discount_type, discount_value, tax_enabled, tax_rate, notes, terms_text, booking_id, gig_id)
+         values ($1,$2,'draft',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning id`,
+        [type, number, d.clientId, d.categoryId, d.issueDate, d.dueDate, d.discountType, d.discountValue, d.taxEnabled, d.taxRate, d.notes, d.termsText, d.bookingId, opts.gigId ?? null],
       );
       docId = r.rows[0].id;
       await logAudit(c, {
@@ -610,6 +637,8 @@ export async function saveDocument(type: DocType, id: number | null, raw: unknow
     }
     const drop = existing.filter((x) => !keep.has(x));
     if (drop.length) await c.query("delete from payment_stages where id = any($1::int[])", [drop]);
+    if (opts.billExpenseIds?.length) await billExpenses(c, docId, opts.billExpenseIds);
+    if (id != null) await syncGigPaid(c, docId); // a changed total can settle or reopen the balance
     return { id: docId, number };
   });
 }
@@ -635,6 +664,7 @@ export async function markSent(id: number, opts: { transferPayments?: boolean } 
       summary: `Marked ${typeLabel(doc.docType)} ${doc.number} as sent (${rm(doc.totals.total)})`,
     });
     if (doc.docType === "invoice" && doc.revisesId) await replaceOriginal(c, doc, !!opts.transferPayments);
+    await syncGigPaid(c, id);
   });
 }
 
@@ -667,6 +697,7 @@ async function replaceOriginal(c: PoolClient, rev: DocumentFull, transfer: boole
   await c.query("update documents set parent_id = $2 where parent_id = $1", [orig.id, rev.id]);
   const reason = `Replaced by ${rev.number}`;
   await c.query("update documents set status = 'void', void_reason = $2, voided_at = now() where id = $1", [orig.id, reason]);
+  await c.query("update expenses set billed_document_id = $2 where billed_document_id = $1", [orig.id, rev.id]); // the revision carries those lines
   await logAudit(c, {
     action: "document.voided", entityType: "document", entityId: orig.id, docNumber: orig.number,
     summary: `Voided invoice ${orig.number}: ${reason}`, before: { status: orig.status }, after: { status: "void", reason },
@@ -693,6 +724,8 @@ export async function voidDocument(id: number, rawReason: unknown): Promise<void
       action: "document.voided", entityType: "document", entityId: id, docNumber: d.number,
       summary: `Voided ${typeLabel(d.doc_type)} ${d.number}: ${reason}`, before: { status: d.status }, after: { status: "void", reason },
     });
+    await c.query("update expenses set billed_document_id = null where billed_document_id = $1", [id]); // billable again
+    await syncGigPaid(c, id);
   });
 }
 
@@ -765,6 +798,7 @@ export async function recordPayment(docId: number, raw: unknown): Promise<void> 
       summary: `Payment of ${rm(v.amount)} recorded on ${row.number}${v.method ? ` (${v.method})` : ""}`,
       after: { amount: v.amount, paid_date: v.paidDate, method: v.method, note: v.note, stage_id: v.stageId },
     });
+    await syncGigPaid(c, docId);
   });
 }
 
@@ -794,6 +828,7 @@ export async function deletePayment(docId: number, paymentId: number, reason = "
       summary: `Removed payment of ${rm(num(p.amount))} from ${p.number}${why ? `: ${why}` : ""}`,
       before: { amount: num(p.amount), paid_date: p.paid_date, method: p.method, note: p.note }, after: { deleted: true, reason: why },
     });
+    await syncGigPaid(c, docId);
   });
 }
 
@@ -813,6 +848,7 @@ export async function restorePayment(docId: number, paymentId: number): Promise<
       action: "payment.restored", entityType: "payment", entityId: paymentId, docNumber: p.number,
       summary: `Restored payment of ${rm(num(p.amount))} on ${p.number}`, after: { amount: num(p.amount), paid_date: p.paid_date },
     });
+    await syncGigPaid(c, docId);
   });
 }
 
@@ -852,9 +888,9 @@ export async function createRevision(id: number): Promise<number> {
     const today = todayStr();
     const ins = await c.query<{ id: number }>(
       `insert into documents (doc_type, number, status, client_id, category_id, issue_date, due_date,
-         discount_type, discount_value, tax_enabled, tax_rate, notes, terms_text, booking_id, revises_id, parent_id)
-       values ('invoice',$1,'draft',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning id`,
-      [number, o.client_id, o.category_id, today, addDaysStr(today, 14), o.discount_type, o.discount_value, o.tax_enabled, o.tax_rate, o.notes, o.terms_text, o.booking_id, id, o.parent_id],
+         discount_type, discount_value, tax_enabled, tax_rate, notes, terms_text, booking_id, revises_id, parent_id, gig_id)
+       values ('invoice',$1,'draft',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) returning id`,
+      [number, o.client_id, o.category_id, today, addDaysStr(today, 14), o.discount_type, o.discount_value, o.tax_enabled, o.tax_rate, o.notes, o.terms_text, o.booking_id, id, o.parent_id, o.gig_id],
     );
     const newId = ins.rows[0].id;
     await c.query(
@@ -884,7 +920,11 @@ const addOnSchema = z.object({
 export async function createAddOn(parentId: number, raw: unknown): Promise<number> {
   const p = addOnSchema.safeParse(raw);
   if (!p.success) throw new DocError(p.error.issues[0].message);
-  const v = p.data;
+  return createAddOnItems(parentId, [p.data]);
+}
+
+/** Add-on draft with several lines (and, optionally, the job expenses those lines bill). The parent invoice stays untouched. */
+export async function createAddOnItems(parentId: number, items: { description: string; qty: number; rate: number }[], opts: { billExpenseIds?: number[] } = {}): Promise<number> {
   return tx(async (c) => {
     const o = await liveInvoice(c, parentId, "add extra charges");
     const rootId = o.parent_id ?? o.id; // add-ons of add-ons attach to the main invoice
@@ -893,18 +933,21 @@ export async function createAddOn(parentId: number, raw: unknown): Promise<numbe
     const today = todayStr();
     const ins = await c.query<{ id: number }>(
       `insert into documents (doc_type, number, status, client_id, category_id, issue_date, due_date,
-         discount_type, discount_value, tax_enabled, tax_rate, notes, terms_text, booking_id, parent_id)
-       values ('invoice',$1,'draft',$2,$3,$4,$5,'percent',0,$6,$7,'',$8,$9,$10) returning id`,
-      [number, root.client_id, root.category_id, today, addDaysStr(today, 14), root.tax_enabled, root.tax_rate, root.terms_text, root.booking_id, rootId],
+         discount_type, discount_value, tax_enabled, tax_rate, notes, terms_text, booking_id, parent_id, gig_id)
+       values ('invoice',$1,'draft',$2,$3,$4,$5,'percent',0,$6,$7,'',$8,$9,$10,$11) returning id`,
+      [number, root.client_id, root.category_id, today, addDaysStr(today, 14), root.tax_enabled, root.tax_rate, root.terms_text, root.booking_id, rootId, root.gig_id],
     );
     const newId = ins.rows[0].id;
-    await c.query(
-      "insert into document_items (document_id, position, description, qty, rate) values ($1,0,$2,$3,$4)",
-      [newId, v.description, v.qty, v.rate]);
+    let pos = 0;
+    for (const v of items)
+      await c.query("insert into document_items (document_id, position, description, qty, rate) values ($1,$2,$3,$4,$5)", [newId, pos++, v.description, v.qty, v.rate]);
+    if (opts.billExpenseIds?.length) await billExpenses(c, newId, opts.billExpenseIds);
+    const sum = round2(items.reduce((t, v) => t + v.qty * v.rate, 0));
+    const what = items.map((v) => v.description).join("; ");
     await logAudit(c, {
       action: "addon.created", entityType: "document", entityId: newId, docNumber: number,
-      summary: `Created add-on ${number} to ${root.number}: ${v.description} (${rm(round2(v.qty * v.rate))})`,
-      after: { parent: root.number, description: v.description, qty: v.qty, rate: v.rate },
+      summary: `Created add-on ${number} to ${root.number}: ${what} (${rm(sum)})`,
+      after: items.length === 1 ? { parent: root.number, ...items[0] } : { parent: root.number, items },
     });
     return newId;
   });
@@ -958,6 +1001,7 @@ export async function addAdjustment(docId: number, raw: unknown): Promise<void> 
       summary: `Credit of ${rm(v.amount)} on ${d.number}: ${v.reason}`,
       before: { balance: doc.balance }, after: { balance: round2(doc.balance - v.amount), amount: v.amount, reason: v.reason },
     });
+    await syncGigPaid(c, docId);
   });
 }
 
@@ -970,7 +1014,9 @@ export async function convertQuoteToInvoice(quoteId: number): Promise<number> {
     if (q.status === "converted" || q.converted_to_id) throw new DocError("This quote has already been converted to an invoice.");
     if (q.status === "declined") throw new DocError("A declined quote can't be converted. Reopen it first.");
     if (q.status === "void") throw new DocError("A voided quote can't be converted.");
-    const bookingId = q.booking_id ?? (await createBookingForDocument(c, q));
+    // bookings are my own projects: a quote for a freelance client converts without one
+    const freelanceClient = q.client_id ? (await c.query("select 1 from clients where id = $1 and kind = 'freelance'", [q.client_id])).rowCount : 0;
+    const bookingId = q.booking_id ?? (freelanceClient ? null : await createBookingForDocument(c, q));
     const number = await nextNumber(c, "invoice");
     const today = todayStr();
     const ins = await c.query<{ id: number }>(
@@ -1043,6 +1089,8 @@ export async function createBookingFromDocument(docId: number): Promise<number> 
     const d = r.rows[0];
     if (!d) throw new DocError("Document not found.");
     if (d.booking_id) throw new DocError("This document already belongs to a booking.");
+    const fl = d.client_id ? (await c.query("select 1 from clients where id = $1 and kind = 'freelance'", [d.client_id])).rowCount : 0;
+    if (fl || d.gig_id) throw new DocError("Bookings are for your own clients. This document is for a freelance client.");
     return createBookingForDocument(c, d);
   });
 }

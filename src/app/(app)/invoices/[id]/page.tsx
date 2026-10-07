@@ -53,6 +53,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           <h1 className="page-title" data-testid="doc-number">{doc.number}</h1>
           <p className="text-sm text-muted">{doc.clientName || "No client"}{doc.client?.company ? ` · ${doc.client.company}` : ""}</p>
           {doc.categoryName && <p className="text-sm text-muted">{doc.categoryName}</p>}
+          {doc.gigId && <p className="text-sm text-muted" data-testid="doc-gig">For freelance job: <Link className="text-amber underline" href={`/gigs/${doc.gigId}/edit`}>{doc.gigName}</Link></p>}
           {doc.revisesId && <p className="text-sm text-muted" data-testid="doc-revision-of">Revision of <Link className="text-amber underline" href={`/invoices/${doc.revisesId}`}>{doc.revisesNumber}</Link></p>}
           {doc.revisedBy.map((r) => <p key={r.id} className="text-sm text-muted" data-testid="doc-revised-by">Revised as <Link className="text-amber underline" href={`/invoices/${r.id}`}>{r.number}</Link></p>)}
           {doc.parentId && <p className="text-sm text-muted" data-testid="doc-addon-of">Add-on to <Link className="text-amber underline" href={`/invoices/${doc.parentId}`}>{doc.parentNumber}</Link></p>}
@@ -84,7 +85,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         {live && <ActionButton action={createRevisionAction.bind(null, doc.id)} label="Create revised invoice" testid="doc-revise" className="btn btn-ghost" />}
         {doc.bookingId ? (
           <Link href={`/bookings/${doc.bookingId}`} data-testid="doc-booking-link" className="btn btn-ghost">Booking: {doc.bookingTitle}</Link>
-        ) : (
+        ) : doc.gigId || doc.client?.kind === "freelance" ? null : (
           <ActionButton action={createBookingFromDocumentAction.bind(null, doc.id)} label="Create booking from this invoice" testid="doc-create-booking" className="btn btn-ghost" />
         )}
         <Link href={`/pdf?doc=${doc.id}`} data-testid="doc-pdf" className="btn btn-ghost">View PDF</Link>

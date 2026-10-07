@@ -6,7 +6,7 @@ export type CatChip = { id: number; kind: "package" | "unit" | "addon"; name: st
 export type CatalogMap = Record<number, { terms: string; chips: CatChip[] }>;
 
 export async function loadFormData(keepCategoryId?: number | null) {
-  const [clients, activeCats, bookings] = await Promise.all([listClients(), listCategories(), listBookingOptions()]);
+  const [clients, activeCats, bookings] = await Promise.all([listClients("", "all"), listCategories(), listBookingOptions()]);
   const categories = [...activeCats];
   if (keepCategoryId && !categories.some((c) => c.id === keepCategoryId)) {
     const kept = (await listAllCategories()).find((c) => c.id === keepCategoryId);
@@ -23,7 +23,7 @@ export async function loadFormData(keepCategoryId?: number | null) {
     }),
   );
   return {
-    clients: clients.map((c) => ({ id: c.id, label: clientLabel(c) })),
+    clients: clients.map((c) => ({ id: c.id, label: clientLabel(c), kind: c.kind ?? "own" })),
     categories: categories.map((c) => ({ id: c.id, name: c.name })),
     bookings,
     catalogs,

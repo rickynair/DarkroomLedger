@@ -7,13 +7,16 @@ import { listExpenses } from "@/lib/expenses";
 import { listBookingOptions } from "@/lib/bookings";
 import { fmtDate } from "../../invoices/ui";
 import { ExpenseForm } from "./ExpenseForm";
+import { query } from "@/lib/db";
 
 export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   await requireSession();
   const sp = await searchParams;
   const nowYm = currentYm();
   const ym = isYm(sp.m) ? sp.m : nowYm;
-  const [rows, bookings] = await Promise.all([listExpenses(ym), listBookingOptions()]);
+  const [rows, bookings, gigRows] = await Promise.all([listExpenses(ym), listBookingOptions(),
+    query<{ id: number; name: string; shoot_date: string | null }>("select id, name, shoot_date from freelance_gigs order by shoot_date desc nulls last, id desc")]);
+  const gigs = gigRows.map((g) => ({ id: g.id, label: g.shoot_date ? `${g.name} (${fmtDate(g.shoot_date)})` : g.name }));
   const today = todayKL();
   const total = rows.reduce((s, r) => s + r.amount, 0);
   const byCat = [...rows.reduce((m, r) => m.set(r.category, (m.get(r.category) ?? 0) + r.amount), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
@@ -29,7 +32,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
 
       <section className="card grid gap-3" aria-labelledby="exp-add">
         <h2 id="exp-add" className="font-semibold">Add an expense</h2>
-        <ExpenseForm today={addDate} bookings={bookings} />
+        <ExpenseForm today={addDate} bookings={bookings} gigs={gigs} />
       </section>
 
       <div className="flex items-center justify-between gap-2">
@@ -52,11 +55,14 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                 <summary className="cursor-pointer min-h-11 px-3 py-2 flex items-center justify-between gap-3 text-sm">
                   <span className="min-w-0">
                     <span className="font-medium">{e.vendor || e.category}</span>
-                    <span className="block text-xs text-muted truncate">{fmtDate(e.spentDate)} · {e.category}{e.note ? ` · ${e.note}` : ""}{e.bookingTitle ? ` · ${e.bookingTitle}` : ""}</span>
+                    <span className="block text-xs text-muted truncate">{fmtDate(e.spentDate)} · {e.category}{e.note ? ` · ${e.note}` : ""}{e.bookingTitle ? ` · ${e.bookingTitle}` : ""}{e.gigName ? ` · Job: ${e.gigName}` : ""}{e.billedNumber ? ` · Billed on ${e.billedNumber}` : ""}</span>
                   </span>
                   <span className="font-semibold shrink-0" data-testid="expense-row-amount">{rm(e.amount)}</span>
                 </summary>
-                <div className="px-3 pb-3"><ExpenseForm expense={e} today={today} bookings={bookings} /></div>
+                <div className="px-3 pb-3">
+                  {e.gigId && <Link href={`/gigs/${e.gigId}/edit`} className="text-sm text-amber underline min-h-11 inline-flex items-center" data-testid="expense-job-link">Open job: {e.gigName}</Link>}
+                  <ExpenseForm expense={e} today={today} bookings={bookings} gigs={gigs} />
+                </div>
               </details>
             </li>
           ))}

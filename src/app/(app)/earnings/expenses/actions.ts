@@ -15,17 +15,22 @@ export async function saveExpenseAction(prev: ExpenseState, fd: FormData): Promi
       spentDate: String(fd.get("spent_date") ?? ""), amount: String(fd.get("amount") ?? ""),
       category: String(fd.get("category") ?? ""), vendor: String(fd.get("vendor") ?? ""), note: String(fd.get("note") ?? ""),
       bookingId: String(fd.get("booking_id") ?? ""), receiptNote: String(fd.get("receipt_note") ?? ""),
+      gigId: String(fd.get("gig_id") ?? ""), reimbursable: fd.get("reimbursable") === "on",
     });
   } catch (e) {
     if (e instanceof DocError) return { error: e.message, stamp: prev?.stamp };
     throw e;
   }
-  revalidatePath("/earnings", "layout");
+  revalidatePath("/earnings", "layout"); revalidatePath("/gigs", "layout");
   return { ok: true, stamp: Date.now() };
 }
 
-export async function deleteExpenseAction(id: number): Promise<void> {
+export async function deleteExpenseAction(id: number): Promise<ExpenseState> {
   await requireSession();
-  await deleteExpense(id);
-  revalidatePath("/earnings", "layout");
+  try { await deleteExpense(id); } catch (e) {
+    if (e instanceof DocError) return { error: e.message };
+    throw e;
+  }
+  revalidatePath("/earnings", "layout"); revalidatePath("/gigs", "layout");
+  return { ok: true };
 }

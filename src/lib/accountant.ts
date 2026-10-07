@@ -99,8 +99,8 @@ export async function expensesCsv(year: number): Promise<string> {
   const [from, to] = yearRange(year);
   const rows = await query<{ d: string; kind: string; category: string; payee: string; note: string; booking: string; receipt: string; amount: string }>(
     `select * from (
-       select e.spent_date d, 'Expense' kind, e.category, e.vendor payee, e.note, coalesce(b.title,'') booking, e.receipt_note receipt, e.amount, e.id, 0 ord
-       from expenses e left join bookings b on b.id = e.booking_id
+       select e.spent_date d, 'Expense' kind, e.category, e.vendor payee, e.note, coalesce(b.title, g.name, '') booking, e.receipt_note receipt, e.amount, e.id, 0 ord
+       from expenses e left join bookings b on b.id = e.booking_id left join freelance_gigs g on g.id = e.gig_id
        where e.spent_date >= $1 and e.spent_date < $2
        union all
        select coalesce(k.paid_date, k.due_date, (k.created_at at time zone 'Asia/Kuala_Lumpur')::date) d, 'Booking cost' kind,
@@ -112,7 +112,7 @@ export async function expensesCsv(year: number): Promise<string> {
     [from, to],
   );
   return toCsv(
-    ["Date", "Type", "Category", "Paid to", "Note", "Booking", "Receipt note", "Amount"],
+    ["Date", "Type", "Category", "Paid to", "Note", "Job", "Receipt note", "Amount"],
     rows.map((r) => [r.d, r.kind, r.category, r.payee, r.note, r.booking, r.receipt, round2(Number(r.amount))]),
   );
 }

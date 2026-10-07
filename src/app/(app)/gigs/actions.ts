@@ -5,6 +5,8 @@ import { z } from "zod";
 import { requireSession } from "@/lib/auth";
 import { query, queryOne } from "@/lib/db";
 import { todayKL } from "@/lib/dates";
+import { DocError } from "@/lib/documents";
+import { addExpensesToGigInvoice, createInvoiceForGig, liveInvoiceNumberForGig } from "@/lib/gigInvoice";
 
 export type GigFormState = { error?: string; fieldErrors?: Record<string, string> };
 
@@ -52,9 +54,19 @@ export async function saveGig(_prev: GigFormState, formData: FormData): Promise<
       if (!d.owner_contact) d.owner_contact = [c.contact_person, c.phone].filter(Boolean).join(" · ");
     }
   }
-  const paidDate = d.paid ? d.paid_date ?? todayKL() : null;
   const idRaw = formData.get("id");
   const id = idRaw ? Number(idRaw) : null;
+  // While a job has an invoice, the invoice's payments are the income: paid is controlled from the invoice only.
+  let paidDate = d.paid ? d.paid_date ?? todayKL() : null;
+  if (id) {
+    const invNo = await liveInvoiceNumberForGig(id);
+    const cur = invNo ? await queryOne<{ paid: boolean; paid_date: string | null }>("select paid, paid_date from freelance_gigs where id = $1", [id]) : null;
+    if (invNo && cur) {
+      if (d.paid !== cur.paid)
+        return { error: `This job has invoice ${invNo}. Record the payment on the invoice and the job will update by itself.`, fieldErrors: { paid: "Paid is set from the invoice" } };
+      d.paid = cur.paid; paidDate = cur.paid_date;
+    }
+  }
   const vals = [d.name, d.owner_name, d.owner_contact, d.shoot_date, d.shoot_time, d.location, d.shooter_role,
     d.payment_amount, d.paid, paidDate, d.photos_handover, d.next_action, d.due_date, d.due_time, d.notes, clientId];
   if (id) {
@@ -87,4 +99,29 @@ export async function deleteGig(formData: FormData) {
   revalidatePath("/bookings");
   revalidatePath("/");
   redirect("/bookings?tab=freelance&deleted=1");
+}
+
+export async function createGigInvoiceAction(formData: FormData) {
+  await requireSession();
+  const id = Number(formData.get("id"));
+  let invId: number;
+  try { invId = await createInvoiceForGig(id); } catch (e) {
+    if (e instanceof DocError) redirect(`/gigs/${id}/edit?invoiceError=${encodeURIComponent(e.message)}`);
+    throw e;
+  }
+  revalidatePath("/bookings");
+  revalidatePath("/invoices");
+  redirect(`/invoices/${invId}`);
+}
+
+export async function addExpensesToInvoiceAction(formData: FormData) {
+  await requireSession();
+  const id = Number(formData.get("id"));
+  let r: { id: number; addOn: boolean };
+  try { r = await addExpensesToGigInvoice(id); } catch (e) {
+    if (e instanceof DocError) redirect(`/gigs/${id}/edit?invoiceError=${encodeURIComponent(e.message)}`);
+    throw e;
+  }
+  revalidatePath("/bookings"); revalidatePath("/invoices"); revalidatePath("/earnings", "layout");
+  redirect(`/invoices/${r.id}`);
 }

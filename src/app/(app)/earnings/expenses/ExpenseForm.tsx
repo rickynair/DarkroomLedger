@@ -5,12 +5,13 @@ import { EXPENSE_CATEGORIES } from "@/lib/expense-categories";
 import type { Expense } from "@/lib/expenses";
 
 type BookingOpt = { id: number; label: string };
+type GigOpt = { id: number; label: string };
 
 /** Quick-add (no `expense`) or edit form. Same fields; the optional ones sit under "More details". */
-export function ExpenseForm({ expense, today, bookings }: { expense?: Expense; today: string; bookings: BookingOpt[] }) {
+export function ExpenseForm({ expense, today, bookings, gigs = [] }: { expense?: Expense; today: string; bookings: BookingOpt[]; gigs?: GigOpt[] }) {
   const [state, action, pending] = useActionState<ExpenseState, FormData>(saveExpenseAction, null);
   const k = expense ? `e${expense.id}` : "new";
-  const moreOpen = !!(expense && (expense.bookingId || expense.receiptNote));
+  const moreOpen = !!(expense && (expense.bookingId || expense.gigId || expense.receiptNote));
   return (
     <form action={action} className="grid gap-3" key={expense ? "edit" : `add-${state?.stamp ?? 0}`} data-testid={expense ? `expense-edit-form-${expense.id}` : "expense-add-form"}>
       {expense && <input type="hidden" name="id" value={expense.id} />}
@@ -53,6 +54,20 @@ export function ExpenseForm({ expense, today, bookings }: { expense?: Expense; t
             </select>
           </div>
           <div>
+            <label className="label" htmlFor={`${k}-gig`}>For a freelance job (optional)</label>
+            <select id={`${k}-gig`} name="gig_id" className="select" defaultValue={expense?.gigId ?? ""} data-testid="expense-gig">
+              <option value="">Not for a freelance job</option>
+              {gigs.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
+            </select>
+            <p className="text-xs text-muted mt-1">An expense belongs to a booking or a freelance job, not both.</p>
+          </div>
+          {expense?.gigId && (
+            <label className="flex items-center gap-3 min-h-11">
+              <input type="checkbox" name="reimbursable" defaultChecked={expense.reimbursable} className="size-5 accent-[var(--accent)]" />
+              <span>Client will reimburse me</span>
+            </label>
+          )}
+          <div>
             <label className="label" htmlFor={`${k}-rcpt`}>Receipt note</label>
             <input id={`${k}-rcpt`} name="receipt_note" className="input" maxLength={300} placeholder="e.g. paper receipt in the blue folder" defaultValue={expense?.receiptNote ?? ""} data-testid="expense-receipt" />
           </div>
@@ -70,7 +85,7 @@ function DeleteButton({ id }: { id: number }) {
   const [pending, start] = useTransition();
   return (
     <button type="button" className="btn btn-danger" disabled={pending} data-testid="expense-delete"
-      onClick={() => { if (confirm("Delete this expense?")) start(() => deleteExpenseAction(id)); }}>
+      onClick={() => { if (confirm("Delete this expense?")) start(async () => { const r = await deleteExpenseAction(id); if (r?.error) alert(r.error); }); }}>
       {pending ? "Deleting…" : "Delete"}
     </button>
   );

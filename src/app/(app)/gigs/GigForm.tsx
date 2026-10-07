@@ -2,7 +2,7 @@
 import { useActionState, useState, startTransition } from "react";
 import Link from "next/link";
 import { saveGig, type GigFormState } from "./actions";
-import type { Gig } from "@/lib/gigs";
+import type { GigWithInvoice as Gig } from "@/lib/gigs";
 import type { GigClientOption } from "@/lib/clients";
 
 const BLANK = {
@@ -92,12 +92,13 @@ export function GigForm({ gig, clients = [], initialClientId = null }: { gig?: G
             {err("payment_amount")}
           </div>
         </div>
+        {gig?.invoice && v.paid && <input type="hidden" name="paid" value="on" />}
         <label className="flex items-center gap-3 min-h-11">
-          <input type="checkbox" name="paid" className="size-5 accent-[var(--accent)]" checked={v.paid}
+          <input type="checkbox" name={gig?.invoice ? undefined : "paid"} className="size-5 accent-[var(--accent)]" checked={v.paid} disabled={!!gig?.invoice}
             onChange={(e) => setV((p) => ({ ...p, paid: e.target.checked }))} data-testid="gig-paid" />
-          <span>Paid</span>
+          <span>Paid{gig?.invoice ? ` (set from invoice ${gig.invoice.number})` : ""}</span>
         </label>
-        {v.paid && (
+        {v.paid && !gig?.invoice && (
           <div>
             <label className="label" htmlFor="g-pd">Paid date (defaults to today)</label>
             <input id="g-pd" name="paid_date" type="date" className="input" value={v.paid_date} onChange={set("paid_date")} data-testid="gig-paid-date" />

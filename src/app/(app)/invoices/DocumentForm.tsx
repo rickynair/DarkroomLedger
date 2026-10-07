@@ -35,7 +35,7 @@ export function DocumentForm({
   type, id, number, initial, clients, categories, catalogs, bookings = [], depositDefaults,
 }: {
   type: "invoice" | "quote"; id: number | null; number: string | null; initial: FormInitial;
-  clients: { id: number; label: string }[]; categories: { id: number; name: string }[]; catalogs: CatalogMap; bookings?: { id: number; label: string }[];
+  clients: { id: number; label: string; kind?: "own" | "freelance" }[]; categories: { id: number; name: string }[]; catalogs: CatalogMap; bookings?: { id: number; label: string }[];
   depositDefaults?: DepositDefaults;
 }) {
   const isInvoice = type === "invoice";
@@ -160,9 +160,21 @@ export function DocumentForm({
           <label htmlFor="doc-client" className="label">Client</label>
           <select id="doc-client" data-testid="doc-client" className="select" value={clientId ?? ""} onChange={(e) => setClientId(e.target.value ? Number(e.target.value) : null)}>
             <option value="">Select a client…</option>
-            {clients.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+            {clients.some((c) => c.kind === "freelance") ? (
+              <>
+                {clients.some((c) => c.kind !== "freelance") && (
+                  <optgroup label="Own projects">{clients.filter((c) => c.kind !== "freelance").map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</optgroup>
+                )}
+                <optgroup label="Freelance">{clients.filter((c) => c.kind === "freelance").map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</optgroup>
+              </>
+            ) : clients.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
-          {clients.length === 0 && <p className="text-sm text-muted mt-1"><Link className="text-amber underline" href="/clients/new?kind=own">Add a client</Link> first.</p>}
+          {clients.length === 0 && (
+            <p className="text-sm text-muted mt-1">
+              <Link className="text-amber underline" href="/clients/new?kind=own">Add a client</Link> or{" "}
+              <Link className="text-amber underline" href="/clients/new?kind=freelance">add a freelance client</Link> first.
+            </p>
+          )}
         </div>
         <div className="md:col-span-2">
           <label htmlFor="doc-category" className="label">Category</label>

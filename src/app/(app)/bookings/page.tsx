@@ -4,6 +4,7 @@ import { unpaidCostsByBooking } from "@/lib/costs";
 import { listBookings, BOOKING_STATUSES, type BookingListRow } from "@/lib/bookings";
 import { listCategories } from "@/lib/catalog";
 import { gigTotals, listGigs, type Gig } from "@/lib/gigs";
+import { GigInvoiceBlock } from "../gigs/GigInvoiceBlock";
 import { addMonths, currentYm, isYm, monthLabel } from "@/lib/earnings";
 import { todayKL } from "@/lib/dates";
 import { rm } from "@/lib/money";
@@ -184,8 +185,8 @@ async function FreelanceTab({ sp }: { sp: SP }) {
       ) : (
         <ul className="grid gap-2 md:grid-cols-2" data-testid="gig-list">
           {gigs.map((g) => (
-            <li key={g.id} className="min-w-0">
-              <Link href={`/gigs/${g.id}/edit`} className="card block !py-3 hover:bg-surface2" data-testid={`gig-card-${g.id}`}>
+            <li key={g.id} className="min-w-0 card !p-0 hover:bg-surface2">
+              <Link href={`/gigs/${g.id}/edit`} className="block px-4 py-3" data-testid={`gig-card-${g.id}`}>
                 <div className="flex items-start justify-between gap-3">
                   <span className="font-semibold break-words min-w-0">{g.name}</span>
                   <span className="font-semibold shrink-0">{rm(g.payment_amount)}</span>
@@ -197,6 +198,7 @@ async function FreelanceTab({ sp }: { sp: SP }) {
                   {g.photos_handover === "Incomplete" && <span className="badge badge-sent">Photos to hand over</span>}
                 </div>
               </Link>
+              <div className="px-4 pb-3"><GigInvoiceBlock gig={g} compact /></div>
             </li>
           ))}
         </ul>

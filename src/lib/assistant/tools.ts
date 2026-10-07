@@ -25,7 +25,7 @@ const clientFields = {
 };
 
 export const READ_TOOLS: ToolDef[] = [
-  { name: "find_clients", description: "Search clients by name, company or email. Returns up to 10 matches with ids.", input_schema: obj({ query: str("Search text") }, ["query"]) },
+  { name: "find_clients", description: "Search clients by name, company or email. Returns up to 10 matches with ids and kind (\"own\" = my clients; \"freelance\" = a company that hires me to shoot, invoice-only: never for bookings).", input_schema: obj({ query: str("Search text") }, ["query"]) },
   { name: "list_categories", description: "List the active service categories with ids.", input_schema: obj({}, []) },
   { name: "get_catalog", description: "Get the active packages, units (per-unit services) and add-ons of a category, with ids, prices and inclusions.", input_schema: obj({ category_id: int("Category id") }, ["category_id"]) },
   { name: "find_bookings", description: "Search bookings by title or client, optionally by status.", input_schema: obj({ query: str("Search text"), status: { type: "string", enum: [...BOOKING_STATUSES] } }, []) },
@@ -75,8 +75,8 @@ export async function runReadTool(name: string, raw: unknown): Promise<unknown> 
   const a = asObj(raw);
   switch (name) {
     case "find_clients": {
-      const rows = (await listClients(s(a.query))).slice(0, 10);
-      return { count: rows.length, clients: rows.map((c) => ({ id: c.id, display_name: clientDisplayName(c), company: c.company, email: c.email, phone: c.phone })) };
+      const rows = (await listClients(s(a.query), "all")).slice(0, 10);
+      return { count: rows.length, clients: rows.map((c) => ({ id: c.id, display_name: clientDisplayName(c), kind: c.kind ?? "own", company: c.company, email: c.email, phone: c.phone })) };
     }
     case "list_categories": {
       const rows = await query<{ id: number; name: string }>("select id, name from categories where active order by sort, id");

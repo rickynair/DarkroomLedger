@@ -1,9 +1,12 @@
 import { query } from "./db";
 import { todayKL } from "./dates";
 import { listDocuments } from "./documents";
+import { GIG_HAS_LIVE_INVOICE } from "./gigs";
 
 /** "Earnings" = money received: invoice payments (by paid date) + freelance jobs marked paid
- *  (by paid date, falling back to the shoot date). Void invoices are ignored. */
+ *  (by paid date, falling back to the shoot date). Void invoices are ignored.
+ *  No double counting: a freelance job that has a sent invoice counts ONLY through that invoice's payments
+ *  (shown as freelance income); its own paid flag is skipped. */
 export type Month = { ym: string; mine: number; freelance: number; total: number };
 
 export const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -29,14 +32,22 @@ export async function receivedByMonth(fromYm: string, toYm: string): Promise<Mon
   const [inv, gig] = await Promise.all([
     query<{ ym: string; s: string }>(
       `select to_char(p.paid_date,'YYYY-MM') ym, sum(p.amount)::text s
-       from payments p join documents d on d.id = p.document_id
-       where d.status <> 'void' and p.deleted_at is null and d.doc_type = 'invoice' and p.paid_date >= $1 and p.paid_date < $2 group by 1`,
+       from payments p join documents d on d.id = p.document_id left join clients cl on cl.id = d.client_id
+       where d.status <> 'void' and p.deleted_at is null and d.doc_type = 'invoice' and p.paid_date >= $1 and p.paid_date < $2
+         and d.gig_id is null and coalesce(cl.kind,'own') <> 'freelance' group by 1`,
       [from, to],
     ),
     query<{ ym: string; s: string }>(
-      `select to_char(coalesce(paid_date, shoot_date),'YYYY-MM') ym, sum(payment_amount)::text s
-       from freelance_gigs
-       where paid and coalesce(paid_date, shoot_date) >= $1 and coalesce(paid_date, shoot_date) < $2 group by 1`,
+      `select ym, sum(s)::text s from (
+         select to_char(coalesce(paid_date, shoot_date),'YYYY-MM') ym, payment_amount s
+         from freelance_gigs g
+         where paid and not ${GIG_HAS_LIVE_INVOICE} and coalesce(paid_date, shoot_date) >= $1 and coalesce(paid_date, shoot_date) < $2
+         union all
+         select to_char(p.paid_date,'YYYY-MM'), p.amount
+         from payments p join documents d on d.id = p.document_id left join clients cl on cl.id = d.client_id
+         where d.status <> 'void' and p.deleted_at is null and d.doc_type = 'invoice' and p.paid_date >= $1 and p.paid_date < $2
+           and (d.gig_id is not null or cl.kind = 'freelance')
+       ) x group by 1`,
       [from, to],
     ),
   ]);
@@ -56,13 +67,17 @@ export async function receivedBySource(year: number): Promise<{ name: string; to
   const [inv, gig] = await Promise.all([
     query<{ name: string; s: string }>(
       `select coalesce(c.name,'No category') name, sum(p.amount)::text s
-       from payments p join documents d on d.id = p.document_id left join categories c on c.id = d.category_id
-       where d.status <> 'void' and p.deleted_at is null and d.doc_type = 'invoice' and p.paid_date >= $1 and p.paid_date < $2 group by 1`,
+       from payments p join documents d on d.id = p.document_id left join categories c on c.id = d.category_id left join clients cl on cl.id = d.client_id
+       where d.status <> 'void' and p.deleted_at is null and d.doc_type = 'invoice' and p.paid_date >= $1 and p.paid_date < $2
+         and d.gig_id is null and coalesce(cl.kind,'own') <> 'freelance' group by 1`,
       [from, to],
     ),
     query<{ s: string }>(
-      `select coalesce(sum(payment_amount),0)::text s from freelance_gigs
-       where paid and coalesce(paid_date, shoot_date) >= $1 and coalesce(paid_date, shoot_date) < $2`,
+      `select (coalesce((select sum(payment_amount) from freelance_gigs g
+         where paid and not ${GIG_HAS_LIVE_INVOICE} and coalesce(paid_date, shoot_date) >= $1 and coalesce(paid_date, shoot_date) < $2), 0)
+       + coalesce((select sum(p.amount) from payments p join documents d on d.id = p.document_id left join clients cl on cl.id = d.client_id
+         where d.status <> 'void' and p.deleted_at is null and d.doc_type = 'invoice' and p.paid_date >= $1 and p.paid_date < $2
+           and (d.gig_id is not null or cl.kind = 'freelance')), 0))::text s`,
       [from, to],
     ),
   ]);
@@ -72,11 +87,11 @@ export async function receivedBySource(year: number): Promise<{ name: string; to
   return rows.filter((r) => r.total > 0).sort((a, b) => b.total - a.total);
 }
 
-/** Money still to come in: balances on sent invoices + freelance jobs not yet paid. */
+/** Money still to come in: balances on sent invoices + freelance jobs not yet paid (jobs with a sent invoice are in the invoice balances). */
 export async function stillToCollect(): Promise<{ invoices: number; freelance: number; overdue: number; total: number }> {
   const [docs, g] = await Promise.all([
     listDocuments({ type: "invoice" }),
-    query<{ s: string }>("select coalesce(sum(payment_amount),0)::text s from freelance_gigs where not paid"),
+    query<{ s: string }>(`select coalesce(sum(payment_amount),0)::text s from freelance_gigs g where not paid and not ${GIG_HAS_LIVE_INVOICE}`),
   ]);
   const open = docs.filter((r) => r.storedStatus !== "draft" && r.storedStatus !== "void" && r.balance > 0);
   const invoices = round(open.reduce((s, r) => s + r.balance, 0));

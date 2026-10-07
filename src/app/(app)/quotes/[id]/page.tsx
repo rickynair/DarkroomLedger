@@ -57,7 +57,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
         {s === "declined" && <ActionButton action={setQuoteStatusAction.bind(null, doc.id, "draft")} label="Reopen as draft" testid="quote-reopen" className="btn btn-ghost" />}
         {doc.bookingId ? (
           <Link href={`/bookings/${doc.bookingId}`} data-testid="doc-booking-link" className="btn btn-ghost">Booking: {doc.bookingTitle}</Link>
-        ) : (
+        ) : doc.client?.kind === "freelance" ? null : (
           <ActionButton action={createBookingFromDocumentAction.bind(null, doc.id)} label="Create booking from this quote" testid="doc-create-booking" className="btn btn-ghost" />
         )}
         <Link href={`/pdf?doc=${doc.id}`} data-testid="doc-pdf" className="btn btn-ghost">View PDF</Link>
