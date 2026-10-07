@@ -44,11 +44,11 @@ function where(f: GigFilter) {
   return { sql: conds.length ? `where ${conds.join(" and ")}` : "", params };
 }
 
-/** Attach each job's current (non-void) invoice: a sent one wins over a draft revision. */
+/** Attach each job's current (non-void) main invoice (add-ons don't count): a sent one wins over a draft revision. */
 async function withInvoices(gigs: Gig[]): Promise<GigWithInvoice[]> {
   if (!gigs.length) return [];
   const links = await query<{ id: number; gig_id: number; status: string }>(
-    "select id, gig_id, status from documents where gig_id = any($1::int[]) and doc_type = 'invoice' and status <> 'void' order by (status = 'draft'), (parent_id is not null), id desc",
+    "select id, gig_id, status from documents where gig_id = any($1::int[]) and doc_type = 'invoice' and status <> 'void' and parent_id is null order by (status = 'draft'), id desc",
     [gigs.map((g) => g.id)]);
   if (!links.length) return gigs.map((g) => ({ ...g, invoice: null }));
   const docs = new Map((await listDocuments({ ids: links.map((l) => l.id) })).map((d) => [d.id, d]));

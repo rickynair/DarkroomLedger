@@ -194,7 +194,7 @@ test("accountant CSVs: BOM, headers, rows, void and excluded rows, Malaysia year
   expect(pay.join("\n")).not.toContain(ids.numVoid); // payments on a void invoice are not income
 
   const exp = await get("expenses");
-  expect(exp[0]).toBe("Date,Type,Category,Paid to,Note,Booking,Receipt note,Amount");
+  expect(exp[0]).toBe("Date,Type,Category,Paid to,Note,Job,Receipt note,Amount");
   expect(exp).toContain(`2013-06-15,Expense,Travel,${TAG} Petrol,,,,80.00`);
   expect(exp).toContain(`2013-06-18,Expense,Props,${TAG} Flowers,,${TAG} wedding,,20.00`);
   expect(exp).toContain(`2013-06-10,Booking cost,Freelancer,${TAG} Second shooter,2nd shooter,${TAG} wedding,,200.00`);

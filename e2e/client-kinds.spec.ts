@@ -117,7 +117,7 @@ test("tabs, counts, search stay inside the tab", async ({ page }) => {
   await expect(page.getByTestId("client-list")).not.toContainText(own);
 });
 
-test("pickers list own clients only; job picker lists freelance only", async ({ page }) => {
+test("booking picker lists own clients only; invoice/quote pickers list both; job picker lists freelance only", async ({ page }) => {
   const own = uid("PickOwn"), free = uid("PickFree");
   made.push(own, free);
   await sql("insert into clients (name, kind) values ($1,'own'), ($2,'freelance')", [own, free]);
@@ -125,7 +125,8 @@ test("pickers list own clients only; job picker lists freelance only", async ({ 
     await page.goto(url);
     const opts = await page.getByTestId(id).locator("option").allTextContents();
     expect(opts.join("|")).toContain(own);
-    expect(opts.join("|")).not.toContain(free);
+    // invoices and quotes can be addressed to freelance clients too; bookings are my own projects only
+    if (id === "booking-client") expect(opts.join("|")).not.toContain(free); else expect(opts.join("|")).toContain(free);
   }
   await page.goto("/gigs/new");
   const opts = (await page.getByTestId("gig-client").locator("option").allTextContents()).join("|");

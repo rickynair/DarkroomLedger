@@ -19,7 +19,7 @@ export async function createInvoiceForGig(gigId: number): Promise<number> {
   if (!g) throw new DocError("This job no longer exists.");
   if (!g.client_id || g.client_kind !== "freelance") throw new DocError("Choose a freelance client for this job first, then create the invoice.");
   const existing = await queryOne<{ number: string }>(
-    "select number from documents where gig_id = $1 and doc_type = 'invoice' and status <> 'void' order by id desc limit 1", [gigId]);
+    "select number from documents where gig_id = $1 and doc_type = 'invoice' and status <> 'void' and parent_id is null order by id desc limit 1", [gigId]);
   if (existing) throw new DocError(`This job already has invoice ${existing.number}. Void it first to create another.`);
   const terms = (await queryOne<{ t: number | null }>("select default_payment_terms_days t from business_profile where id = 1"))?.t ?? 7;
   const today = todayStr();
@@ -39,7 +39,7 @@ export async function createInvoiceForGig(gigId: number): Promise<number> {
 /** Block marking a job paid by hand while it has an invoice: the invoice's payments are the income. */
 export async function liveInvoiceNumberForGig(gigId: number): Promise<string | null> {
   const r = await query<{ number: string }>(
-    "select number from documents where gig_id = $1 and doc_type = 'invoice' and status <> 'void' order by id desc limit 1", [gigId]);
+    "select number from documents where gig_id = $1 and doc_type = 'invoice' and status <> 'void' and parent_id is null order by id desc limit 1", [gigId]);
   return r[0]?.number ?? null;
 }
 
