@@ -1,3 +1,5 @@
+-- NOTE: the full, up-to-date demo refresh (all current features, wipes and re-seeds operational data) lives in db/demo-refresh.sql.
+-- This file is the original, smaller seed and is kept for reference.
 -- Fictional demo data for a "Demo Studio" deployment. Dates are relative to today.
 -- Run on a fresh database AFTER schema + catalog seed. Not for real businesses.
 begin;
