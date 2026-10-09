@@ -3,6 +3,7 @@ import { requireSession } from "@/lib/auth";
 import { rm } from "@/lib/money";
 import { todayKL } from "@/lib/dates";
 import { homeSummary } from "@/components/dashboard/data";
+import { dashboardData } from "@/lib/dashboard";
 import { queryOne } from "@/lib/db";
 import { Icon, ICON } from "@/components/icons";
 import { fmtDate } from "./invoices/ui";
@@ -12,8 +13,9 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 export default async function Home() {
   await requireSession();
-  const [s, brand] = await Promise.all([
+  const [s, d, brand] = await Promise.all([
     homeSummary(),
+    dashboardData(),
     queryOne<{ name: string; logo_len: number | null }>("select name, length(logo_data) as logo_len from business_profile where id = 1"),
   ]);
   const today = new Date(`${todayKL()}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -53,6 +55,51 @@ export default async function Home() {
           <p className="text-sm text-muted">Nothing overdue.</p>
         )}
       </section>
+
+      <section className="card grid gap-2" aria-label="This week" data-testid="home-week">
+        <div className="label !mb-0">This week</div>
+        {d.week.length === 0 ? <p className="text-sm text-muted">No shoots in the next 7 days.</p> : (
+          <ul className="grid gap-2">
+            {d.week.map((w, i) => (
+              <li key={i}>
+                <Link href={w.href} className="flex items-center gap-3 min-h-11">
+                  <span aria-hidden="true" className={`w-2.5 h-2.5 rounded-full shrink-0 ${w.kind === "own" ? "bg-badtext" : "bg-amber"}`} />
+                  <span className="grid min-w-0">
+                    <span className="font-semibold truncate">{w.title}</span>
+                    <span className="text-xs text-muted truncate">{fmtDate(w.date)}{w.time ? ` · ${w.time}` : ""}{w.who ? ` · ${w.who}` : ""} · {w.kind === "own" ? "Own" : "Freelance"}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="card grid gap-1" aria-label="Money" data-testid="home-money">
+        <div className="label !mb-0">Money</div>
+        <p className="text-sm">Last month {rm(d.money.lastMonth)}{d.money.change ? ` · this month ${d.money.change.label}` : ""}</p>
+        <p className="text-sm" data-testid="home-to-collect">{d.money.toCollect > 0 ? `${rm(d.money.toCollect)} still to collect` : "Nothing waiting to be collected."}</p>
+      </section>
+
+      <section className="card grid gap-2" aria-label="Pipeline" data-testid="home-pipeline">
+        <div className="label !mb-0">Pipeline</div>
+        <div className="grid grid-cols-4 gap-2 text-center">
+          {d.pipeline.map((p) => (
+            <Link key={p.status} href={`/bookings?status=${p.status}`} className="grid gap-0.5 min-h-11" data-testid={`pipe-${p.status}`}>
+              <span className="text-xl font-bold">{p.count}</span>
+              <span className="text-xs text-muted">{p.label}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <Link href="/bookings?tab=freelance" className="card grid gap-1 hover:bg-surface2" data-testid="home-freelance">
+        <span className="label !mb-0">Freelance</span>
+        <span className="text-sm">{plural(d.freelance.upcoming, "upcoming job")}{d.freelance.unpaidCount ? ` · ${rm(d.freelance.unpaidTotal)} unpaid (${d.freelance.unpaidCount})` : ""}</span>
+        {(d.freelance.toInvoice > 0 || d.freelance.toHandOver > 0) && (
+          <span className="text-xs text-muted">{[d.freelance.toInvoice ? `${d.freelance.toInvoice} to invoice` : "", d.freelance.toHandOver ? `${d.freelance.toHandOver} photos to hand over` : ""].filter(Boolean).join(" · ")}</span>
+        )}
+      </Link>
 
       <Link href="/reminders" data-testid="home-nudge" className="card flex items-center justify-between gap-3 min-h-14 hover:bg-surface2">
         <span className="grid">

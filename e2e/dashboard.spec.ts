@@ -191,3 +191,18 @@ test("home: unknown query params are ignored; /?status=Draft still renders Home"
   await page.goto("/?status=Draft");
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 });
+
+test("Home shows this-week, money, pipeline and freelance cards; a freelance job today appears this week", async ({ page }) => {
+  const name = uid("Wk");
+  await createGig(page, { name, owner: "Weekly Co", date: kl(0), amount: "300" });
+  const id = await gigId(page, name);
+  await page.goto("/");
+  const week = page.getByTestId("home-week");
+  await expect(week).toBeVisible();
+  await expect(week.getByText(name)).toBeVisible();
+  await expect(week.getByText(/Freelance/).first()).toBeVisible();
+  await expect(page.getByTestId("home-money")).toContainText("Last month");
+  for (const s of ["enquiry", "confirmed", "shot", "editing"]) await expect(page.getByTestId(`pipe-${s}`)).toBeVisible();
+  await expect(page.getByTestId("home-freelance")).toContainText("upcoming job");
+  await deleteGig(page, id);
+});
