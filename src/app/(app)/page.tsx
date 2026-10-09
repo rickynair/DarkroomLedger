@@ -6,6 +6,7 @@ import { homeSummary } from "@/components/dashboard/data";
 import { queryOne } from "@/lib/db";
 import { Icon, ICON } from "@/components/icons";
 import { fmtDate } from "./invoices/ui";
+import { CalendarInboxLink } from "./calendar/InboxLink";
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
@@ -63,6 +64,8 @@ export default async function Home() {
             className="min-w-6 h-6 px-1.5 rounded-full bg-accent-solid text-[color:var(--on-accent)] text-xs font-bold grid place-items-center">{s.nudges}</span>
         ) : <span className="text-muted" aria-hidden="true">&rsaquo;</span>}
       </Link>
+
+      <CalendarInboxLink />
 
       <nav aria-label="Modules" className="grid grid-cols-2 gap-3">
         {tiles.map((t) => (

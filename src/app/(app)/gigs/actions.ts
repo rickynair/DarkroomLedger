@@ -6,11 +6,14 @@ import { requireSession } from "@/lib/auth";
 import { query, queryOne } from "@/lib/db";
 import { todayKL } from "@/lib/dates";
 import { DocError } from "@/lib/documents";
+import { ampmOf } from "@/lib/google/events";
+import { forgetLinks, linkImported, removeCalendarEntries, syncGig } from "@/lib/google/sync";
 import { addExpensesToGigInvoice, createInvoiceForGig, liveInvoiceNumberForGig } from "@/lib/gigInvoice";
 
 export type GigFormState = { error?: string; fieldErrors?: Record<string, string> };
 
 const optDate = z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date")]).transform((v) => v || null);
+const optTime = z.union([z.literal(""), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a valid time")]).transform((v) => v || null);
 const ampm = z.enum(["", "AM", "PM"], { error: "Choose AM, PM or leave blank" });
 
 const GigSchema = z.object({
@@ -20,6 +23,8 @@ const GigSchema = z.object({
   client_id: z.union([z.literal(""), z.coerce.number().int().positive()]).default(""),
   shoot_date: optDate,
   shoot_time: ampm,
+  start_time: optTime.optional().transform((v) => v ?? null),
+  end_time: optTime.optional().transform((v) => v ?? null),
   location: z.string().trim().max(300).default(""),
   shooter_role: z.enum(["Main", "2nd Shooter"], { error: "Choose Main or 2nd Shooter" }),
   payment_amount: z.string().trim().regex(/^\d{1,9}(\.\d{1,2})?$/, "Payment must be an amount like 800 or 800.50"),
@@ -42,6 +47,9 @@ export async function saveGig(_prev: GigFormState, formData: FormData): Promise<
     return { error: Object.values(fieldErrors)[0], fieldErrors };
   }
   const d = parsed.data;
+  if (d.end_time && !d.start_time) return { error: "Enter a start time too, or clear the end time.", fieldErrors: { end_time: "Enter a start time too" } };
+  if (d.start_time && d.end_time && d.end_time <= d.start_time) return { error: "End time must be after the start time.", fieldErrors: { end_time: "End time must be after the start time" } };
+  if (d.start_time) d.shoot_time = ampmOf(d.start_time); // exact times win over the AM/PM choice
   // A job may point at a freelance client; an unknown or non-freelance id is ignored. The owner fields stay filled so
   // PDFs, exports and older code keep working.
   let clientId: number | null = null;
@@ -56,6 +64,7 @@ export async function saveGig(_prev: GigFormState, formData: FormData): Promise<
   }
   const idRaw = formData.get("id");
   const id = idRaw ? Number(idRaw) : null;
+  let savedId = id ?? 0;
   // While a job has an invoice, the invoice's payments are the income: paid is controlled from the invoice only.
   let paidDate = d.paid ? d.paid_date ?? todayKL() : null;
   if (id) {
@@ -68,37 +77,54 @@ export async function saveGig(_prev: GigFormState, formData: FormData): Promise<
     }
   }
   const vals = [d.name, d.owner_name, d.owner_contact, d.shoot_date, d.shoot_time, d.location, d.shooter_role,
-    d.payment_amount, d.paid, paidDate, d.photos_handover, d.next_action, d.due_date, d.due_time, d.notes, clientId];
+    d.payment_amount, d.paid, paidDate, d.photos_handover, d.next_action, d.due_date, d.due_time, d.notes, clientId, d.start_time, d.end_time];
   if (id) {
     const r = await query(
       `update freelance_gigs set name=$1, owner_name=$2, owner_contact=$3, shoot_date=$4, shoot_time=$5, location=$6,
          shooter_role=$7, payment_amount=$8, paid=$9, paid_date=$10, photos_handover=$11, next_action=$12,
-         due_date=$13, due_time=$14, notes=$15, client_id=$16, updated_at=now() where id=$17 returning id`,
+         due_date=$13, due_time=$14, notes=$15, client_id=$16, start_time=$17, end_time=$18, updated_at=now() where id=$19 returning id`,
       [...vals, id],
     );
     if (!r.length) return { error: "This job no longer exists." };
   } else {
-    await query(
+    const [row] = await query<{ id: number }>(
       `insert into freelance_gigs (name, owner_name, owner_contact, shoot_date, shoot_time, location, shooter_role,
-         payment_amount, paid, paid_date, photos_handover, next_action, due_date, due_time, notes, client_id)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+         payment_amount, paid, paid_date, photos_handover, next_action, due_date, due_time, notes, client_id, start_time, end_time)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) returning id`,
       vals,
     );
+    savedId = row.id;
+  }
+  // Google Calendar (best effort, never blocks the save). A job added from a calendar entry is linked to it instead of creating a second entry.
+  let cal = "";
+  const calId = String(formData.get("cal_id") ?? ""), calEv = String(formData.get("cal_ev") ?? "");
+  if (!id && calId && calEv) cal = (await linkImported("gig", savedId, calId, calEv)) ? "linked" : "";
+  else {
+    const r = await syncGig(savedId);
+    cal = r.skipped ? "" : r.ok ? (r.created ? "created" : "updated") : "failed";
   }
   revalidatePath("/bookings");
+  revalidatePath("/calendar");
   revalidatePath("/");
   revalidatePath("/earnings");
   revalidatePath("/clients");
-  redirect("/bookings?tab=freelance&saved=1");
+  redirect(`/bookings?tab=freelance&saved=1${cal ? `&cal=${cal}&gig=${savedId}` : ""}`);
 }
 
 export async function deleteGig(formData: FormData) {
   await requireSession();
   const id = Number(formData.get("id"));
-  if (Number.isInteger(id)) await query("delete from freelance_gigs where id=$1", [id]);
+  let cal = "";
+  if (Number.isInteger(id)) {
+    // Deleting the Google entry too is the owner's choice (a checkbox), never automatic.
+    if (formData.get("delete_calendar") === "on") { const r = await removeCalendarEntries("gig", id); if (!r.ok) cal = "&cal=deletefailed"; }
+    await forgetLinks("gig", id);
+    await query("delete from freelance_gigs where id=$1", [id]);
+  }
   revalidatePath("/bookings");
+  revalidatePath("/calendar");
   revalidatePath("/");
-  redirect("/bookings?tab=freelance&deleted=1");
+  redirect(`/bookings?tab=freelance&deleted=1${cal}`);
 }
 
 export async function createGigInvoiceAction(formData: FormData) {

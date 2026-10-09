@@ -10,8 +10,10 @@ import { todayKL } from "@/lib/dates";
 import { rm } from "@/lib/money";
 import { fmtDate } from "../invoices/ui";
 import { ALBUM_LABELS } from "@/lib/album";
+import { CalendarInboxLink } from "../calendar/InboxLink";
+import { CalendarNotice } from "../calendar/CalendarCard";
 
-type SP = { tab?: string; q?: string; status?: string; category?: string; filter?: string; ym?: string; saved?: string; deleted?: string };
+type SP = { tab?: string; q?: string; status?: string; category?: string; filter?: string; ym?: string; saved?: string; deleted?: string; cal?: string; gig?: string };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const FINISHED = ["delivered", "closed", "cancelled"];
 const chip = (on: boolean) =>
@@ -40,6 +42,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
           );
         })}
       </div>
+      <CalendarInboxLink compact />
       {freelance ? <FreelanceTab sp={sp} /> : <MyJobsTab sp={sp} />}
     </div>
   );
@@ -162,6 +165,7 @@ async function FreelanceTab({ sp }: { sp: SP }) {
   return (
     <>
       {sp.saved && <p role="status" className="text-ok text-sm" data-testid="gigs-saved">Saved.</p>}
+      <CalendarNotice cal={sp.cal} kind="gig" id={Number(sp.gig)} />
       {sp.deleted && <p role="status" className="text-ok text-sm">Job deleted.</p>}
       <section className="grid grid-cols-2 gap-3" aria-label="Freelance totals">
         <div className="card min-w-0 !p-3"><div className="label">To collect</div><div className="font-bold text-amber break-words" data-testid="gigs-unpaid-total">{rm(all.unpaid)}</div></div>
@@ -193,7 +197,7 @@ async function FreelanceTab({ sp }: { sp: SP }) {
                 </div>
                 <div className="text-sm text-muted mt-0.5 break-words">{[g.owner_name, g.shooter_role].filter(Boolean).join(" · ")}</div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted mt-1.5">
-                  <span>{g.shoot_date ? `${fmtDate(g.shoot_date)}${g.shoot_time ? ` ${g.shoot_time}` : ""}` : "No date"}</span>
+                  <span>{g.shoot_date ? `${fmtDate(g.shoot_date)}${g.shoot_time ? ` ${g.shoot_time}` : ""}${g.start_time ? ` (${g.start_time}${g.end_time ? `\u2013${g.end_time}` : ""})` : ""}` : "No date"}</span>
                   <PaidBadge g={g} />
                   {g.photos_handover === "Incomplete" && <span className="badge badge-sent">Photos to hand over</span>}
                 </div>

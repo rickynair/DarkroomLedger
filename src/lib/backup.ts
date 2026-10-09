@@ -11,7 +11,7 @@ export const FORMAT_VERSION = 1;
 export const APP_NAME = "Darkroom Ledger";
 
 /** Tables that are not business data: logins, assistant scratch data, our own bookkeeping. */
-const EXCLUDED = /^(users|app_meta|assistant_.*|sessions?|login_.*|auth_.*|password_.*)$/;
+const EXCLUDED = /^(users|app_meta|assistant_.*|sessions?|login_.*|auth_.*|password_.*|google_.*)$/;
 /** Belt and braces: any table with a credential-looking column stays out of the file. */
 const SECRET_COLUMN = /password|secret|token|hash/i;
 

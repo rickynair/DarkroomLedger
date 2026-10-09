@@ -13,8 +13,10 @@ import { getDepositDefaults } from "@/lib/deposit";
 import { query } from "@/lib/db";
 import { BackupExtras } from "./BackupExtras";
 import { AccountantCard } from "./AccountantCard";
+import { GoogleCalendarCard } from "./GoogleCalendarCard";
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ gcal?: string }> }) {
+  const { gcal } = await searchParams;
   const session = await requireSession();
   const theme = await currentTheme();
   const deposit = await getDepositDefaults();
@@ -60,6 +62,8 @@ export default async function SettingsPage() {
         <h2 id="set-num" className="font-semibold">Invoice &amp; quote numbers</h2>
         <NumberingForm nextInvoice={next("invoice")} nextQuote={next("quote")} />
       </section>
+
+      <GoogleCalendarCard flash={gcal} />
 
       <SettingsForm profile={profile} />
 

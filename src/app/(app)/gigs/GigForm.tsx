@@ -6,23 +6,28 @@ import type { GigWithInvoice as Gig } from "@/lib/gigs";
 import type { GigClientOption } from "@/lib/clients";
 
 const BLANK = {
-  name: "", client_id: "", owner_name: "", owner_contact: "", shoot_date: "", shoot_time: "", location: "",
+  name: "", client_id: "", owner_name: "", owner_contact: "", shoot_date: "", shoot_time: "", start_time: "", end_time: "", location: "",
   shooter_role: "Main", payment_amount: "", paid: false, paid_date: "", photos_handover: "Incomplete",
   next_action: "", due_date: "", due_time: "", notes: "",
 };
 
-export function GigForm({ gig, clients = [], initialClientId = null }: { gig?: Gig; clients?: GigClientOption[]; initialClientId?: number | null }) {
+export function GigForm({ gig, clients = [], initialClientId = null, prefill, calLink }: {
+  gig?: Gig; clients?: GigClientOption[]; initialClientId?: number | null;
+  /** Values copied from a Google Calendar entry, and the entry the new job will be linked to. */
+  prefill?: Partial<typeof BLANK>; calLink?: { cal: string; ev: string };
+}) {
   const pre = initialClientId ? clients.find((c) => c.id === initialClientId) : undefined;
   const [state, action, pending] = useActionState<GigFormState, FormData>(saveGig, {});
   const [v, setV] = useState({
     ...BLANK,
     ...(gig && {
       client_id: gig.client_id ? String(gig.client_id) : "", name: gig.name, owner_name: gig.owner_name, owner_contact: gig.owner_contact, shoot_date: gig.shoot_date ?? "",
-      shoot_time: gig.shoot_time, location: gig.location, shooter_role: gig.shooter_role,
+      shoot_time: gig.shoot_time, start_time: gig.start_time ?? "", end_time: gig.end_time ?? "", location: gig.location, shooter_role: gig.shooter_role,
       payment_amount: gig.payment_amount.toFixed(2), paid: gig.paid, paid_date: gig.paid_date ?? "",
       photos_handover: gig.photos_handover, next_action: gig.next_action, due_date: gig.due_date ?? "",
       due_time: gig.due_time, notes: gig.notes,
     }),
+    ...(!gig && prefill),
     ...(pre && { client_id: String(pre.id), owner_name: pre.owner, owner_contact: pre.contact }),
   });
   const set = (k: keyof typeof BLANK) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
@@ -31,8 +36,12 @@ export function GigForm({ gig, clients = [], initialClientId = null }: { gig?: G
     const c = clients.find((x) => String(x.id) === e.target.value);
     setV((p) => ({ ...p, client_id: e.target.value, ...(c && { owner_name: c.owner, owner_contact: c.contact }) }));
   };
+  const setStart = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const t = e.target.value; // exact times win over AM/PM, so keep the AM/PM box in step
+    setV((p) => ({ ...p, start_time: t, ...(t && { shoot_time: Number(t.slice(0, 2)) < 12 ? "AM" : "PM" }) }));
+  };
   const fe = state.fieldErrors ?? {};
-  const moreOpen = !!(pre?.contact) || !!(gig && (gig.owner_contact || gig.location || gig.next_action || gig.due_date || gig.notes || gig.photos_handover === "Complete")) || !!(fe.due_date || fe.paid_date);
+  const moreOpen = !!(pre?.contact) || !!(v.start_time || v.end_time || prefill?.location || prefill?.notes) || !!(gig && (gig.owner_contact || gig.location || gig.next_action || gig.due_date || gig.notes || gig.photos_handover === "Complete")) || !!(fe.due_date || fe.paid_date);
   const err = (k: string) => (fe[k] ? <p className="text-bad text-xs mt-1" role="alert">{fe[k]}</p> : null);
 
   return (
@@ -45,6 +54,7 @@ export function GigForm({ gig, clients = [], initialClientId = null }: { gig?: G
       }}
     >
       {gig && <input type="hidden" name="id" value={gig.id} />}
+      {calLink && <><input type="hidden" name="cal_id" value={calLink.cal} /><input type="hidden" name="cal_ev" value={calLink.ev} /></>}
       {state.error && <p role="alert" className="card border-bad text-bad text-sm" data-testid="gig-error">{state.error}</p>}
 
       <div className="card grid gap-3">
@@ -119,6 +129,19 @@ export function GigForm({ gig, clients = [], initialClientId = null }: { gig?: G
             <label className="label" htmlFor="g-loc">Location</label>
             <input id="g-loc" name="location" className="input" value={v.location} onChange={set("location")} data-testid="gig-location" />
           </div>
+        </div>
+        <div className="grid gap-3 grid-cols-2">
+          <div>
+            <label className="label" htmlFor="g-start">Start time</label>
+            <input id="g-start" name="start_time" type="time" className="input" value={v.start_time} onChange={setStart} data-testid="gig-start-time" />
+            {err("start_time")}
+          </div>
+          <div>
+            <label className="label" htmlFor="g-end">End time</label>
+            <input id="g-end" name="end_time" type="time" className="input" value={v.end_time} onChange={set("end_time")} data-testid="gig-end-time" />
+            {err("end_time")}
+          </div>
+          <p className="text-xs text-muted col-span-2 -mt-1">Optional. Used for the calendar entry; AM/PM follows the start time.</p>
         </div>
         <div>
           <label className="label" htmlFor="g-ho">Photos handover</label>

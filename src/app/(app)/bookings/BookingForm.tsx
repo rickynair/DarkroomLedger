@@ -11,8 +11,8 @@ export type BookingInitial = {
 const STATUSES = ["enquiry", "confirmed", "shot", "editing", "delivered", "closed", "cancelled"];
 
 export function BookingForm({
-  id, initial, clients, categories,
-}: { id: number | null; initial: BookingInitial; clients: { id: number; label: string }[]; categories: { id: number; name: string }[] }) {
+  id, initial, clients, categories, calLink,
+}: { id: number | null; initial: BookingInitial; clients: { id: number; label: string }[]; categories: { id: number; name: string }[]; calLink?: { cal: string; ev: string } }) {
   const [state, action, pending] = useActionState(saveBookingAction.bind(null, id), null);
   const seq = useRef(100);
   const [clientId, setClientId] = useState(initial.clientId);
@@ -38,6 +38,7 @@ export function BookingForm({
   return (
     <form action={action} className="grid gap-4" data-testid="booking-form">
       <input type="hidden" name="payload" value={payload} />
+      {calLink && <><input type="hidden" name="cal_id" value={calLink.cal} /><input type="hidden" name="cal_ev" value={calLink.ev} /></>}
       {state?.error && <p role="alert" data-testid="booking-error" className="card text-bad text-sm">{state.error}</p>}
 
       <section className="card grid gap-4 md:grid-cols-2">

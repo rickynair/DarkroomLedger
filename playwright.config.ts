@@ -22,6 +22,16 @@ const server =
     ? `NEXT_DIST_DIR=.next-e2e-${PORT} npx next build && NEXT_DIST_DIR=.next-e2e-${PORT} npx next start -p ${PORT}`
     : `NEXT_DIST_DIR=.next-e2e-${PORT} npx next dev -p ${PORT}`;
 
+// The Google Calendar specs run against e2e/fake-google.ts (never the real Google). The app is pointed at it here;
+// without an existing connection row none of this has any effect on other specs.
+const FAKE_PORT = Number(process.env.FAKE_GOOGLE_PORT ?? PORT + 1);
+const googleEnv = {
+  GOOGLE_CLIENT_ID: "fake-client-id",
+  GOOGLE_CLIENT_SECRET: "fake-client-secret",
+  GOOGLE_OAUTH_BASE: `http://localhost:${FAKE_PORT}`,
+  GOOGLE_API_BASE: `http://localhost:${FAKE_PORT}`,
+};
+
 export default defineConfig({
   testDir: "e2e",
   timeout: 60_000,
@@ -36,12 +46,22 @@ export default defineConfig({
     trace: "retain-on-failure",
     launchOptions,
   },
-  webServer: {
-    command: server,
-    url: `http://localhost:${PORT}/login`,
-    reuseExistingServer: true,
-    timeout: 300_000,
-  },
+  webServer: [
+    {
+      command: server,
+      url: `http://localhost:${PORT}/login`,
+      reuseExistingServer: true,
+      timeout: 300_000,
+      env: { ...(process.env as Record<string, string>), ...googleEnv },
+    },
+    {
+      command: "npx tsx e2e/fake-google.ts",
+      url: `http://localhost:${FAKE_PORT}/__admin/state`,
+      reuseExistingServer: true,
+      timeout: 60_000,
+      env: { ...(process.env as Record<string, string>), FAKE_GOOGLE_PORT: String(FAKE_PORT) },
+    },
+  ],
   projects: [
     { name: "setup", testMatch: /auth\.setup\.ts/, use: { ...devices["Desktop Chrome"], launchOptions } },
     {

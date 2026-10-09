@@ -10,6 +10,9 @@ export type Gig = {
   client_id: number | null;
   shoot_date: string | null;
   shoot_time: "" | "AM" | "PM";
+  /** Exact times (HH:MM), optional. When start_time is set, shoot_time is derived from it. */
+  start_time: string | null;
+  end_time: string | null;
   location: string;
   shooter_role: "Main" | "2nd Shooter";
   payment_amount: number;
@@ -30,7 +33,8 @@ export type GigWithInvoice = Gig & { invoice: GigInvoice | null };
 export const GIG_HAS_LIVE_INVOICE = `exists (select 1 from documents gd where gd.gig_id = g.id and gd.doc_type = 'invoice' and gd.status not in ('void','draft'))`;
 
 type Row = Omit<Gig, "payment_amount"> & { payment_amount: string };
-const map = (r: Row): Gig => ({ ...r, payment_amount: Number(r.payment_amount) });
+const hhmm = (v: string | null) => (v ? v.slice(0, 5) : null);
+const map = (r: Row): Gig => ({ ...r, payment_amount: Number(r.payment_amount), start_time: hhmm(r.start_time), end_time: hhmm(r.end_time) });
 
 export type GigFilter = { month?: number | null; year?: number | null; unpaid?: boolean; handover?: boolean };
 

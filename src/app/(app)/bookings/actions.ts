@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth";
 import { DocError, createBookingFromDocument } from "@/lib/documents";
+import { forgetLinks, linkImported, syncBooking } from "@/lib/google/sync";
 import { deleteBooking, markDelivered, saveBooking, saveDelivery, setAlbumStatus, toggleChecklistStep } from "@/lib/bookings";
 
 export type BookingActionState = { error?: string; ok?: string } | null;
@@ -18,8 +19,17 @@ export async function saveBookingAction(id: number | null, _prev: BookingActionS
   try { payload = JSON.parse(String(fd.get("payload") ?? "")); } catch { return { error: "Could not read the form. Please try again." }; }
   let saved: { id: number };
   try { saved = await saveBooking(id, payload); } catch (e) { return fail(e); }
+  // Google Calendar (best effort, never blocks the save). A booking added from a calendar entry is linked to it instead of creating a second one.
+  let cal = "";
+  const calId = String(fd.get("cal_id") ?? ""), calEv = String(fd.get("cal_ev") ?? "");
+  if (id == null && calId && calEv) cal = (await linkImported("booking", saved.id, calId, calEv, 0)) ? "linked" : "";
+  else {
+    const r = await syncBooking(saved.id);
+    cal = r.skipped ? "" : r.ok ? (r.created ? "created" : "updated") : "failed";
+  }
   revalidatePath("/bookings");
-  redirect(`/bookings/${saved.id}`);
+  revalidatePath("/calendar");
+  redirect(`/bookings/${saved.id}${cal ? `?cal=${cal}` : ""}`);
 }
 
 export async function toggleStepAction(bookingId: number, key: string, value: boolean): Promise<BookingActionState> {
@@ -60,8 +70,10 @@ export async function markDeliveredAction(bookingId: number): Promise<BookingAct
 
 export async function deleteBookingAction(id: number): Promise<BookingActionState> {
   await requireSession();
+  await forgetLinks("booking", id); // the Google entries stay; removing them is a separate, explicit button on the booking page
   await deleteBooking(id);
   revalidatePath("/bookings");
+  revalidatePath("/calendar");
   redirect("/bookings");
 }
 

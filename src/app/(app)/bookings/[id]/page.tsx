@@ -13,15 +13,19 @@ import { DeliveryCard } from "./DeliveryCard";
 import { todayKL } from "@/lib/dates";
 import CostsSection from "./CostsSection";
 import BookingProfit from "./BookingProfit";
+import { linksFor } from "@/lib/google/sync";
+import { CalendarCard, calNotice } from "../../calendar/CalendarCard";
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export default async function BookingPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function BookingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ cal?: string }> }) {
   await requireSession();
   const { id } = await params;
+  const { cal } = await searchParams;
   const b = await getBooking(Number(id));
   if (!b) notFound();
   const docs = await listDocuments({ bookingIds: [b.id] });
+  const calLinks = (await linksFor("booking", b.id)).length > 0;
   const fin = bookingFinancials(docs);
   const sentInvoice = docs.some((d) => d.docType === "invoice" && d.storedStatus !== "draft" && d.storedStatus !== "void");
   const flags = deliveryFlags(b, todayKL());
@@ -41,9 +45,10 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
         <Link href={`/bookings/${b.id}/edit`} data-testid="booking-edit" className="btn btn-ghost">Edit</Link>
         <Link href={`/invoices/new?${q}`} data-testid="booking-new-invoice" className="btn">New invoice for this booking</Link>
         <Link href={`/quotes/new?${q}`} data-testid="booking-new-quote" className="btn btn-ghost">New quote</Link>
-        <ActionButton action={deleteBookingAction.bind(null, b.id)} label="Delete" testid="booking-delete" className="btn btn-danger" confirmText="Delete this booking? Linked quotes and invoices are kept." />
+        <ActionButton action={deleteBookingAction.bind(null, b.id)} label="Delete" testid="booking-delete" className="btn btn-danger" confirmText={`Delete this booking? Linked quotes and invoices are kept.${calLinks ? " Its Google Calendar entries stay (use Remove from Google Calendar first if you want them gone)." : ""}`} />
       </div>
 
+      {cal && cal !== "failed" && calNotice(cal) && <p role="status" className="text-ok text-sm" data-testid="calendar-notice">{calNotice(cal)}</p>}
       <section className="card grid grid-cols-2 gap-3 text-sm sm:grid-cols-4" data-testid="booking-summary">
         <Stat k="Delivery due" v={b.dueDate ? `${fmtDate(b.dueDate)}${b.dueTime ? ` ${b.dueTime}` : ""}` : "—"} />
         <Stat k="Album" v={b.hasAlbum ? `${b.amendmentRounds ? `Yes · ${b.amendmentRounds}` : "Yes"}${b.albumStatus !== "none" ? ` · ${ALBUM_LABELS[b.albumStatus]}` : ""}` : "No"} />
@@ -84,6 +89,8 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
           </ul>
         )}
       </section>
+
+      <CalendarCard kind="booking" id={b.id} fail={cal === "failed"} />
 
       <section className="card grid gap-3" data-testid="booking-documents">
         <h2 className="font-semibold">Quotes &amp; invoices</h2>
