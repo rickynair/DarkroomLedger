@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { test, expect, request as pwRequest, type Page } from "@playwright/test";
 import { uid } from "./helpers";
 import { sql } from "./dbx";

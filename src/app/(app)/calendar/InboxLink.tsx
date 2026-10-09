@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { getConnection } from "@/lib/google/client";
+import { getConnection, inboxIsStale } from "@/lib/google/client";
 import { googleConfigured } from "@/lib/google/config";
 import { InboxRefresher } from "./InboxRefresher";
 
-const STALE_MS = 15 * 60_000;
 const plural = (n: number) => `${n} calendar ${n === 1 ? "entry" : "entries"} to add`;
 
 /** Link to the calendar inbox from Home and Bookings. Only exists for a connected owner; the badge only when something is waiting.
@@ -13,7 +12,7 @@ export async function CalendarInboxLink({ compact = false }: { compact?: boolean
   const c = await getConnection();
   if (!c) return null;
   const n = c.inboxCount ?? 0;
-  const stale = !c.needsReconnect && (!c.inboxCheckedAt || Date.now() - c.inboxCheckedAt.getTime() > STALE_MS);
+  const stale = inboxIsStale(c);
   const sub = c.needsReconnect ? "Reconnect Google Calendar" : n > 0 ? plural(n) : "Nothing new to add";
   if (compact) {
     return (

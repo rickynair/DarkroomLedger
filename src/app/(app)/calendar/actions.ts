@@ -17,7 +17,7 @@ const refresh = (kind?: SyncKind, id?: number) => {
 const kindOf = (v: unknown): SyncKind | null => (v === "gig" || v === "booking" ? v : null);
 
 /** Ignore: remember the entry so it never shows up in the inbox again (it can be restored from the Ignored list). */
-export async function ignoreEvent(cal: string, eventId: string, _prev: CalState): Promise<CalState> {
+export async function ignoreEvent(cal: string, eventId: string): Promise<CalState> {
   await requireSession();
   const c = await activeConnection();
   const ev = c ? await getEvent(c.userId, cal, eventId).catch(() => null) : null;
@@ -26,7 +26,7 @@ export async function ignoreEvent(cal: string, eventId: string, _prev: CalState)
   return { ok: "Ignored." };
 }
 
-export async function restoreIgnored(linkId: number, _prev: CalState): Promise<CalState> {
+export async function restoreIgnored(linkId: number): Promise<CalState> {
   await requireSession();
   await query("delete from calendar_links where id = $1 and kind = 'ignored'", [linkId]);
   refresh();
@@ -34,7 +34,7 @@ export async function restoreIgnored(linkId: number, _prev: CalState): Promise<C
 }
 
 /** "Link existing": the entry is already in the app, so tie them together instead of creating a duplicate. */
-export async function linkExisting(cal: string, eventId: string, kind: SyncKind, targetId: number, _prev: CalState): Promise<CalState> {
+export async function linkExisting(cal: string, eventId: string, kind: SyncKind, targetId: number): Promise<CalState> {
   await requireSession();
   const c = await activeConnection();
   const ev = c ? await getEvent(c.userId, cal, eventId).catch(() => null) : null;
@@ -56,7 +56,7 @@ export async function linkExisting(cal: string, eventId: string, kind: SyncKind,
 }
 
 /** The manual button on a job/booking page, and "Retry" after a failed save. Works even when the "create entries" switch is off. */
-export async function syncNowAction(kind: SyncKind, id: number, _prev: CalState): Promise<CalState> {
+export async function syncNowAction(kind: SyncKind, id: number): Promise<CalState> {
   await requireSession();
   const r = await syncItem(kind, id, { force: true });
   refresh(kind, id);
@@ -66,7 +66,7 @@ export async function syncNowAction(kind: SyncKind, id: number, _prev: CalState)
 }
 
 /** "Update the app" for a changed calendar entry. */
-export async function updateAppFromCalendar(linkId: number, kind: SyncKind, id: number, _prev: CalState): Promise<CalState> {
+export async function updateAppFromCalendar(linkId: number, kind: SyncKind, id: number): Promise<CalState> {
   await requireSession();
   const r = await applyGoogleToApp(linkId);
   refresh(kind, id);
@@ -74,19 +74,19 @@ export async function updateAppFromCalendar(linkId: number, kind: SyncKind, id: 
 }
 
 /** "Update the calendar" for a changed calendar entry. */
-export async function updateCalendarFromApp(kind: SyncKind, id: number, _prev: CalState): Promise<CalState> {
-  return syncNowAction(kind, id, _prev);
+export async function updateCalendarFromApp(kind: SyncKind, id: number): Promise<CalState> {
+  return syncNowAction(kind, id);
 }
 
 /** "Keep as it is": accept Google's state as the new baseline and leave the app alone. */
-export async function keepAsIs(linkId: number, kind: SyncKind, id: number, _prev: CalState): Promise<CalState> {
+export async function keepAsIs(linkId: number, kind: SyncKind, id: number): Promise<CalState> {
   await requireSession();
   await acceptGoogleState(linkId);
   refresh(kind, id);
   return { ok: "Okay, left as it is." };
 }
 
-export async function removeEntriesAction(kind: SyncKind, id: number, _prev: CalState): Promise<CalState> {
+export async function removeEntriesAction(kind: SyncKind, id: number): Promise<CalState> {
   await requireSession();
   if (!kindOf(kind)) return { error: "Unknown item." };
   const r = await removeCalendarEntries(kind, id);

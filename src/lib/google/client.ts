@@ -60,6 +60,11 @@ export async function getConnection(userId?: number): Promise<Connection | null>
   }
 }
 
+/** The saved "entries to add" count is older than 15 minutes (or missing), so Home refreshes it in the background. */
+export function inboxIsStale(c: Connection): boolean {
+  return !c.needsReconnect && (!c.inboxCheckedAt || Date.now() - c.inboxCheckedAt.getTime() > 15 * 60_000);
+}
+
 /** A connection that can be used right now. */
 export async function activeConnection(): Promise<Connection | null> {
   if (!googleConfigured()) return null;

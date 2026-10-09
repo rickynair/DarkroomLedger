@@ -33,7 +33,7 @@ export async function saveGoogleSettings(_prev: GoogleSettingsState, fd: FormDat
   return { ok: "Saved." };
 }
 
-export async function disconnectGoogle(_prev: GoogleSettingsState): Promise<GoogleSettingsState> {
+export async function disconnectGoogle(): Promise<GoogleSettingsState> {
   const s = await requireSession();
   await disconnect(s.userId);
   revalidatePath("/settings"); revalidatePath("/calendar"); revalidatePath("/");
