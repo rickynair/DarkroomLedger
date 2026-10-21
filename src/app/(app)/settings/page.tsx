@@ -14,6 +14,7 @@ import { query } from "@/lib/db";
 import { BackupExtras } from "./BackupExtras";
 import { AccountantCard } from "./AccountantCard";
 import { GoogleCalendarCard } from "./GoogleCalendarCard";
+import { EnquiryLinkCard } from "./EnquiryLinkCard";
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ gcal?: string }> }) {
   const { gcal } = await searchParams;
@@ -62,6 +63,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <h2 id="set-num" className="font-semibold">Invoice &amp; quote numbers</h2>
         <NumberingForm nextInvoice={next("invoice")} nextQuote={next("quote")} />
       </section>
+
+      <EnquiryLinkCard />
 
       <GoogleCalendarCard flash={gcal} />
 

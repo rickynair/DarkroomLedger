@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 
 // Reachable without a session: login, PWA plumbing (manifest, service worker, icons, offline page).
-const PUBLIC = ["/login", "/offline", "/manifest.webmanifest", "/sw.js"];
+const PUBLIC = ["/login", "/enquiry", "/offline", "/manifest.webmanifest", "/sw.js"];
 const PUBLIC_PREFIX = ["/icons/"];
 
 export async function proxy(req: NextRequest) {

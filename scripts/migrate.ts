@@ -41,12 +41,15 @@ async function main() {
     ]);
   }
 
-  // business defaults (only fill blanks, never overwrite what the owner entered)
+  // business defaults (only fill blanks, never overwrite what the owner entered). Set BUSINESS_REG_NO / BUSINESS_EMAIL to seed them.
+  const regNo = process.env.BUSINESS_REG_NO ?? "";
+  const bizEmail = process.env.BUSINESS_EMAIL ?? process.env.OWNER_EMAIL ?? "";
   await c.query(
     `update business_profile set
-       registration_no = case when registration_no = '' then 'JR0180655-P' else registration_no end,
-       email = case when email = '' then 'info.imagegnation@gmail.com' else email end
+       registration_no = case when registration_no = '' then $1 else registration_no end,
+       email = case when email = '' then $2 else email end
      where id = 1`,
+    [regNo, bizEmail],
   );
 
   // owner login
