@@ -468,3 +468,7 @@ create table if not exists calendar_links (
 );
 create index if not exists calendar_links_gig on calendar_links(gig_id);
 create index if not exists calendar_links_booking on calendar_links(booking_id);
+
+-- v1.13 home-charts
+-- Optional yearly earnings target shown as a progress bar on Home
+alter table business_profile add column if not exists yearly_target numeric(12,2);

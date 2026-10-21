@@ -1,7 +1,7 @@
 import { query } from "./db";
 import { todayKL } from "./dates";
 import { listBookings, type BookingStatus } from "./bookings";
-import { addMonths, receivedByMonth, stillToCollect, pctChange } from "./earnings";
+import { addMonths, receivedByMonth, stillToCollect, pctChange, yearProgress, receivablesAgeing, type AgeBucket } from "./earnings";
 import { listGigs } from "./gigs";
 
 export type WeekItem = {
@@ -10,6 +10,9 @@ export type WeekItem = {
 
 export type Dashboard = {
   week: WeekItem[];
+  today: WeekItem[];
+  year: Awaited<ReturnType<typeof yearProgress>>;
+  ageing: AgeBucket[];
   money: { thisMonth: number; lastMonth: number; change: ReturnType<typeof pctChange>; toCollect: number; overdue: number };
   pipeline: { status: BookingStatus; label: string; count: number }[];
   freelance: { upcoming: number; unpaidCount: number; unpaidTotal: number; toHandOver: number; toInvoice: number };
@@ -30,7 +33,7 @@ export async function dashboardData(): Promise<Dashboard> {
   const today = todayKL();
   const ym = today.slice(0, 7);
   const weekEnd = addDays(today, 6);
-  const [months, collect, bookings, gigs, events] = await Promise.all([
+  const [months, collect, bookings, gigs, events, year, ageing] = await Promise.all([
     receivedByMonth(addMonths(ym, -1), ym),
     stillToCollect(),
     listBookings(),
@@ -42,6 +45,8 @@ export async function dashboardData(): Promise<Dashboard> {
        order by e.event_date, e.start_time nulls last`,
       [today, weekEnd],
     ),
+    yearProgress(),
+    receivablesAgeing(),
   ]);
   const week: WeekItem[] = [
     ...events.map((e): WeekItem => ({ kind: "own", date: e.event_date, title: e.title, who: e.client ?? "", href: `/bookings/${e.booking_id}`, time: (e.start_time ?? "").slice(0, 5) })),
@@ -55,6 +60,9 @@ export async function dashboardData(): Promise<Dashboard> {
   const unpaid = gigs.filter((g) => !g.paid && !g.invoice?.counted);
   return {
     week,
+    today: week.filter((w) => w.date === today),
+    year,
+    ageing,
     money: { thisMonth: now.total, lastMonth: last.total, change: pctChange(now.total, last.total), toCollect: collect.total, overdue: collect.overdue },
     pipeline: PIPE.map((p) => ({ ...p, count: live.filter((b) => b.status === p.status).length })),
     freelance: {

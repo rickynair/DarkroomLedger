@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireSession } from "@/lib/auth";
 import { Logo } from "@/components/Logo";
 import { Nav } from "@/components/Nav";
+import { QuickAdd } from "@/components/QuickAdd";
 import { Icon, ICON } from "@/components/icons";
 import { AssistantHeaderButton, AssistantLauncher } from "@/components/assistant/AssistantLauncher";
 import { assistantConfigured } from "@/lib/assistant/llm";
@@ -27,6 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </header>
       <main className="mx-auto w-full max-w-5xl px-4 py-5 pb-24 md:pb-8 flex-1">{children}</main>
       <Nav variant="bottom" />
+      <QuickAdd />
       <AssistantLauncher enabled={assistantConfigured()} />
     </>
   );

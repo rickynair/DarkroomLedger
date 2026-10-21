@@ -206,3 +206,45 @@ test("Home shows this-week, money, pipeline and freelance cards; a freelance job
   await expect(page.getByTestId("home-freelance")).toContainText("upcoming job");
   await deleteGig(page, id);
 });
+
+test("Home Today card lists a job happening today", async ({ page }) => {
+  const name = uid("Td");
+  await createGig(page, { name, owner: "Today Co", date: kl(0), amount: "100" });
+  const id = await gigId(page, name);
+  await page.goto("/");
+  await expect(page.getByTestId("home-today")).toContainText(name);
+  await deleteGig(page, id);
+});
+
+test("Home year bar, cash bar and yearly target", async ({ page }) => {
+  await sql("update business_profile set yearly_target = null where id = 1");
+  await page.goto("/");
+  await expect(page.getByTestId("year-progress")).toContainText("so far");
+  await expect(page.getByTestId("cash-bar")).toContainText("Still owed");
+  await expect(page.getByTestId("year-target-line")).toHaveCount(0);
+  await page.getByTestId("target-open").click();
+  await page.getByTestId("target-input").fill("1000000");
+  await page.getByTestId("target-save").click();
+  await expect(page.getByTestId("year-target-line")).toContainText("of your RM 1,000,000.00 target");
+  await page.getByTestId("target-open").click();
+  await page.getByTestId("target-input").fill("");
+  await page.getByTestId("target-save").click();
+  await expect(page.getByTestId("year-target-line")).toHaveCount(0);
+});
+
+test("Unpaid invoices are grouped by days late on Home", async ({ page }) => {
+  const c = uid("Age");
+  await createClient(page, { name: c });
+  await quickInvoice(page, { client: c, rate: 200, send: true });
+  await page.goto("/");
+  await expect(page.getByTestId("home-ageing")).toBeVisible();
+});
+
+test("Quick-add button opens the add menu", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("quick-add-btn").click();
+  await page.getByTestId("quick-bookings").click();
+  await expect(page).toHaveURL(/\/bookings\/new/);
+  await page.goto("/bookings/new");
+  await expect(page.getByTestId("quick-add")).toHaveCount(0);
+});

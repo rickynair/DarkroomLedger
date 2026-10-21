@@ -8,6 +8,8 @@ import { queryOne } from "@/lib/db";
 import { Icon, ICON } from "@/components/icons";
 import { fmtDate } from "./invoices/ui";
 import { CalendarInboxLink } from "./calendar/InboxLink";
+import { YearBar, CashBar, AgeingBars } from "@/components/dashboard/HomeCharts";
+import { TargetForm } from "./TargetForm";
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
@@ -44,6 +46,28 @@ export default async function Home() {
         <h1 className="page-title">Home</h1>
       </header>
 
+      <section className="card grid gap-2" aria-label="Today" data-testid="home-today">
+        <div className="label !mb-0">Today</div>
+        {d.today.length === 0 ? <p className="text-sm text-muted">No shoots today.</p> : (
+          <ul className="grid gap-2 list-none p-0 m-0">
+            {d.today.map((w, i) => (
+              <li key={i}>
+                <Link href={w.href} className="flex items-center gap-3 min-h-11">
+                  <span aria-hidden="true" className={`w-2.5 h-2.5 rounded-full shrink-0 ${w.kind === "own" ? "bg-badtext" : "bg-amber"}`} />
+                  <span className="grid min-w-0">
+                    <span className="font-semibold truncate">{w.title}</span>
+                    <span className="text-xs text-muted truncate">{w.time || "All day"}{w.who ? ` · ${w.who}` : ""}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {(d.freelance.toHandOver > 0 || s.nudges > 0) && (
+          <p className="text-xs text-muted">{[d.freelance.toHandOver ? `${d.freelance.toHandOver} freelance photos to hand over` : "", s.nudges ? `${plural(s.nudges, "reminder")} to send` : ""].filter(Boolean).join(" · ")}</p>
+        )}
+      </section>
+
       <section className="card grid gap-1" aria-label="This month" data-testid="home-summary">
         <div className="label !mb-0">Received this month</div>
         <div className="text-2xl font-bold" data-testid="stat-paid-month">{rm(s.received)}</div>
@@ -75,11 +99,22 @@ export default async function Home() {
         )}
       </section>
 
-      <section className="card grid gap-1" aria-label="Money" data-testid="home-money">
+      <section className="card grid gap-3" aria-label="Money" data-testid="home-money">
         <div className="label !mb-0">Money</div>
         <p className="text-sm">Last month {rm(d.money.lastMonth)}{d.money.change ? ` · this month ${d.money.change.label}` : ""}</p>
         <p className="text-sm" data-testid="home-to-collect">{d.money.toCollect > 0 ? `${rm(d.money.toCollect)} still to collect` : "Nothing waiting to be collected."}</p>
+        <YearBar {...d.year} />
+        <CashBar received={d.year.received} owed={d.money.toCollect} />
+        <TargetForm current={d.year.target} />
       </section>
+
+      {d.ageing.some((b) => b.amount > 0) && (
+        <section className="card grid gap-2" aria-label="Who owes you" data-testid="home-ageing">
+          <div className="label !mb-0">Unpaid invoices</div>
+          <AgeingBars buckets={d.ageing} />
+          <Link href="/reminders" className="text-sm text-amber min-h-11 inline-flex items-center">Chase on WhatsApp &rsaquo;</Link>
+        </section>
+      )}
 
       <section className="card grid gap-2" aria-label="Pipeline" data-testid="home-pipeline">
         <div className="label !mb-0">Pipeline</div>

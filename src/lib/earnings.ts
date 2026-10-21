@@ -109,6 +109,39 @@ export function pctChange(now: number, before: number): { pct: number; label: st
 
 export const currentYm = () => todayKL().slice(0, 7);
 
+/** Year-to-date received (same rules as the Earnings page) against the optional yearly target. */
+export async function yearProgress(): Promise<{ year: number; received: number; target: number | null; pct: number | null }> {
+  const ym = currentYm();
+  const year = Number(ym.slice(0, 4));
+  const [months, t] = await Promise.all([
+    receivedByMonth(`${year}-01`, ym),
+    query<{ t: string | null }>("select yearly_target::text t from business_profile where id = 1"),
+  ]);
+  const received = round(months.reduce((s, m) => s + m.total, 0));
+  const target = t[0]?.t ? Number(t[0].t) : null;
+  return { year, received, target: target && target > 0 ? target : null, pct: target && target > 0 ? Math.round((received / target) * 100) : null };
+}
+
+export type AgeBucket = { key: "notdue" | "d7" | "d30" | "d31"; label: string; amount: number; count: number };
+
+/** Open invoice balances grouped by how long they are past due. Freelance jobs without an invoice have no due date, so they are left out. */
+export async function receivablesAgeing(): Promise<AgeBucket[]> {
+  const today = todayKL();
+  const docs = await listDocuments({ type: "invoice" });
+  const b: AgeBucket[] = [
+    { key: "notdue", label: "Not due yet", amount: 0, count: 0 }, { key: "d7", label: "1–7 days late", amount: 0, count: 0 },
+    { key: "d30", label: "8–30 days late", amount: 0, count: 0 }, { key: "d31", label: "31+ days late", amount: 0, count: 0 },
+  ];
+  for (const r of docs) {
+    if (r.storedStatus === "draft" || r.storedStatus === "void" || r.balance <= 0) continue;
+    const due = r.nextDue ?? r.dueDate;
+    const late = due ? Math.floor((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${due}T00:00:00Z`)) / 86400000) : 0;
+    const k = late <= 0 ? 0 : late <= 7 ? 1 : late <= 30 ? 2 : 3;
+    b[k].amount = round(b[k].amount + r.balance); b[k].count++;
+  }
+  return b;
+}
+
 /* ------------------------------- profit view ------------------------------ */
 
 /** A booking cost counts when it is paid: on its paid date, else (older rows) its due date, else the day it was entered. */
