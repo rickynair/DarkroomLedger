@@ -163,7 +163,7 @@ test("a file that passes the checks but fails inside the database changes nothin
 
 test("restore an almost-empty backup: dry run first, must type RESTORE, logins untouched", async ({ page }) => {
   const t = { ...full.tables };
-  for (const k of ["documents", "document_events", "document_items", "payment_stages", "payments", "bookings", "booking_events", "booking_costs", "vendors", "freelance_gigs", "expenses"])
+  for (const k of ["documents", "document_events", "document_items", "payment_stages", "payments", "bookings", "booking_events", "booking_costs", "vendors", "freelance_gigs", "expenses", "client_notes", "tasks", "special_dates"])
     t[k] = [];
   t.clients = [{ ...full.tables.clients[0], id: 1, name: `${TAG} only client`, name2: null, company: null }];
   t.business_profile = [{ ...full.tables.business_profile[0], name: `${TAG} Empty Studio` }];
