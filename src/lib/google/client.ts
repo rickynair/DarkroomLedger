@@ -61,6 +61,11 @@ export async function getConnection(userId?: number): Promise<Connection | null>
 }
 
 /** The saved "entries to add" count is older than 15 minutes (or missing), so Home refreshes it in the background. */
+/** Whole days since the owner last signed in to Google (the sign-in lapses after 7 days while the app is in Testing mode). */
+export function connectionAgeDays(c: Connection): number {
+  return Math.floor((Date.now() - c.connectedAt.getTime()) / 86_400_000);
+}
+
 export function inboxIsStale(c: Connection): boolean {
   return !c.needsReconnect && (!c.inboxCheckedAt || Date.now() - c.inboxCheckedAt.getTime() > 15 * 60_000);
 }
