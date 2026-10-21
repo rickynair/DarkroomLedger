@@ -472,3 +472,35 @@ create index if not exists calendar_links_booking on calendar_links(booking_id);
 -- v1.13 home-charts
 -- Optional yearly earnings target shown as a progress bar on Home
 alter table business_profile add column if not exists yearly_target numeric(12,2);
+
+-- v1.14 crm
+-- Where a client came from, free tags, dated notes, to-do tasks and yearly special dates
+alter table clients add column if not exists lead_source text not null default '';
+alter table clients add column if not exists tags text[] not null default '{}';
+create table if not exists client_notes (
+  id serial primary key,
+  client_id int not null references clients(id) on delete cascade,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists client_notes_client on client_notes(client_id);
+create table if not exists tasks (
+  id serial primary key,
+  title text not null,
+  due_date date,
+  client_id int references clients(id) on delete set null,
+  booking_id int references bookings(id) on delete set null,
+  done_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists tasks_open on tasks(due_date) where done_at is null;
+create table if not exists special_dates (
+  id serial primary key,
+  client_id int not null references clients(id) on delete cascade,
+  label text not null,
+  month int not null check (month between 1 and 12),
+  day int not null check (day between 1 and 31),
+  year int,
+  created_at timestamptz not null default now()
+);
+create index if not exists special_dates_client on special_dates(client_id);

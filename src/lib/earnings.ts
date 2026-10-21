@@ -61,29 +61,34 @@ export async function receivedByMonth(fromYm: string, toYm: string): Promise<Mon
 }
 
 /** Received in a year by source: each invoice category, plus Freelance. Biggest first. */
-export async function receivedBySource(year: number): Promise<{ name: string; total: number }[]> {
+export async function receivedBySource(year: number): Promise<{ name: string; total: number; jobs: number }[]> {
   const from = `${year}-01-01`;
   const to = `${year + 1}-01-01`;
   const [inv, gig] = await Promise.all([
-    query<{ name: string; s: string }>(
-      `select coalesce(c.name,'No category') name, sum(p.amount)::text s
+    query<{ name: string; s: string; n: number }>(
+      `select coalesce(c.name,'No category') name, sum(p.amount)::text s, count(distinct d.id)::int n
        from payments p join documents d on d.id = p.document_id left join categories c on c.id = d.category_id left join clients cl on cl.id = d.client_id
        where d.status <> 'void' and p.deleted_at is null and d.doc_type = 'invoice' and p.paid_date >= $1 and p.paid_date < $2
          and d.gig_id is null and coalesce(cl.kind,'own') <> 'freelance' group by 1`,
       [from, to],
     ),
-    query<{ s: string }>(
+    query<{ s: string; n: number }>(
       `select (coalesce((select sum(payment_amount) from freelance_gigs g
          where paid and not ${GIG_HAS_LIVE_INVOICE} and coalesce(paid_date, shoot_date) >= $1 and coalesce(paid_date, shoot_date) < $2), 0)
        + coalesce((select sum(p.amount) from payments p join documents d on d.id = p.document_id left join clients cl on cl.id = d.client_id
          where d.status <> 'void' and p.deleted_at is null and d.doc_type = 'invoice' and p.paid_date >= $1 and p.paid_date < $2
-           and (d.gig_id is not null or cl.kind = 'freelance')), 0))::text s`,
+           and (d.gig_id is not null or cl.kind = 'freelance')), 0))::text s,
+       ((select count(*) from freelance_gigs g
+         where paid and not ${GIG_HAS_LIVE_INVOICE} and coalesce(paid_date, shoot_date) >= $1 and coalesce(paid_date, shoot_date) < $2)
+       + (select count(distinct d.id) from payments p join documents d on d.id = p.document_id left join clients cl on cl.id = d.client_id
+         where d.status <> 'void' and p.deleted_at is null and d.doc_type = 'invoice' and p.paid_date >= $1 and p.paid_date < $2
+           and (d.gig_id is not null or cl.kind = 'freelance')))::int n`,
       [from, to],
     ),
   ]);
-  const rows = inv.map((r) => ({ name: r.name, total: round(Number(r.s)) }));
+  const rows = inv.map((r) => ({ name: r.name, total: round(Number(r.s)), jobs: r.n }));
   const f = round(Number(gig[0]?.s ?? 0));
-  if (f > 0) rows.push({ name: "Freelance", total: f });
+  if (f > 0) rows.push({ name: "Freelance", total: f, jobs: gig[0]?.n ?? 0 });
   return rows.filter((r) => r.total > 0).sort((a, b) => b.total - a.total);
 }
 

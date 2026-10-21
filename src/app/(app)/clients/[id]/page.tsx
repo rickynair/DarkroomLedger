@@ -12,6 +12,7 @@ import { DeleteClientButton } from "../DeleteClientButton";
 import { KindChip } from "../KindChip";
 import { SwitchKindButton } from "../SwitchKindButton";
 import { updateClient } from "../actions";
+import { ClientCrm } from "@/components/crm/ClientCrm";
 
 export default async function EditClientPage({ params }: { params: Promise<{ id: string }> }) {
   await requireSession();
@@ -103,6 +104,7 @@ export default async function EditClientPage({ params }: { params: Promise<{ id:
           )}
         </section>
       )}
+      <ClientCrm clientId={id} />
       <ClientForm action={updateClient.bind(null, id)} client={client} kind={kind} />
       <SwitchKindButton id={id} to={freelance ? "own" : "freelance"} blocked={blocked} />
       <DeleteClientButton id={id} />

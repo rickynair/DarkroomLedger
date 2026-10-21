@@ -115,3 +115,26 @@ export function ShootColumns({ rows, labels }: { rows: { ym: string; mine: numbe
     </figure>
   );
 }
+
+/** Twelve small columns of one series (money per month). The latest month is the strongest; every value is also in the aria text. */
+export function MiniMonths({ months, labels }: { months: { ym: string; total: number }[]; labels: string[] }) {
+  const W = 320, H = 90, B = 16, T = 6;
+  const max = Math.max(1, ...months.map((m) => m.total));
+  const slot = W / months.length, bw = Math.min(16, slot * 0.6);
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto max-w-xl" role="img" data-testid="client-months"
+      aria-label={`Money received per month: ${months.map((m) => `${labels[Number(m.ym.slice(5)) - 1]} ${rm(m.total)}`).join(", ")}`}>
+      <line x1="0" x2={W} y1={H - B} y2={H - B} stroke="var(--border)" />
+      {months.map((m, i) => {
+        const h = (m.total / max) * (H - B - T);
+        const x = slot * i + (slot - bw) / 2;
+        return (
+          <g key={m.ym}>
+            {m.total > 0 ? <rect x={x} y={H - B - h} width={bw} height={Math.max(h, 2)} rx="3" fill={OWN} /> : <rect x={x} y={H - B - 2} width={bw} height="2" fill="var(--border)" />}
+            <text x={x + bw / 2} y={H - 4} textAnchor="middle" fontSize="8" fill="var(--muted)">{labels[Number(m.ym.slice(5)) - 1].slice(0, 1)}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}

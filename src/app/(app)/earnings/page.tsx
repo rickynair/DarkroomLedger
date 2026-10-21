@@ -186,6 +186,7 @@ export default async function EarningsPage({ searchParams }: { searchParams: SP 
             {top.map((s) => (
               <li key={s.name} className="grid gap-1">
                 <div className="flex justify-between gap-3 text-sm"><span>{s.name}</span><span className="font-semibold">{rm(s.total)}</span></div>
+                {s.jobs > 0 && <div className="text-xs text-muted -mt-0.5">{s.jobs} job{s.jobs === 1 ? "" : "s"} · avg {rm(Math.round(s.total / s.jobs))}</div>}
                 <div className="h-2 rounded-full bg-surface2 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${(s.total / maxSrc) * 100}%`, background: s.name === "Freelance" ? "var(--chart-b)" : "var(--chart-a)" }} /></div>
               </li>
             ))}

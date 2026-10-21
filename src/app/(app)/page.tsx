@@ -10,14 +10,17 @@ import { fmtDate } from "./invoices/ui";
 import { CalendarInboxLink } from "./calendar/InboxLink";
 import { YearBar, CashBar, AgeingBars } from "@/components/dashboard/HomeCharts";
 import { TargetForm } from "./TargetForm";
+import { todoSummary } from "@/lib/crm";
+import { TaskRows } from "@/components/crm/Tasks";
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 export default async function Home() {
   await requireSession();
-  const [s, d, brand] = await Promise.all([
+  const [s, d, todo, brand] = await Promise.all([
     homeSummary(),
     dashboardData(),
+    todoSummary(),
     queryOne<{ name: string; logo_len: number | null }>("select name, length(logo_data) as logo_len from business_profile where id = 1"),
   ]);
   const today = new Date(`${todayKL()}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -65,6 +68,21 @@ export default async function Home() {
         )}
         {(d.freelance.toHandOver > 0 || s.nudges > 0) && (
           <p className="text-xs text-muted">{[d.freelance.toHandOver ? `${d.freelance.toHandOver} freelance photos to hand over` : "", s.nudges ? `${plural(s.nudges, "reminder")} to send` : ""].filter(Boolean).join(" · ")}</p>
+        )}
+      </section>
+
+      <section className="card grid gap-2" aria-label="To do" data-testid="home-todo">
+        <div className="flex items-center justify-between gap-3">
+          <div className="label !mb-0">To do</div>
+          <Link href="/tasks" className="text-sm text-amber min-h-11 inline-flex items-center" data-testid="home-todo-link">{todo.openCount ? `All ${todo.openCount} ›` : "Add one ›"}</Link>
+        </div>
+        {todo.tasks.length === 0 && todo.dates.length === 0 ? <p className="text-sm text-muted">Nothing due.</p> : <TaskRows tasks={todo.tasks} empty="" />}
+        {todo.dates.length > 0 && (
+          <ul className="grid gap-1 list-none p-0 m-0" data-testid="home-dates">
+            {todo.dates.slice(0, 3).map((x) => (
+              <li key={x.id}><Link href={`/clients/${x.clientId}`} className="text-sm flex justify-between gap-3 min-h-11 items-center"><span className="truncate">🎂 {x.clientName} · {x.label}</span><span className="text-muted shrink-0">{x.inDays === 0 ? "Today" : `in ${x.inDays}d`}</span></Link></li>
+            ))}
+          </ul>
         )}
       </section>
 

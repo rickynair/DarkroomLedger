@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth";
 import { clientDisplayName, clientKindCounts, listClients, parseKind } from "@/lib/clients";
+import { allTags } from "@/lib/crm";
+import { query } from "@/lib/db";
 
-type SP = { q?: string | string[]; kind?: string | string[] };
+type SP = { q?: string | string[]; kind?: string | string[]; tag?: string | string[] };
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -11,7 +13,14 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   const q = first(sp.q)?.trim() ?? "";
   const kind = parseKind(first(sp.kind)) ?? "own";
   const freelance = kind === "freelance";
-  const [clients, counts] = await Promise.all([listClients(q, kind), clientKindCounts()]);
+  const tag = first(sp.tag)?.trim().toLowerCase() ?? "";
+  const [all, counts, tags, meta] = await Promise.all([
+    listClients(q, kind), clientKindCounts(), allTags(),
+    query<{ id: number; tags: string[]; lead_source: string }>("select id, tags, lead_source from clients"),
+  ]);
+  const info = new Map(meta.map((m) => [m.id, m]));
+  const clients = tag ? all.filter((c) => info.get(c.id)?.tags.includes(tag)) : all;
+  const tagHref = (t: string) => `/clients?${new URLSearchParams({ ...(freelance ? { kind: "freelance" } : {}), ...(q ? { q } : {}), ...(t ? { tag: t } : {}) })}`;
   const tabs = [
     { k: "own", label: "Own projects", n: counts.own },
     { k: "freelance", label: "Freelance", n: counts.freelance },
@@ -41,6 +50,12 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
           placeholder="Search name, company or email" className="input" />
         <button type="submit" className="btn btn-ghost">Search</button>
       </form>
+      {tags.length > 0 && (
+        <div className="flex gap-2 overflow-x-auto" aria-label="Filter by tag" data-testid="client-tag-filter">
+          <Link href={tagHref("")} className={`min-h-11 px-3 inline-flex items-center rounded-full border text-sm whitespace-nowrap ${!tag ? "border-amber text-amber bg-surface2" : "border-line text-muted"}`}>All</Link>
+          {tags.map((t) => <Link key={t} href={tagHref(t)} data-testid={`client-tag-${t}`} className={`min-h-11 px-3 inline-flex items-center rounded-full border text-sm whitespace-nowrap ${tag === t ? "border-amber text-amber bg-surface2" : "border-line text-muted"}`}>{t}</Link>)}
+        </div>
+      )}
       {clients.length === 0 ? (
         <div className="card text-center py-10" data-testid="clients-empty">
           <p className="text-muted">
@@ -62,6 +77,12 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                 <div className="text-sm text-muted mt-1 break-words">
                   {[c.email, c.phone].filter(Boolean).join(" · ") || "No contact details"}
                 </div>
+                {(info.get(c.id)?.tags.length || info.get(c.id)?.lead_source) ? (
+                  <div className="flex flex-wrap gap-1.5 mt-2" data-testid={`client-chips-${c.id}`}>
+                    {info.get(c.id)!.lead_source && <span className="badge badge-sent">{info.get(c.id)!.lead_source}</span>}
+                    {info.get(c.id)!.tags.map((t) => <span key={t} className="badge">{t}</span>)}
+                  </div>
+                ) : null}
               </Link>
             </li>
           ))}

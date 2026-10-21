@@ -8,9 +8,10 @@ const ITEMS = [
   { href: "/gigs/new", label: "Freelance job" },
   { href: "/invoices/new", label: "New invoice" },
   { href: "/earnings/expenses", label: "Add expense" },
+  { href: "/tasks", label: "To-do" },
 ];
 // Only on the main list screens, so it never sits on top of a form.
-const SHOW = ["/", "/bookings", "/earnings", "/invoices", "/clients", "/quotes"];
+const SHOW = ["/", "/bookings", "/earnings", "/invoices", "/clients", "/quotes", "/tasks"];
 
 export function QuickAdd() {
   const path = usePathname();

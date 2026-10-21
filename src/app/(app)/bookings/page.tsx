@@ -5,6 +5,7 @@ import { listBookings, BOOKING_STATUSES, type BookingListRow } from "@/lib/booki
 import { listCategories } from "@/lib/catalog";
 import { gigTotals, listGigs, type Gig } from "@/lib/gigs";
 import { GigInvoiceBlock } from "../gigs/GigInvoiceBlock";
+import { moveBookingAction } from "./actions";
 import { ActionButton } from "../invoices/ActionButton";
 import { markGigPaidAction } from "../gigs/actions";
 import { currentYm, isYm, monthLabel } from "@/lib/earnings";
@@ -18,7 +19,7 @@ import { shootsByMonth, MONTHS_SHORT } from "@/lib/earnings";
 import { HBars, ShootColumns } from "@/components/charts/Charts";
 import { CalendarNotice } from "../calendar/CalendarCard";
 
-type SP = { tab?: string; q?: string; status?: string; category?: string; filter?: string; ym?: string; saved?: string; deleted?: string; cal?: string; gig?: string };
+type SP = { tab?: string; q?: string; status?: string; category?: string; filter?: string; ym?: string; saved?: string; deleted?: string; cal?: string; gig?: string; view?: string };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const FINISHED = ["delivered", "closed", "cancelled"];
 const chip = (on: boolean) =>
@@ -144,7 +145,11 @@ async function MyJobsTab({ sp }: { sp: SP }) {
       </form>
       <Link href="/bookings/vendors" className="text-sm text-muted underline min-h-11 inline-flex items-center w-fit" data-testid="bookings-vendors-link">People I pay</Link>
       {filtered && <Link href="/bookings" className="text-sm text-muted underline" data-testid="booking-clear">Clear filters</Link>}
-      {rows.length === 0 ? (
+      <div className="flex gap-2" aria-label="View">
+        <Link href="/bookings" className={chip(sp.view !== "board")} data-testid="view-list">List</Link>
+        <Link href="/bookings?view=board" className={chip(sp.view === "board")} data-testid="view-board">Board</Link>
+      </div>
+      {sp.view === "board" ? <Board rows={rows} /> : rows.length === 0 ? (
         <div className="card text-center py-10" data-testid="bookings-empty">
           <p className="text-muted">{filtered ? "No bookings match your filters." : "No bookings yet. Create one to track a job from enquiry to delivery."}</p>
           {!filtered && <Link href="/bookings/new" className="btn mt-4">Create booking</Link>}
@@ -160,6 +165,46 @@ async function MyJobsTab({ sp }: { sp: SP }) {
         </div>
       )}
     </>
+  );
+}
+
+const STAGES = ["enquiry", "confirmed", "shot", "editing", "delivered"] as const;
+
+/** Each stage as a column-like block; every card has one-tap buttons to move it a stage forward or back. */
+function Board({ rows }: { rows: BookingListRow[] }) {
+  return (
+    <div className="grid gap-4" data-testid="booking-board">
+      {STAGES.map((st, i) => {
+        const here = rows.filter((b) => b.status === st);
+        return (
+          <section key={st} aria-label={cap(st)} className="grid gap-2" data-testid={`board-${st}`}>
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">{cap(st)} · {here.length}</h2>
+            {here.length === 0 ? <p className="text-xs text-muted">Nothing here.</p> : (
+              <ul className="grid gap-2 md:grid-cols-2 list-none p-0 m-0">
+                {here.map((b) => (
+                  <li key={b.id} className="card !p-3 grid gap-2" data-testid={`board-card-${b.id}`}>
+                    <Link href={`/bookings/${b.id}`} className="grid gap-0.5">
+                      <span className="font-semibold break-words">{b.title}</span>
+                      <span className="text-xs text-muted">{b.clientName || "No client"}{b.nextEventDate ? ` · ${fmtDate(b.nextEventDate)}` : ""}</span>
+                    </Link>
+                    <div className="flex gap-2">
+                      {i > 0 && (
+                        <form action={moveBookingAction} className="flex-1"><input type="hidden" name="id" value={b.id} /><input type="hidden" name="to" value={STAGES[i - 1]} />
+                          <button className="btn btn-ghost w-full" data-testid={`board-back-${b.id}`}>← {cap(STAGES[i - 1])}</button></form>
+                      )}
+                      {i < STAGES.length - 1 && (
+                        <form action={moveBookingAction} className="flex-1"><input type="hidden" name="id" value={b.id} /><input type="hidden" name="to" value={STAGES[i + 1]} />
+                          <button className="btn w-full" data-testid={`board-next-${b.id}`}>{cap(STAGES[i + 1])} →</button></form>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
+    </div>
   );
 }
 
