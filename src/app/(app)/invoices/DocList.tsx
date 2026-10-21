@@ -2,6 +2,8 @@ import Link from "next/link";
 import { listDocuments, type DocType } from "@/lib/documents";
 import { rm } from "@/lib/money";
 import { StatusBadge, fmtDate } from "./ui";
+import { ActionButton } from "./ActionButton";
+import { payInFullAction } from "./actions";
 
 const STATUSES: Record<DocType, string[]> = {
   invoice: ["Draft", "Sent", "Partially Paid", "Paid", "Overdue", "Void"],
@@ -64,6 +66,12 @@ export async function DocList({ type, q, status }: { type: DocType; q: string; s
                   </span>
                 </div>
               </Link>
+              {type === "invoice" && r.balance > 0 && r.storedStatus !== "draft" && r.storedStatus !== "void" && (
+                <div className="mt-1">
+                  <ActionButton action={payInFullAction.bind(null, r.id)} label={`Mark paid in full (${rm(r.balance)})`} className="btn btn-ghost w-full" testid={`doc-quickpay-${r.id}`}
+                    confirmText={`Record ${rm(r.balance)} received today on ${r.number}?`} />
+                </div>
+              )}
             </li>
           ))}
         </ul>

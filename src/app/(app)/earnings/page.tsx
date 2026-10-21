@@ -3,10 +3,11 @@ import { requireSession } from "@/lib/auth";
 import { rm } from "@/lib/money";
 import { todayKL } from "@/lib/dates";
 import {
-  addMonths, currentYm, isYm, monthLabel, pctChange, profitByMonth, receivedByMonth, receivedBySource, stillToCollect, stillToPay, MONTHS_SHORT, type Month,
+  addMonths, currentYm, isYm, monthLabel, pctChange, profitByMonth, receivedByMonth, receivedBySource, receivedByClient, expensesByCategory, stillToCollect, stillToPay, MONTHS_SHORT, type Month,
 } from "@/lib/earnings";
 import { EarningsChart } from "./EarningsChart";
 import { ProfitSection } from "./ProfitSection";
+import { HBars, SplitBar, TrendLines, FREE } from "@/components/charts/Charts";
 
 type SP = Promise<{ view?: string; m?: string; y?: string; mode?: string }>;
 
@@ -125,7 +126,7 @@ export default async function EarningsPage({ searchParams }: { searchParams: SP 
 
   const thisYear = Number(todayKL().slice(0, 4));
   const y = Number(sp.y) >= 2000 && Number(sp.y) <= thisYear ? Number(sp.y) : thisYear;
-  const [two, sources] = await Promise.all([receivedByMonth(`${y - 1}-01`, `${y}-12`), receivedBySource(y)]);
+  const [two, sources, clientsTop, spend] = await Promise.all([receivedByMonth(`${y - 1}-01`, `${y}-12`), receivedBySource(y), receivedByClient(y), profit ? expensesByCategory(y) : Promise.resolve([])]);
   const pRows = profit ? await profitByMonth(`${y}-01`, `${y}-12`) : [];
   const toPay = profit ? await stillToPay() : { total: 0, count: 0 };
   const lastYr = two.slice(0, 12);
@@ -154,6 +155,30 @@ export default async function EarningsPage({ searchParams }: { searchParams: SP 
       <section className="card"><EarningsChart key={y} caption={`Money received each month of ${y}`} selected={rows.findLast((r) => r.total > 0)?.ym ?? rows[0].ym}
         bars={rows.map((r) => ({ key: r.ym, label: monthLabel(r.ym), mine: r.mine, freelance: r.freelance }))} /></section>
       {profit && <ProfitSection rows={pRows} totals={sumOf(pRows)} periodLabel={String(y)} caption={`Profit each month of ${y}`} toPay={toPay} />}
+      <section className="card grid gap-3" aria-label="Trend" data-testid="earnings-trend-card">
+        <h2 className="font-semibold">This year vs last year</h2>
+        <TrendLines yearLabel={String(y)} lastLabel={String(y - 1)} labels={MONTHS_SHORT}
+          thisYear={rows.map((r, i) => (y === thisYear && i + 1 > cutoff ? null : r.total))} lastYear={lastYr.map((r) => r.total)} />
+      </section>
+      {yearTotal > 0 && (
+        <section className="card grid gap-3" aria-label="Own and freelance" data-testid="earnings-split">
+          <h2 className="font-semibold">My jobs vs freelance</h2>
+          <SplitBar aLabel="My jobs" a={rows.reduce((s, m) => s + m.mine, 0)} bLabel="Freelance" b={rows.reduce((s, m) => s + m.freelance, 0)} />
+        </section>
+      )}
+      {clientsTop.length > 0 && (
+        <section className="card grid gap-3" aria-label="Income by client" data-testid="earnings-clients">
+          <h2 className="font-semibold">Best clients</h2>
+          <HBars testid="earnings-clients-bars" ariaLabel={`Money received per client in ${y}`}
+            rows={clientsTop.map((c) => ({ label: c.name, value: c.total, text: rm(c.total), sub: `${c.jobs} job${c.jobs === 1 ? "" : "s"} · avg ${rm(Math.round(c.total / c.jobs))}` }))} />
+        </section>
+      )}
+      {profit && spend.length > 0 && (
+        <section className="card grid gap-3" aria-label="Spend by category" data-testid="earnings-spend">
+          <h2 className="font-semibold">Where the money went</h2>
+          <HBars testid="earnings-spend-bars" ariaLabel={`Expenses per category in ${y}`} rows={spend.map((c) => ({ label: c.name, value: c.total, text: rm(c.total), color: FREE }))} />
+        </section>
+      )}
       {top.length > 0 && (
         <section className="card grid gap-3" aria-label="Top sources" data-testid="earnings-sources">
           <h2 className="font-semibold">Where it came from</h2>

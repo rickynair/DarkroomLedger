@@ -234,8 +234,8 @@ test("Home year bar, cash bar and yearly target", async ({ page }) => {
 
 test("Unpaid invoices are grouped by days late on Home", async ({ page }) => {
   const c = uid("Age");
-  await createClient(page, { name: c });
-  await quickInvoice(page, { client: c, rate: 200, send: true });
+  const cl = await createClient(page, { name: c, name2: "" });
+  await quickInvoice(page, { client: cl.label, rate: 200, send: true });
   await page.goto("/");
   await expect(page.getByTestId("home-ageing")).toBeVisible();
 });

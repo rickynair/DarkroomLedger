@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth";
 import {
   DocError, addAdjustment, createAddOn, createRevision, deleteDocument, deletePayment, issueStage, markSent,
-  recordPayment, restorePayment, saveDocument, voidDocument, type DocType,
+  getDocument, recordPayment, restorePayment, saveDocument, todayStr, voidDocument, type DocType,
 } from "@/lib/documents";
 
 export type ActionState = { error?: string; ok?: string } | null;
@@ -54,6 +54,19 @@ export async function recordPaymentAction(docId: number, _prev: ActionState, fd:
   } catch (e) { return fail(e); }
   revalidatePath(`/invoices/${docId}`); revalidatePath("/invoices");
   return { ok: "Payment recorded." };
+}
+
+/** One tap from the list: record the whole outstanding balance as received today. */
+export async function payInFullAction(docId: number): Promise<ActionState> {
+  await requireSession();
+  try {
+    const d = await getDocument(docId);
+    if (!d || d.docType !== "invoice") return { error: "Invoice not found." };
+    if (d.balance <= 0) return { ok: "Already paid." };
+    await recordPayment(docId, { paidDate: todayStr(), amount: String(d.balance), method: "", note: "Marked paid from the list", stageId: null });
+  } catch (e) { return fail(e); }
+  revalidatePath(`/invoices/${docId}`); revalidatePath("/invoices"); revalidatePath("/"); revalidatePath("/earnings");
+  return { ok: "Marked as paid." };
 }
 
 export async function deletePaymentAction(docId: number, paymentId: number, _prev: ActionState, fd: FormData): Promise<ActionState> {

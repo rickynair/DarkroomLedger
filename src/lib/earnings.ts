@@ -181,3 +181,51 @@ export async function stillToPay(): Promise<{ total: number; count: number }> {
 
 /** Margin as a whole-number percent of received, or null when nothing was received. */
 export const marginPct = (profit: number, received: number) => (received > 0 ? Math.round((profit / received) * 100) : null);
+
+
+/* ------------------------------- more views -------------------------------- */
+
+export type ClientIncome = { name: string; total: number; jobs: number };
+
+/** Received in a year per client (same rules as the month totals: invoice payments, plus paid freelance jobs that have no live invoice). Top rows only. */
+export async function receivedByClient(year: number, limit = 10): Promise<ClientIncome[]> {
+  const from = `${year}-01-01`, to = `${year + 1}-01-01`;
+  const rows = await query<{ name: string; s: string; n: number }>(
+    `select name, sum(s)::text s, sum(n)::int n from (
+       select coalesce(cl.name,'No client') name, sum(p.amount) s, count(distinct d.id) n
+       from payments p join documents d on d.id = p.document_id left join clients cl on cl.id = d.client_id
+       where d.status <> 'void' and p.deleted_at is null and d.doc_type = 'invoice' and p.paid_date >= $1 and p.paid_date < $2 group by 1
+       union all
+       select coalesce(cl.name, nullif(g.owner_name,''), 'No client'), g.payment_amount, 1
+       from freelance_gigs g left join clients cl on cl.id = g.client_id
+       where paid and not ${GIG_HAS_LIVE_INVOICE} and coalesce(paid_date, shoot_date) >= $1 and coalesce(paid_date, shoot_date) < $2
+     ) x group by name order by sum(s) desc, name limit $3`,
+    [from, to, limit],
+  );
+  return rows.map((r) => ({ name: r.name, total: round(Number(r.s)), jobs: r.n })).filter((r) => r.total > 0);
+}
+
+/** Expenses in a year by category, biggest first. */
+export async function expensesByCategory(year: number): Promise<{ name: string; total: number }[]> {
+  const rows = await query<{ name: string; s: string }>(
+    "select category name, sum(amount)::text s from expenses where spent_date >= $1 and spent_date < $2 group by 1 order by sum(amount) desc",
+    [`${year}-01-01`, `${year + 1}-01-01`],
+  );
+  return rows.map((r) => ({ name: r.name, total: round(Number(r.s)) })).filter((r) => r.total > 0);
+}
+
+/** Shoots per month of a year: dates of my jobs (not cancelled or still an enquiry) and freelance jobs. */
+export async function shootsByMonth(year: number): Promise<{ ym: string; mine: number; freelance: number }[]> {
+  const from = `${year}-01-01`, to = `${year + 1}-01-01`;
+  const [own, free] = await Promise.all([
+    query<{ ym: string; n: number }>(
+      `select to_char(e.event_date,'YYYY-MM') ym, count(distinct (e.booking_id, e.event_date))::int n from booking_events e join bookings b on b.id = e.booking_id
+       where e.event_date >= $1 and e.event_date < $2 and b.status not in ('cancelled','enquiry') group by 1`, [from, to]),
+    query<{ ym: string; n: number }>(
+      "select to_char(shoot_date,'YYYY-MM') ym, count(*)::int n from freelance_gigs where shoot_date >= $1 and shoot_date < $2 group by 1", [from, to]),
+  ]);
+  return Array.from({ length: 12 }, (_, i) => {
+    const ym = ymOf(year, i + 1);
+    return { ym, mine: own.find((r) => r.ym === ym)?.n ?? 0, freelance: free.find((r) => r.ym === ym)?.n ?? 0 };
+  });
+}

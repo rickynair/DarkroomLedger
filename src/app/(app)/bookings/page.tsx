@@ -5,12 +5,17 @@ import { listBookings, BOOKING_STATUSES, type BookingListRow } from "@/lib/booki
 import { listCategories } from "@/lib/catalog";
 import { gigTotals, listGigs, type Gig } from "@/lib/gigs";
 import { GigInvoiceBlock } from "../gigs/GigInvoiceBlock";
-import { addMonths, currentYm, isYm, monthLabel } from "@/lib/earnings";
+import { ActionButton } from "../invoices/ActionButton";
+import { markGigPaidAction } from "../gigs/actions";
+import { currentYm, isYm, monthLabel } from "@/lib/earnings";
 import { todayKL } from "@/lib/dates";
 import { rm } from "@/lib/money";
 import { fmtDate } from "../invoices/ui";
 import { ALBUM_LABELS } from "@/lib/album";
 import { CalendarInboxLink } from "../calendar/InboxLink";
+import { query } from "@/lib/db";
+import { shootsByMonth, MONTHS_SHORT } from "@/lib/earnings";
+import { HBars, ShootColumns } from "@/components/charts/Charts";
 import { CalendarNotice } from "../calendar/CalendarCard";
 
 type SP = { tab?: string; q?: string; status?: string; category?: string; filter?: string; ym?: string; saved?: string; deleted?: string; cal?: string; gig?: string };
@@ -23,6 +28,12 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
   await requireSession();
   const sp = await searchParams;
   const freelance = sp.tab === "freelance";
+  const year = Number(todayKL().slice(0, 4));
+  const [shoots, stages] = await Promise.all([
+    shootsByMonth(year),
+    query<{ status: string; n: number }>("select status, count(*)::int n from bookings where status in ('enquiry','confirmed','shot','editing','delivered') group by 1"),
+  ]);
+  const FUNNEL = ["enquiry", "confirmed", "shot", "editing", "delivered"] as const;
   return (
     <div className="grid gap-4 min-w-0">
       <div className="flex items-center justify-between gap-3">
@@ -43,6 +54,17 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
         })}
       </div>
       <CalendarInboxLink compact />
+      <details className="card" data-testid="bookings-charts">
+        <summary className="font-semibold cursor-pointer min-h-11 flex items-center">Busy months &amp; pipeline</summary>
+        <div className="grid gap-4 mt-2">
+          <div><h2 className="label">Shoots per month, {year}</h2><ShootColumns rows={shoots} labels={MONTHS_SHORT} /></div>
+          <div>
+            <h2 className="label">Where my jobs are now</h2>
+            <HBars testid="pipeline-funnel" ariaLabel="My jobs by stage"
+              rows={FUNNEL.map((f) => { const n = stages.find((s) => s.status === f)?.n ?? 0; return { label: cap(f), value: n, text: String(n) }; })} />
+          </div>
+        </div>
+      </details>
       {freelance ? <FreelanceTab sp={sp} /> : <MyJobsTab sp={sp} />}
     </div>
   );
@@ -202,7 +224,12 @@ async function FreelanceTab({ sp }: { sp: SP }) {
                   {g.photos_handover === "Incomplete" && <span className="badge badge-sent">Photos to hand over</span>}
                 </div>
               </Link>
-              <div className="px-4 pb-3"><GigInvoiceBlock gig={g} compact /></div>
+              <div className="px-4 pb-3 grid gap-2">
+                <GigInvoiceBlock gig={g} compact />
+                {!g.paid && !g.invoice?.counted && (
+                  <ActionButton action={markGigPaidAction.bind(null, g.id)} label="Mark paid" className="btn btn-ghost w-full" testid={`gig-quickpaid-${g.id}`} />
+                )}
+              </div>
             </li>
           ))}
         </ul>
