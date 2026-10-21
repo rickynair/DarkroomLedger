@@ -7,12 +7,13 @@ test.describe.configure({ mode: "serial" });
 
 test("Earnings year view shows trend, split, best clients", async ({ page }) => {
   const name = uid("Ch");
-  await createGig(page, { name, owner: "Chart Co", date: kl(0), amount: "50000000", paid: true });
+  const owner = uid("ChartCo");
+  await createGig(page, { name, owner, date: kl(0), amount: "50000000", paid: true });
   const id = await gigId(page, name);
   await page.goto("/earnings?view=year");
   await expect(page.getByTestId("trend-chart")).toBeVisible();
   await expect(page.getByTestId("earnings-split")).toContainText("Freelance");
-  await expect(page.getByTestId("earnings-clients-bars")).toContainText("Chart Co");
+  await expect(page.getByTestId("earnings-clients-bars")).toContainText(owner);
   await expect(page.getByTestId("earnings-clients-bars")).toContainText("1 job");
   await page.goto("/earnings?view=year&mode=profit");
   await expect(page.getByTestId("trend-chart")).toBeVisible();
