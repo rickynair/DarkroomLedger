@@ -11,7 +11,7 @@ export function plainText(s: string): string {
 }
 
 type Base = { calLink: { cal: string; ev: string }; clientId: number | null };
-export type GigPrefill = Base & { fields: { name: string; shoot_date: string; shoot_time: "" | "AM" | "PM"; start_time: string; end_time: string; location: string; notes: string } };
+export type GigPrefill = Base & { fields: { name: string; shoot_date: string; shoot_time: "" | "AM" | "PM"; start_time: string; end_time: string; location: string; notes: string; payment_amount?: string; shooter_role?: "Main" | "2nd Shooter" }; copiedFromLast?: boolean };
 export type BookingPrefill = Base & { title: string; event: { label: string; eventDate: string; startTime: string; endTime: string; venue: string }; notes: string };
 
 async function load(cal: string, ev: string, kind: "freelance" | "own") {
@@ -29,9 +29,13 @@ async function load(cal: string, ev: string, kind: "freelance" | "own") {
 export async function gigPrefillFromEvent(cal: string, ev: string): Promise<GigPrefill | { error: string }> {
   const r = await load(cal, ev, "freelance");
   if (!r.ok) return { error: r.error };
+  // A repeat client usually pays the same rate in the same role, so start from their last job.
+  const last = r.clientId ? (await query<{ payment_amount: string; shooter_role: "Main" | "2nd Shooter" }>(
+    "select payment_amount::text, shooter_role from freelance_gigs where client_id = $1 and payment_amount > 0 order by shoot_date desc nulls last, id desc limit 1", [r.clientId]))[0] : undefined;
   return {
-    calLink: { cal, ev }, clientId: r.clientId,
+    calLink: { cal, ev }, clientId: r.clientId, copiedFromLast: !!last,
     fields: {
+      ...(last ? { payment_amount: Number(last.payment_amount).toFixed(2), shooter_role: last.shooter_role } : {}),
       name: r.title.slice(0, 200), shoot_date: r.when.date, shoot_time: r.when.allDay ? "" : ampmOf(r.when.startTime),
       start_time: r.when.startTime ?? "", end_time: r.when.endTime ?? "", location: (r.event.location ?? "").slice(0, 300), notes: r.desc,
     },

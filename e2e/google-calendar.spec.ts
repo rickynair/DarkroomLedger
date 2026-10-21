@@ -212,6 +212,11 @@ test("Add (freelance) is prefilled, links the entry and leaves the inbox without
   expect((await fake.writes("PATCH")).length).toBe(0);
   await page.goto("/calendar");
   await expect(page.getByTestId("inbox-row-ev-sai")).toHaveCount(0);
+  // The next entry for the same client starts from that last job's price and role.
+  await page.goto(`/gigs/new?cal=${encodeURIComponent(link.google_calendar_id)}&ev=ev-sai`);
+  await hydratedGig(page);
+  await expect(page.getByTestId("gig-amount")).toHaveValue("900.00");
+  await expect(page.getByTestId("gig-prefill-note")).toContainText("price and role come from your last job");
 });
 
 test("Add (own project) prefills the booking form and links it", async ({ page }) => {

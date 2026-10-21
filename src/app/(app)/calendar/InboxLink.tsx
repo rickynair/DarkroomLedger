@@ -13,7 +13,10 @@ export async function CalendarInboxLink({ compact = false }: { compact?: boolean
   if (!c) return null;
   const n = c.inboxCount ?? 0;
   const stale = inboxIsStale(c);
-  const sub = c.needsReconnect ? "Reconnect Google Calendar" : n > 0 ? plural(n) : "Nothing new to add";
+  const ageDays = Math.floor((Date.now() - c.connectedAt.getTime()) / 86400000);
+  const base = c.needsReconnect ? "Reconnect Google Calendar" : n > 0 ? plural(n) : "Nothing new to add";
+  // While the Google app is in Testing mode the sign-in lapses after 7 days, so nudge a couple of days early.
+  const sub = !c.needsReconnect && ageDays >= 5 ? `${base} · sign-in is ${ageDays} days old, reconnect in Settings` : base;
   if (compact) {
     return (
       <>

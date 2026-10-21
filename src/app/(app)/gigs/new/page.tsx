@@ -17,7 +17,7 @@ export default async function NewGig({ searchParams }: { searchParams: Promise<S
     <div className="grid gap-4 max-w-2xl">
       <h1 className="page-title">New freelance job</h1>
       {fromCal && "error" in fromCal && <p role="alert" className="card border-bad text-bad text-sm" data-testid="gig-prefill-error">{fromCal.error}</p>}
-      {ok && <p className="text-sm text-muted" data-testid="gig-prefill-note">Filled in from your Google Calendar entry. Check the details, then save.</p>}
+      {ok && <p className="text-sm text-muted" data-testid="gig-prefill-note">Filled in from your Google Calendar entry. Check the details, then save.{ok.copiedFromLast ? " The price and role come from your last job with this client." : ""}</p>}
       <GigForm clients={clients} initialClientId={ok?.clientId ?? (raw ? Number(raw) : null)} prefill={ok?.fields} calLink={ok?.calLink} />
     </div>
   );

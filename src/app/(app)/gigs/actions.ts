@@ -161,3 +161,14 @@ export async function markGigPaidAction(id: number): Promise<{ error?: string; o
   revalidatePath("/bookings"); revalidatePath("/"); revalidatePath("/earnings");
   return { ok: "Marked as paid." };
 }
+
+/** Tidy-up screen: change a job's role and photo status without opening the whole form. */
+export async function quickFixGigAction(formData: FormData) {
+  await requireSession();
+  const id = Number(formData.get("id"));
+  const role = String(formData.get("shooter_role"));
+  const ho = String(formData.get("photos_handover"));
+  if (!Number.isInteger(id) || !["Main", "2nd Shooter"].includes(role) || !["Incomplete", "Complete"].includes(ho)) return;
+  await query("update freelance_gigs set shooter_role = $2, photos_handover = $3, updated_at = now() where id = $1", [id, role, ho]);
+  revalidatePath("/gigs/fix"); revalidatePath("/bookings"); revalidatePath("/");
+}

@@ -73,3 +73,18 @@ test("Board: move a booking forward and back one stage", async ({ page }) => {
   await expect(page.getByTestId("board-enquiry")).toContainText(title);
   await deleteBooking(page, id);
 });
+
+test("Tidy-up screen changes a job's role and photo status", async ({ page }) => {
+  const { createGig, deleteGig, gigId } = await import("./gigs-util");
+  const name = uid("Fx");
+  await createGig(page, { name, owner: "Fix Co", date: kl(-2), amount: "90" });
+  const id = await gigId(page, name);
+  await page.goto("/gigs/fix");
+  await page.getByTestId(`fix-role-${id}`).selectOption("2nd Shooter");
+  await page.getByTestId(`fix-handover-${id}`).selectOption("Complete");
+  await page.getByTestId(`fix-save-${id}`).click();
+  await page.reload();
+  await expect(page.getByTestId(`fix-role-${id}`)).toHaveValue("2nd Shooter");
+  await expect(page.getByTestId(`fix-handover-${id}`)).toHaveValue("Complete");
+  await deleteGig(page, id);
+});

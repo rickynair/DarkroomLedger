@@ -254,6 +254,8 @@ async function FreelanceTab({ sp }: { sp: SP }) {
           {!filtered && <Link href="/gigs/new" className="btn">New job</Link>}
         </div>
       ) : (
+        <>
+        <Link href="/gigs/fix" className="text-sm text-muted underline min-h-11 inline-flex items-center w-fit" data-testid="gigs-fix-link">Tidy up roles &amp; photo status</Link>
         <ul className="grid gap-2 md:grid-cols-2" data-testid="gig-list">
           {gigs.map((g) => (
             <li key={g.id} className="min-w-0 card !p-0 hover:bg-surface2">
@@ -278,6 +280,7 @@ async function FreelanceTab({ sp }: { sp: SP }) {
             </li>
           ))}
         </ul>
+        </>
       )}
     </>
   );
