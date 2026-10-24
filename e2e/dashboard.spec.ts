@@ -223,9 +223,9 @@ test("Home year bar, cash bar and yearly target", async ({ page }) => {
   await expect(page.getByTestId("cash-bar")).toContainText("Still owed");
   await expect(page.getByTestId("year-target-line")).toHaveCount(0);
   await page.getByTestId("target-open").click();
-  await page.getByTestId("target-input").fill("1000000");
+  await page.getByTestId("target-input").fill("99999999");
   await page.getByTestId("target-save").click();
-  await expect(page.getByTestId("year-progress")).toContainText("of RM 1,000,000");
+  await expect(page.getByTestId("year-progress")).toContainText("of RM 99,999,999");
   await expect(page.getByTestId("year-target-line")).toContainText("to go");
   await page.getByTestId("target-open").click();
   await page.getByTestId("target-input").fill("");

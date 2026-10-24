@@ -42,7 +42,7 @@ export function Nav({ variant }: { variant: "top" | "bottom" }) {
   const tab = "min-h-14 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[11px] leading-none min-w-0 transition-colors";
   return (
     <>
-      <nav aria-label="Main" className="lg:hidden fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] inset-x-3 mx-auto max-w-lg z-20 bg-surface border border-line rounded-[1.75rem] shadow-lg grid grid-cols-5 gap-1 p-1.5">
+      <nav aria-label="Main" className="lg:hidden fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] inset-x-2 mx-auto max-w-lg z-20 bg-surface border border-line rounded-[1.75rem] shadow-lg grid grid-cols-5 gap-0.5 p-1">
         {BAR.map((n) => (
           <Link key={n.href} href={n.href} aria-label={n.label} aria-current={active(n) ? "page" : undefined}
             className={`${tab} ${active(n) ? "bg-accent-solid text-[color:var(--on-accent)] font-semibold" : "text-muted hover:text-fg"}`}>
