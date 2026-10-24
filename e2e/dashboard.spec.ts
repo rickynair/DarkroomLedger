@@ -225,7 +225,8 @@ test("Home year bar, cash bar and yearly target", async ({ page }) => {
   await page.getByTestId("target-open").click();
   await page.getByTestId("target-input").fill("1000000");
   await page.getByTestId("target-save").click();
-  await expect(page.getByTestId("year-target-line")).toContainText("of your RM 1,000,000.00 target");
+  await expect(page.getByTestId("year-progress")).toContainText("of RM 1,000,000");
+  await expect(page.getByTestId("year-target-line")).toContainText("to go");
   await page.getByTestId("target-open").click();
   await page.getByTestId("target-input").fill("");
   await page.getByTestId("target-save").click();
@@ -241,7 +242,7 @@ test("Unpaid invoices are grouped by days late on Home", async ({ page }) => {
 });
 
 test("Quick-add button opens the add menu", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/bookings");
   await page.getByTestId("quick-add-btn").click();
   await page.getByTestId("quick-bookings").click();
   await expect(page).toHaveURL(/\/bookings\/new/);

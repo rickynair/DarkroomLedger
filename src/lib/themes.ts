@@ -1,6 +1,6 @@
 // Theme catalogue (client-safe). The token values live in globals.css as [data-theme="…"] blocks;
 // `bg`/`accent` here are only preview swatches and the browser theme-color.
-export type ThemeId = "darkroom" | "midnight" | "forest" | "plum" | "graphite" | "paper" | "daylight" | "sage" | "rose" | "sand";
+export type ThemeId = "darkroom" | "midnight" | "forest" | "plum" | "graphite" | "paper" | "daylight" | "sage" | "rose" | "sand" | "lime";
 
 export const THEMES: { id: ThemeId; label: string; mode: "dark" | "light"; bg: string; surface: string; accent: string }[] = [
   { id: "darkroom", label: "Darkroom", mode: "dark", bg: "#0f0e0e", surface: "#181615", accent: "#c4372a" },
@@ -13,6 +13,7 @@ export const THEMES: { id: ThemeId; label: string; mode: "dark" | "light"; bg: s
   { id: "sage", label: "Sage", mode: "light", bg: "#f1f5ef", surface: "#fbfdf9", accent: "#2a7347" },
   { id: "rose", label: "Rose", mode: "light", bg: "#fbf1f3", surface: "#fffafb", accent: "#b83259" },
   { id: "sand", label: "Sand", mode: "light", bg: "#f7f3e8", surface: "#fffdf6", accent: "#7d5f16" },
+  { id: "lime", label: "Lime", mode: "light", bg: "#efeee8", surface: "#ffffff", accent: "#d6f06a" },
 ];
 
 export const DEFAULT_THEME: ThemeId = "darkroom";

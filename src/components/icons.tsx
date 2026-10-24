@@ -10,6 +10,13 @@ export const ICON = {
   services: "M4 8l8-4 8 4-8 4zM4 12l8 4 8-4M4 16l8 4 8-4",
   settings: "M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-2-4-2 .5-1.5-1L15 4H9l-.5 2.5-1.5 1L5 7l-2 4 2 1v1l-2 1 2 4 2-.5 1.5 1L9 20h6l.5-2.5 1.5-1 2 .5 2-4-2-1z",
   logout: "M9 4H5v16h4M16 8l4 4-4 4M20 12H9",
+  plus: "M12 5v14M5 12h14",
+  expense: "M3 7h15a3 3 0 013 3v8a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 7l11-3v3M16 14h2",
+  todo: "M4 12l5 5L20 6",
+  bell: "M6 17V11a6 6 0 1112 0v6l1.5 2h-15zM10 21a2 2 0 004 0",
+  target: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 16a4 4 0 100-8 4 4 0 000 8zM12 12h.01",
+  up: "M7 17L17 7M9 7h8v8",
+  down: "M7 7l10 10M17 9v8H9",
 };
 
 export const Icon = ({ d, size = 22 }: { d: string; size?: number }) => (

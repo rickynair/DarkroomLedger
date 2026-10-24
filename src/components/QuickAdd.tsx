@@ -10,15 +10,15 @@ const ITEMS = [
   { href: "/earnings/expenses", label: "Add expense" },
   { href: "/tasks", label: "To-do" },
 ];
-// Only on the main list screens, so it never sits on top of a form.
-const SHOW = ["/", "/bookings", "/earnings", "/invoices", "/clients", "/quotes", "/tasks"];
+// Only on the main list screens, so it never sits on top of a form. Home has its own round action buttons.
+const SHOW = ["/bookings", "/earnings", "/invoices", "/clients", "/quotes", "/tasks"];
 
 export function QuickAdd() {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   if (!SHOW.includes(path)) return null;
   return (
-    <div className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] lg:bottom-6 z-30 grid justify-items-end gap-2" data-testid="quick-add">
+    <div className="fixed right-4 bottom-[calc(6.25rem+env(safe-area-inset-bottom))] lg:bottom-6 z-30 grid justify-items-end gap-2" data-testid="quick-add">
       {open && (
         <ul className="card grid gap-0 p-1 m-0 list-none shadow-lg" role="menu" aria-label="Add something">
           {ITEMS.map((i) => (

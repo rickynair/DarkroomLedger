@@ -2,14 +2,18 @@ import { query } from "./db";
 import { todayKL } from "./dates";
 import { listBookings, type BookingStatus } from "./bookings";
 import { addMonths, receivedByMonth, stillToCollect, pctChange, yearProgress, receivablesAgeing, type AgeBucket } from "./earnings";
-import { listGigs } from "./gigs";
+import { GIG_HAS_LIVE_INVOICE, listGigs } from "./gigs";
 
 export type WeekItem = {
   kind: "own" | "freelance"; date: string; title: string; who: string; href: string; time: string;
 };
 
+export type ActivityItem = { kind: "in" | "out"; title: string; sub: string; amount: number; date: string; href: string; initials: string };
+
 export type Dashboard = {
   week: WeekItem[];
+  activity: ActivityItem[];
+  yearChange: ReturnType<typeof pctChange>;
   today: WeekItem[];
   year: Awaited<ReturnType<typeof yearProgress>>;
   ageing: AgeBucket[];
@@ -33,7 +37,8 @@ export async function dashboardData(): Promise<Dashboard> {
   const today = todayKL();
   const ym = today.slice(0, 7);
   const weekEnd = addDays(today, 6);
-  const [months, collect, bookings, gigs, events, year, ageing] = await Promise.all([
+  const lastYearEnd = `${Number(ym.slice(0, 4)) - 1}-${ym.slice(5)}`;
+  const [months, collect, bookings, gigs, events, year, ageing, lastYtd, activity] = await Promise.all([
     receivedByMonth(addMonths(ym, -1), ym),
     stillToCollect(),
     listBookings(),
@@ -47,6 +52,8 @@ export async function dashboardData(): Promise<Dashboard> {
     ),
     yearProgress(),
     receivablesAgeing(),
+    receivedByMonth(`${Number(ym.slice(0, 4)) - 1}-01`, lastYearEnd),
+    recentActivity(5),
   ]);
   const week: WeekItem[] = [
     ...events.map((e): WeekItem => ({ kind: "own", date: e.event_date, title: e.title, who: e.client ?? "", href: `/bookings/${e.booking_id}`, time: (e.start_time ?? "").slice(0, 5) })),
@@ -60,6 +67,8 @@ export async function dashboardData(): Promise<Dashboard> {
   const unpaid = gigs.filter((g) => !g.paid && !g.invoice?.counted);
   return {
     week,
+    activity,
+    yearChange: pctChange(year.received, lastYtd.reduce((t, m) => t + m.total, 0)),
     today: week.filter((w) => w.date === today),
     year,
     ageing,
@@ -73,4 +82,30 @@ export async function dashboardData(): Promise<Dashboard> {
       toInvoice: gigs.filter((g) => !g.invoice && !g.paid && g.shoot_date && g.shoot_date <= today).length,
     },
   };
+}
+
+
+const initialsOf = (name: string) => name.split(/[\s&]+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "•";
+const dayLabel = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+/** Latest money in (invoice payments and paid freelance jobs, the same rules as Earnings) and money out (expenses), newest first. */
+export async function recentActivity(limit = 5): Promise<ActivityItem[]> {
+  const [pays, gigs, spend] = await Promise.all([
+    query<{ id: number; amount: string; d: string; number: string; doc_id: number; who: string | null }>(
+      `select p.id, p.amount::text amount, p.paid_date::text d, d.number, d.id doc_id, c.name who
+       from payments p join documents d on d.id = p.document_id left join clients c on c.id = d.client_id
+       where p.deleted_at is null and d.status <> 'void' and d.doc_type = 'invoice' order by p.paid_date desc, p.id desc limit $1`, [limit]),
+    query<{ id: number; name: string; amount: string; d: string; who: string }>(
+      `select g.id, g.name, g.payment_amount::text amount, coalesce(g.paid_date, g.shoot_date)::text d, g.owner_name who
+       from freelance_gigs g where g.paid and not ${GIG_HAS_LIVE_INVOICE} and coalesce(g.paid_date, g.shoot_date) is not null
+       order by coalesce(g.paid_date, g.shoot_date) desc, g.id desc limit $1`, [limit]),
+    query<{ id: number; amount: string; d: string; vendor: string; category: string }>(
+      "select id, amount::text amount, spent_date::text d, vendor, category from expenses order by spent_date desc, id desc limit $1", [limit]),
+  ]);
+  const items: ActivityItem[] = [
+    ...pays.map((p): ActivityItem => ({ kind: "in", title: p.who ?? p.number, sub: `Payment · ${p.number} · ${dayLabel(p.d)}`, amount: Number(p.amount), date: p.d, href: `/invoices/${p.doc_id}`, initials: initialsOf(p.who ?? p.number) })),
+    ...gigs.map((g): ActivityItem => ({ kind: "in", title: g.who || g.name, sub: `Freelance · ${g.name} · ${dayLabel(g.d)}`, amount: Number(g.amount), date: g.d, href: `/gigs/${g.id}/edit`, initials: initialsOf(g.who || g.name) })),
+    ...spend.map((e): ActivityItem => ({ kind: "out", title: e.vendor || e.category, sub: `Expense · ${e.category} · ${dayLabel(e.d)}`, amount: Number(e.amount), date: e.d, href: `/earnings/expenses?m=${e.d.slice(0, 7)}`, initials: "" })),
+  ];
+  return items.sort((a, b) => b.date.localeCompare(a.date)).slice(0, limit);
 }

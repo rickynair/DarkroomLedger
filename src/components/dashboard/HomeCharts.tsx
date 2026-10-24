@@ -1,6 +1,8 @@
 import { rm } from "@/lib/money";
 import type { AgeBucket } from "@/lib/earnings";
 
+/** "RM 30,034" (no cents) for compact figures. */
+const whole = (n: number) => rm(Math.round(n)).replace(/\.00$/, "");
 const pctOf = (v: number, max: number) => (max > 0 ? Math.max(Math.round((v / max) * 100), v > 0 ? 3 : 0) : 0);
 
 /** One horizontal bar: received so far against the yearly target. The numbers are printed, so colour is never the only cue. */
@@ -17,7 +19,7 @@ export function YearBar({ year, received, target, pct }: { year: number; receive
           <div role="img" aria-label={`${pct}% of the ${rm(target)} target`} className="h-3 rounded-full bg-surface2 border border-line overflow-hidden">
             <div className="h-full rounded-full" style={{ width: `${fill}%`, background: "var(--chart-a)" }} />
           </div>
-          <p className="text-xs text-muted" data-testid="year-target-line">{pct}% of your {rm(target)} target{pct! < 100 ? ` · ${rm(target - received)} to go` : " · reached"}</p>
+          <p className="text-xs text-muted" data-testid="year-target-line">{pct! < 100 ? `${rm(target - received)} to go` : "Target reached"}</p>
         </>
       ) : null}
     </div>
@@ -56,5 +58,37 @@ export function AgeingBars({ buckets }: { buckets: AgeBucket[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** "RM 24,560.40" with the cents muted, like a balance. Plain text content stays "RM 24,560.40". */
+export function BigAmount({ value, className = "", decClass = "opacity-50" }: { value: number; className?: string; decClass?: string }) {
+  const t = rm(value);
+  const i = t.lastIndexOf(".");
+  return <span className={className}><span>{i < 0 ? t : t.slice(0, i)}</span>{i >= 0 && <span className={decClass}>{t.slice(i)}</span>}</span>;
+}
+
+/** The yearly goal as a card that overlaps the hero: icon tile, title, figures, percentage and a progress bar. */
+export function GoalCard({ year, received, target, pct, icon }: { year: number; received: number; target: number | null; pct: number | null; icon: React.ReactNode }) {
+  const fill = target ? Math.min(100, pctOf(received, target)) : 0;
+  return (
+    <div className="grid gap-3" data-testid="year-progress">
+      <div className="flex items-center gap-3">
+        <span className="size-11 rounded-xl grid place-items-center shrink-0 bg-accent-solid text-[color:var(--on-accent)]">{icon}</span>
+        <div className="min-w-0 grow">
+          <div className="font-bold truncate">{year} so far</div>
+          <div className="text-sm text-muted"><span data-testid="year-received">{whole(received)}</span>{target ? ` of ${whole(target)}` : ""}</div>
+        </div>
+        {target ? <div className="text-xl font-bold shrink-0" data-testid="year-pct">{pct}%</div> : null}
+      </div>
+      {target ? (
+        <>
+          <div role="img" aria-label={`${pct}% of the ${rm(target)} target`} className="h-2.5 rounded-full bg-surface2 overflow-hidden">
+            <div className="h-full rounded-full" style={{ width: `${fill}%`, background: "var(--fg)" }} />
+          </div>
+          <p className="text-xs text-muted" data-testid="year-target-line">{pct! < 100 ? `${rm(target - received)} to go` : "Target reached"}</p>
+        </>
+      ) : null}
+    </div>
   );
 }

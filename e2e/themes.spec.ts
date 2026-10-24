@@ -40,10 +40,10 @@ async function freshOwner(browser: Browser, viewport = { width: 1280, height: 80
 test.beforeAll(async () => { await sql("update users set theme = 'darkroom' where email = $1", [OWNER.email]); });
 test.afterAll(async () => { await sql("update users set theme = 'darkroom' where email = $1", [OWNER.email]); });
 
-test("default is Darkroom; the picker lists 5 dark and 5 light themes", async ({ page }) => {
+test("default is Darkroom; the picker lists 5 dark and 6 light themes", async ({ page }) => {
   await settings(page);
   await expect(html(page)).toHaveAttribute("data-theme", "darkroom");
-  expect(THEMES.map((t) => t.id)).toEqual(["darkroom", "midnight", "forest", "plum", "graphite", "paper", "daylight", "sage", "rose", "sand"]);
+  expect(THEMES.map((t) => t.id)).toEqual(["darkroom", "midnight", "forest", "plum", "graphite", "paper", "daylight", "sage", "rose", "sand", "lime"]);
   for (const t of THEMES) {
     const b = page.getByTestId(`theme-${t.id}`);
     await expect(b).toBeVisible();
@@ -52,7 +52,7 @@ test("default is Darkroom; the picker lists 5 dark and 5 light themes", async ({
     expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
   await expect(page.getByRole("group", { name: "Dark" }).locator("button")).toHaveCount(5);
-  await expect(page.getByRole("group", { name: "Light" }).locator("button")).toHaveCount(5);
+  await expect(page.getByRole("group", { name: "Light" }).locator("button")).toHaveCount(6);
 });
 
 test("picking Paper persists server-side: survives reload and a new page load on another route", async ({ page }) => {
@@ -163,7 +163,7 @@ test("if saving fails the picker reverts and says so", async ({ page }) => {
   await page.unroute("**/settings");
 });
 
-test("contrast check script (scripts/check-themes.mjs) passes for all 10 themes", async () => {
+test("contrast check script (scripts/check-themes.mjs) passes for all 11 themes", async () => {
   let out = "";
   try {
     out = execFileSync("node", ["scripts/check-themes.mjs"], { encoding: "utf8" });
@@ -174,7 +174,7 @@ test("contrast check script (scripts/check-themes.mjs) passes for all 10 themes"
   expect(out).not.toContain("FAIL");
 });
 
-test("all 10 themes: Home, Bookings, Earnings, Invoices, Settings at 390px have no horizontal overflow and readable text", async ({ page }) => {
+test("all 11 themes: Home, Bookings, Earnings, Invoices, Settings at 390px have no horizontal overflow and readable text", async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await settings(page);

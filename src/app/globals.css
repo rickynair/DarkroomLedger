@@ -25,6 +25,13 @@
   --danger-border: #5a2d2b;
   --chart-a: #3987e5;
   --chart-b: #d95926;
+  /* Home hero: a dark panel in every theme */
+  --hero-bg: #151513;
+  --hero-fg: #f5f3ec;
+  --hero-muted: #a8a498;
+  --hero-chip: #262520;
+  --hero-up: #cfe96d;
+  --hero-down: #ff8f86;
 }
 
 [data-theme="midnight"] {
@@ -252,6 +259,31 @@
   --chart-b: #d9541f;
 }
 
+[data-theme="lime"] {
+  color-scheme: light;
+  --bg: #efeee8;
+  --surface: #ffffff;
+  --surface-2: #e8e7df;
+  --border: #d6d4c8;
+  --fg: #16150f;
+  --muted: #5b594e;
+  --accent: #4a6200;
+  --accent-solid: #d6f06a;
+  --accent-hover: #c6e24f;
+  --on-accent: #15140e;
+  --amber: #7a5200;
+  --ok: #2a7a40;
+  --warn: #7a5200;
+  --bad: #c62828;
+  --bad-text: #b3261e;
+  --partial: #6e5a00;
+  --draft: #5b594e;
+  --placeholder: #5f5d52;
+  --danger-border: #e3b0ac;
+  --chart-a: #2a78d6;
+  --chart-b: #d9541f;
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -300,7 +332,7 @@ body {
 .btn-danger { background: transparent; color: var(--bad-text); border-color: var(--danger-border); }
 .btn-danger:hover { background: color-mix(in srgb, var(--bad) 12%, transparent); }
 
-[data-theme="paper"],[data-theme="daylight"],[data-theme="sage"],[data-theme="rose"],[data-theme="sand"] { --picker-filter: none; }
+[data-theme="paper"],[data-theme="daylight"],[data-theme="sage"],[data-theme="rose"],[data-theme="sand"],[data-theme="lime"] { --picker-filter: none; }
 
 /* Visible keyboard focus everywhere */
 :where(a, button, summary, input, select, textarea):focus-visible {
@@ -313,12 +345,12 @@ input[type="date"]::-webkit-calendar-picker-indicator, input[type="time"]::-webk
 
 /* Sticky action bar for long forms (sits above the mobile bottom nav) */
 .action-bar {
-  position: sticky; bottom: calc(3.5rem + env(safe-area-inset-bottom)); z-index: 10;
+  position: sticky; bottom: calc(5.75rem + env(safe-area-inset-bottom)); z-index: 10;
   margin: 0 -1rem; padding: .75rem 1rem; background: color-mix(in srgb, var(--bg) 94%, transparent);
   backdrop-filter: blur(8px); border-top: 1px solid var(--border);
 }
 @media (min-width: 768px) { .action-bar { position: static; margin: 0; padding: 0; background: none; border: 0; backdrop-filter: none; } }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: 0.9rem; padding: 1rem; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 1.15rem; padding: 1rem; }
 .badge { display: inline-block; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 600; border: 1px solid var(--border); white-space: nowrap; line-height: 1.2; background: var(--surface-2); }
 .badge-paid { background: color-mix(in srgb, var(--ok) 12%, transparent); color: var(--ok); border-color: var(--ok); }
 .badge-sent { background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); border-color: var(--warn); }

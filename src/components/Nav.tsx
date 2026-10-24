@@ -39,19 +39,19 @@ export function Nav({ variant }: { variant: "top" | "bottom" }) {
       </nav>
     );
 
-  const tab = "min-h-14 flex flex-col items-center justify-center gap-0.5 text-[11px] leading-none min-w-0";
+  const tab = "min-h-14 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[11px] leading-none min-w-0 transition-colors";
   return (
     <>
-      <nav aria-label="Main" className="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-surface border-t border-line grid grid-cols-5 pb-[env(safe-area-inset-bottom)]">
+      <nav aria-label="Main" className="lg:hidden fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] inset-x-3 mx-auto max-w-lg z-20 bg-surface border border-line rounded-[1.75rem] shadow-lg grid grid-cols-5 gap-1 p-1.5">
         {BAR.map((n) => (
           <Link key={n.href} href={n.href} aria-label={n.label} aria-current={active(n) ? "page" : undefined}
-            className={`${tab} ${active(n) ? "text-amber font-semibold" : "text-muted"}`}>
+            className={`${tab} ${active(n) ? "bg-accent-solid text-[color:var(--on-accent)] font-semibold" : "text-muted hover:text-fg"}`}>
             <Icon d={n.icon} />
             <span className="truncate max-w-full">{n.label}</span>
           </Link>
         ))}
       </nav>
-      <div className="hidden md:block lg:hidden h-16" aria-hidden="true" />
+      <div className="hidden md:block lg:hidden h-20" aria-hidden="true" />
     </>
   );
 }
