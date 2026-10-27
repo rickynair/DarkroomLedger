@@ -3,7 +3,8 @@ import { jwtVerify } from "jose";
 
 // Reachable without a session: login, PWA plumbing (manifest, service worker, icons, offline page).
 const PUBLIC = ["/login", "/enquiry", "/offline", "/manifest.webmanifest", "/sw.js"];
-const PUBLIC_PREFIX = ["/icons/"];
+// /api/cron/ calls come from Vercel Cron with no session; the route checks CRON_SECRET itself.
+const PUBLIC_PREFIX = ["/icons/", "/api/cron/"];
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;

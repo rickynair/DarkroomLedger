@@ -32,6 +32,9 @@ const googleEnv = {
   GOOGLE_API_BASE: `http://localhost:${FAKE_PORT}`,
 };
 
+// Automatic backups write to a folder (never Vercel Blob) while testing; the cron route is guarded by this secret.
+const backupEnv = { AUTOBACKUP_DIR: `/tmp/dl-e2e-backups-${PORT}`, CRON_SECRET: "e2e-cron-secret" };
+
 export default defineConfig({
   testDir: "e2e",
   timeout: 60_000,
@@ -52,7 +55,7 @@ export default defineConfig({
       url: `http://localhost:${PORT}/login`,
       reuseExistingServer: true,
       timeout: 300_000,
-      env: { ...(process.env as Record<string, string>), ...googleEnv },
+      env: { ...(process.env as Record<string, string>), ...googleEnv, ...backupEnv },
     },
     {
       command: "npx tsx e2e/fake-google.ts",

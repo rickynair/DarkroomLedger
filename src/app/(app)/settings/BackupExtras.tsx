@@ -1,6 +1,7 @@
 import { lastBackupAt } from "@/lib/backup";
 import { todayKL } from "@/lib/dates";
 import { RestoreBackup } from "./RestoreBackup";
+import { AutoBackups } from "./AutoBackups";
 
 const STALE_DAYS = 30;
 
@@ -18,6 +19,7 @@ export async function BackupExtras() {
           : "You have not downloaded a backup yet."}
         {stale && " A fresh backup once a month keeps your records safe."}
       </p>
+      <AutoBackups />
       <RestoreBackup />
     </>
   );
