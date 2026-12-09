@@ -27,7 +27,7 @@ const MAX_ROWS = 4;
 export async function homeData(): Promise<HomeData> {
   const today = todayKL();
   const ym = today.slice(0, 7);
-  const [invoices, conn, ownDone, gigDone, enquiries, next, month] = await Promise.all([
+  const [invoices, conn, ownDone, gigDone, enquiries, next, month, late] = await Promise.all([
     listDocuments({ type: "invoice" }),
     googleConfigured() ? getConnection() : Promise.resolve(null),
     // Own jobs that are finished (every dated shoot day has passed) and have no live invoice yet.
@@ -56,6 +56,7 @@ export async function homeData(): Promise<HomeData> {
          from freelance_gigs g where g.shoot_date >= $1
        ) x order by d, t limit 1`, [today]),
     receivedByMonth(ym, ym),
+    query<{ n: string }>("select count(*)::text n from bookings where status in ('shot','editing') and due_date < $1", [today]),
   ]);
 
   const open = invoices.filter((r) => r.storedStatus !== "draft" && r.storedStatus !== "void" && r.balance > 0);
@@ -76,6 +77,9 @@ export async function homeData(): Promise<HomeData> {
     needs.push({ id: `todo-${j.key}`, label: `Invoice ${j.title}`, detail: `${j.who ? `${j.who} · ` : ""}shoot finished, no invoice yet`, href: j.href, tone: "warn" });
   if (toInvoice.length > MAX_ROWS)
     needs.push({ id: "todo-more", label: `${toInvoice.length - MAX_ROWS} more finished jobs to invoice`, detail: "See all in Jobs", href: "/jobs?status=To+invoice", tone: "warn" });
+
+  const lateN = Number(late[0]?.n ?? 0);
+  if (lateN) needs.push({ id: "deliveries", label: `${plural(lateN, "delivery")} overdue`.replace("deliverys", "deliveries"), detail: "Photos promised to clients are late", href: "/jobs?kind=own", tone: "bad" });
 
   if (enquiries.length) {
     const due = enquiries.filter((e) => e.follow_up_date && e.follow_up_date <= today).length;

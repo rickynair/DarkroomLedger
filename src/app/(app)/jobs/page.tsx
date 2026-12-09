@@ -7,6 +7,8 @@ import { rm } from "@/lib/money";
 import { fmtDate } from "../invoices/ui";
 import { CalendarInboxLink } from "../calendar/InboxLink";
 import { CalendarNotice } from "../calendar/CalendarCard";
+import { gigTotals } from "@/lib/gigs";
+import { currentYm, monthLabel } from "@/lib/earnings";
 
 type SP = { kind?: string; q?: string; status?: string; filter?: string; ym?: string; saved?: string; deleted?: string; cal?: string; gig?: string };
 
@@ -27,12 +29,18 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const q = sp.q?.trim() ?? "";
   const ym = isYm(sp.ym) ? sp.ym : "";
   const unpaidOnly = sp.filter === "unpaid";
-  const all = await listJobs();
+  const handoverOnly = sp.filter === "handover";
+  const [ny, nm] = currentYm().split("-").map(Number);
+  const [all, totals, monthTotals] = await Promise.all([
+    listJobs(),
+    kind === "freelance" ? gigTotals() : Promise.resolve(null),
+    kind === "freelance" ? gigTotals({ year: ny, month: nm }) : Promise.resolve(null),
+  ]);
   const today = todayKL();
   const lc = q.toLowerCase();
   const rows = all.filter((r) =>
     (!kind || r.kind === kind) && (!status || r.status === status) && (!ym || r.date?.startsWith(ym)) &&
-    (!unpaidOnly || (r.status !== "Paid" && r.status !== "Cancelled")) &&
+    (!unpaidOnly || (r.status !== "Paid" && r.status !== "Cancelled")) && (!handoverOnly || r.handover) &&
     (!lc || `${r.title} ${r.who} ${r.where}`.toLowerCase().includes(lc)));
   const href = (o: { kind?: string; status?: string }) => {
     const p = new URLSearchParams();
@@ -42,7 +50,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     if (q) p.set("q", q);
     return `/jobs${p.size ? `?${p}` : ""}`;
   };
-  const filtered = !!(status || q || ym || unpaidOnly);
+  const filtered = !!(status || q || ym || unpaidOnly || handoverOnly);
   const owed = rows.filter((r) => r.status === "To invoice" || r.status === "Awaiting payment").length;
 
   return (
@@ -60,6 +68,13 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
             className={`min-h-11 grid place-items-center rounded-lg text-sm font-semibold ${kind === t.k ? "bg-accent-solid text-[color:var(--on-accent)]" : "text-muted"}`}>{t.label}</Link>
         ))}
       </div>
+      {totals && monthTotals && (
+        <section className="grid grid-cols-2 gap-3" aria-label="Freelance totals">
+          <div className="card min-w-0 !p-3"><div className="label">To collect</div><div className="font-bold text-amber break-words" data-testid="gigs-unpaid-total">{rm(totals.unpaid)}</div></div>
+          <div className="card min-w-0 !p-3"><div className="label">This month</div><div className="font-bold break-words" data-testid="gigs-month-total">{rm(monthTotals.total)}</div></div>
+          <p className="col-span-2 text-xs text-muted -mt-1" data-testid="gigs-count">{totals.count} job{totals.count === 1 ? "" : "s"} in total</p>
+        </section>
+      )}
       <CalendarInboxLink compact />
       <form role="search" className="flex gap-2">
         {kind && <input type="hidden" name="kind" value={kind} />}
@@ -72,6 +87,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         <Link href={href({ status: "" })} className={chip(!status)} data-testid="jobs-status-all">All</Link>
         {STATUSES.map((s) => <Link key={s} href={href({ status: s })} className={chip(status === s)} data-testid={`jobs-status-${s.toLowerCase().replace(/ /g, "-")}`}>{s}</Link>)}
       </div>
+      {ym && <p className="text-sm text-muted flex items-center gap-2" data-testid="gigs-ym">Showing {monthLabel(ym, true)} <Link href={`/jobs${kind ? `?kind=${kind}` : ""}`} className="underline">Clear</Link></p>}
       {filtered && <Link href={href({ status: "" }).split("?")[0] + (kind ? `?kind=${kind}` : "")} className="text-sm text-muted underline w-fit min-h-11 inline-flex items-center" data-testid="jobs-clear">Clear filters</Link>}
       {owed > 0 && !status && <p className="text-xs text-muted" data-testid="jobs-owed">{owed} job{owed === 1 ? "" : "s"} waiting to be invoiced or paid.</p>}
 
@@ -89,10 +105,14 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                   <span className="font-semibold break-words min-w-0">{r.title}</span>
                   <span className={`${BADGE[r.status]} shrink-0`} data-testid={`job-status-${r.key}`}>{r.status}</span>
                 </div>
-                <div className="text-sm text-muted mt-0.5 break-words">{[r.who, r.where].filter(Boolean).join(" · ") || "No client"}</div>
+                <div className="text-sm text-muted mt-0.5 break-words">{[r.who, r.category, r.where].filter(Boolean).join(" · ") || "No client"}</div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted mt-1.5">
                   <span>{r.date ? `${fmtDate(r.date)}${r.time ? ` ${r.time}` : ""}${r.date === today ? " · Today" : ""}` : "No date"}</span>
                   <span className="badge" data-testid={`job-kind-${r.key}`}>{r.kind === "own" ? "Own" : "Freelance"}</span>
+                  {r.alerts?.map((a) => (
+                    <span key={a.id} className={`badge badge-${a.tone}`} data-testid={`booking-card-${a.id}-${r.id}`}>{a.id === "delivery" && a.tone === "sent" ? `Due ${fmtDate(a.label.slice(4))}` : a.label}</span>
+                  ))}
+                  {r.handover && <span className="badge badge-sent">Photos to hand over</span>}
                   {r.amount > 0 && <span className="font-semibold text-fg">{rm(r.amount)}</span>}
                 </div>
               </Link>

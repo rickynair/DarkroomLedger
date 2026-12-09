@@ -4,7 +4,7 @@ import { createClient, deleteDoc, fillItem, hydrated, kl, openNewDoc, quickInvoi
 import { createBooking, deleteBooking } from "./bk";
 import { sql } from "./dbx";
 
-const PAGES = ["/", "/clients", "/clients/new", "/clients/new?kind=freelance", "/clients?kind=freelance", "/catalog", "/catalog/terms", "/settings", "/earnings", "/earnings?view=year", "/bookings", "/bookings?tab=freelance", "/gigs/new"];
+const PAGES = ["/", "/clients", "/clients/new", "/clients/new?kind=freelance", "/clients?kind=freelance", "/catalog", "/catalog/terms", "/settings", "/earnings", "/earnings?view=year", "/bookings", "/jobs?kind=freelance", "/gigs/new"];
 
 test.describe("mobile 390px", () => {
   test.use({ viewport: { width: 390, height: 844 } });
@@ -55,7 +55,7 @@ test.describe("mobile 390px", () => {
   });
 
   test("nav does not cover last content (bottom padding) and logout reachable", async ({ page }) => {
-    await page.goto("/settings");
+    await page.goto("/settings?advanced=1");
     await page.getByTestId("settings-save").scrollIntoViewIfNeeded();
     const save = await page.getByTestId("settings-save").boundingBox();
     const nav = await page.locator("nav.fixed").boundingBox();

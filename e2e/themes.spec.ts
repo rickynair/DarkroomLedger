@@ -13,7 +13,7 @@ const html = (p: Page) => p.locator("html");
 const overflow = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 async function settings(page: Page) {
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await expect(page.getByTestId("theme-darkroom")).toBeVisible();
   await page.waitForFunction(() => {
     const el = document.querySelector("[data-testid=theme-darkroom]");

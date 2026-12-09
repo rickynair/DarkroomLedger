@@ -201,7 +201,7 @@ export function GigForm({ gig, clients = [], initialClientId = null, prefill, ca
 
       <div className="flex gap-3">
         <button className="btn flex-1 sm:flex-none" disabled={pending} data-testid="gig-save">{pending ? "Saving..." : gig ? "Save changes" : "Add job"}</button>
-        <Link href="/jobs" className="btn btn-ghost">Cancel</Link>
+        <Link href="/jobs?kind=freelance" className="btn btn-ghost">Cancel</Link>
       </div>
     </form>
   );

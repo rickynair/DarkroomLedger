@@ -31,7 +31,7 @@ test("One-tap Mark paid on a freelance job", async ({ page }) => {
   const name = uid("Qp");
   await createGig(page, { name, owner: "Quick Co", date: kl(-1), amount: "120" });
   const id = await gigId(page, name);
-  await page.goto("/bookings?tab=freelance");
+  await page.goto("/jobs?kind=freelance");
   await page.getByTestId(`gig-quickpaid-${id}`).click();
   await expect(page.getByTestId(`gig-quickpaid-${id}`)).toHaveCount(0);
   await expect(page.getByTestId(`gig-card-${id}`)).toContainText(/Paid/);

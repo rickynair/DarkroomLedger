@@ -94,7 +94,7 @@ test("changing the password signs out other devices but keeps this one", async (
     await expect(a.page).not.toHaveURL(/\/login/);
     await expect(b.page).not.toHaveURL(/\/login/);
 
-    await a.page.goto("/settings");
+    await a.page.goto("/settings?advanced=1");
     await a.page.getByTestId("settings-password-toggle").click();
     await a.page.waitForFunction(() => Object.keys(document.querySelector("[data-testid=pw-save]")!).some((k) => k.startsWith("__reactProps")));
     await a.page.getByTestId("pw-current").fill(PW);
@@ -121,14 +121,14 @@ test("Log out of all devices: confirm, then every session is revoked", async ({ 
   try {
     const a = await signIn(browser, email);
     const b = await signIn(browser, email);
-    await a.page.goto("/settings");
+    await a.page.goto("/settings?advanced=1");
     // dismissing the confirm does nothing
     a.page.once("dialog", (d) => d.dismiss());
     await a.page.getByTestId("settings-logout-all").click();
     await a.page.goto("/clients");
     await expect(a.page).toHaveURL(/\/clients$/);
 
-    await a.page.goto("/settings");
+    await a.page.goto("/settings?advanced=1");
     a.page.once("dialog", (d) => d.accept());
     await a.page.getByTestId("settings-logout-all").click();
     await expect(a.page).toHaveURL(/\/login/);

@@ -9,7 +9,7 @@ const ask = (p: Page) => p.getByTestId("assistant-open");
 
 const TABS = ["Home", "Bookings", "Earnings", "Invoices", "Clients"];
 const TAB_URLS = [new RegExp(`localhost:${process.env.E2E_PORT ?? 3100}/$`), /\/bookings$/, /\/earnings$/, /\/invoices$/, /\/clients$/];
-const APP_PAGES = ["/", "/bookings", "/bookings?tab=freelance", "/bookings/new", "/earnings", "/earnings?view=year", "/invoices", "/quotes", "/clients", "/catalog", "/gigs/new", "/settings"];
+const APP_PAGES = ["/", "/bookings", "/jobs?kind=freelance", "/bookings/new", "/earnings", "/earnings?view=year", "/invoices", "/quotes", "/clients", "/catalog", "/gigs/new", "/settings"];
 
 test.describe("mobile bottom bar (390px)", () => {
   test.use({ viewport: { width: 390, height: 844 } });
@@ -56,7 +56,7 @@ test.describe("mobile bottom bar (390px)", () => {
     };
     expect(await cur("/quotes")).toEqual(["Invoices"]); // Invoices | Quotes share one tab
     expect(await cur("/quotes/new")).toEqual(["Invoices"]);
-    expect(await cur("/bookings?tab=freelance")).toEqual(["Bookings"]);
+    expect(await cur("/jobs?kind=freelance")).toEqual(["Bookings"]);
     expect(await cur("/gigs/new")).toEqual(["Bookings"]); // freelance job form belongs to Bookings
     expect(await cur("/earnings?view=year")).toEqual(["Earnings"]);
     expect(await cur("/catalog")).toEqual([]);

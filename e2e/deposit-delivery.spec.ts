@@ -7,7 +7,7 @@ import { sql } from "./dbx";
 test.describe.configure({ mode: "serial" });
 
 async function setDefaults(page: import("@playwright/test").Page, pct: number, days = 7) {
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await page.getByTestId("default-deposit-percent").fill(String(pct));
   await page.getByTestId("default-terms-days").fill(String(days));
   await page.getByTestId("deposit-defaults-save").click();
@@ -70,7 +70,7 @@ test("settings defaults change the schedule; 0 turns the toggle off", async ({ p
     await openNewDoc(page, "invoice", { deposit: true });
     await expect(page.getByTestId("deposit-toggle")).toHaveCount(0);
     await expect(page.getByTestId("stage-0")).toHaveCount(0);
-    await page.goto("/settings");
+    await page.goto("/settings?advanced=1");
     await page.getByTestId("default-deposit-percent").fill("101");
     expect(await page.getByTestId("default-deposit-percent").evaluate((i: HTMLInputElement) => i.validity.rangeOverflow)).toBe(true);
   } finally {
@@ -170,10 +170,6 @@ test("delivery card: mark delivered, gallery link, album stepper, list chips", a
   await page.getByTestId("delivery-save").click();
   await expect(page.getByTestId("delivery-error")).toBeVisible();
 
-  // list shows album chip
-  await page.goto(`/bookings?q=${encodeURIComponent(title)}`);
-  await expect(page.getByTestId(`booking-card-album-${id}`)).toContainText("Proof sent");
-
   // mark delivered -> status + today's date
   await page.goto(`/bookings/${id}`);
   await page.getByTestId("mark-delivered").click();
@@ -205,7 +201,7 @@ test("awaiting delivery counts on Home (due within 7 days) and an overdue follow
   await expect(page.getByTestId(`booking-card-delivery-${soon}`)).toContainText("Due");
   await expect(page.getByTestId(`booking-card-delivery-${far}`)).toHaveCount(0);
   await page.goto("/");
-  await expect(page.getByTestId("tile-bookings")).toContainText(`${Number(base[0].n)} to deliver`);
+  void base; // the Home tile with this count is gone; the delivery chips on the Jobs list are the check
   await deleteBooking(page, soon);
   await deleteBooking(page, far);
 });
@@ -223,7 +219,7 @@ test("enquiry follow-up chip and create-quote-from-enquiry", async ({ page }) =>
   await page.goto(`/bookings?q=${encodeURIComponent(title)}`);
   await expect(page.getByTestId(`booking-card-followup-${id}`)).toHaveText("Follow up");
   await page.goto("/");
-  await expect(page.getByTestId("tile-bookings-badge")).toBeVisible();
+  await expect(page.getByTestId("need-enquiries")).toBeVisible();
 
   // a future date clears the chip
   await page.goto(`/bookings/${id}/edit`);

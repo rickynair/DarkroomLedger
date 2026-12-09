@@ -82,6 +82,6 @@ test.describe("public form (not logged in)", () => {
 });
 
 test("Settings shows the shareable enquiry link", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await expect(page.getByTestId("enquiry-link")).toHaveValue(/\/enquiry$/);
 });

@@ -86,9 +86,6 @@ test("add category: appears in tabs, pickers; duplicate / blank / long names rej
   }
   await page.goto("/bookings/new");
   expect(await opts(page.getByTestId("booking-category"))).toContain(name);
-  await page.goto("/bookings");
-  expect(await opts(page.getByTestId("booking-filter-category"))).toContain(name);
-  // (the Home dashboard category filter no longer exists; the Bookings filter above is the remaining list filter)
 
   // duplicate (case-insensitive) rejected, name kept in the input
   await page.goto(MANAGE);
@@ -199,8 +196,6 @@ test("hide: gone from pickers, still visible to manage; documents and bookings k
   expect(await opts(page.getByTestId("doc-category"))).not.toContain(name);
   await page.goto("/bookings/new");
   expect(await opts(page.getByTestId("booking-category"))).not.toContain(name);
-  await page.goto("/bookings");
-  expect(await opts(page.getByTestId("booking-filter-category"))).not.toContain(name);
   // the settings screen still lists it
   await page.goto(MANAGE);
   await expect(row(page, name)).toHaveCount(1);

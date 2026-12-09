@@ -10,6 +10,11 @@ export type JobStatus = "Upcoming" | "To invoice" | "Awaiting payment" | "Paid" 
 export type JobRow = {
   key: string; kind: JobKind; id: number; title: string; who: string; date: string | null; time: string;
   amount: number; status: JobStatus; href: string; where: string;
+  /** Freelance job whose photos are not handed over yet. */
+  handover?: boolean;
+  /** Own jobs: package category, and the few things that need attention (late delivery, delivery due soon, enquiry follow-up). */
+  category?: string;
+  alerts?: { id: "delivery" | "followup"; label: string; tone: "overdue" | "sent" }[];
 };
 
 const done = (s: string) => ["delivered", "closed"].includes(s);
@@ -45,11 +50,17 @@ export async function listJobs(): Promise<JobRow[]> {
   const own = bookings.map((b): JobRow => ({
     key: `b${b.id}`, kind: "own", id: b.id, title: b.title, who: b.clientName, date: b.nextEventDate, time: "",
     amount: b.invoiced, status: bookingJobStatus(b, today), href: `/bookings/${b.id}`, where: venueOf.get(b.id) ?? "",
+    category: b.categoryName ?? "",
+    alerts: [
+      ...(b.deliveryOverdue ? [{ id: "delivery" as const, label: "Delivery overdue", tone: "overdue" as const }]
+        : b.awaitingDelivery ? [{ id: "delivery" as const, label: `Due ${b.dueDate}`, tone: "sent" as const }] : []),
+      ...(b.followUpDue ? [{ id: "followup" as const, label: "Follow up", tone: "overdue" as const }] : []),
+    ],
   }));
   const free = gigs.map((g): JobRow => ({
     key: `g${g.id}`, kind: "freelance", id: g.id, title: g.name, who: g.owner_name, date: g.shoot_date,
     time: g.start_time ?? g.shoot_time, amount: g.invoice?.counted ? g.invoice.total : g.payment_amount,
-    status: gigJobStatus(g, today), href: `/gigs/${g.id}/edit`, where: g.location,
+    status: gigJobStatus(g, today), href: `/gigs/${g.id}/edit`, where: g.location, handover: g.photos_handover === "Incomplete",
   }));
   return sortJobs([...own, ...free], today);
 }

@@ -41,7 +41,7 @@ export async function wipeGoogleRows() {
 
 /** Press Connect in Settings; the fake consent screen redirects straight back. */
 export async function connectGoogle(page: Page) {
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await page.getByTestId("gcal-connect").click();
   await expect(page).toHaveURL(/\/settings\?gcal=connected/);
   await expect(page.getByTestId("gcal-email")).toHaveText("photographer@example.com");

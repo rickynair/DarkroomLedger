@@ -45,7 +45,7 @@ test("only the newest 8 are kept", async () => {
 });
 
 test("Settings lists the backups, Back up now adds one, downloads work and odd names are refused", async ({ page, request }) => {
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   const card = page.getByTestId("autobackup-card");
   await expect(card).toBeVisible();
   const before = await page.getByTestId("autobackup-link").count();

@@ -112,10 +112,6 @@ test("costs: add, validate, edit, mark paid, profit reflects paid date, delete",
   await row(page, `${TAG} Aiman`).getByTestId("cost-toggle-paid").click();
   await expect(row(page, `${TAG} Aiman`).getByTestId("cost-row-status")).toHaveText("Unpaid");
 
-  // Bookings list chip
-  await page.goto(`/bookings?q=${TAG}`);
-  await expect(page.getByTestId(`booking-card-topay-${bid}`)).toHaveText(`${fmt(320)} to pay`);
-
   // delete (confirm)
   await page.goto(`/bookings/${bid}`);
   page.once("dialog", (d) => d.dismiss());

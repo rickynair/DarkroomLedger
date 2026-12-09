@@ -70,7 +70,7 @@ test("PDFs render without a QR: reference shown, no QR block", async ({ page }) 
 });
 
 test("settings: upload the QR, set DuitNow ID and reference prefix, round trip, then remove", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await expect(page.getByTestId("settings-qr-preview")).toHaveCount(0);
   await page.getByTestId("settings-duitnow-id").fill("0198765432");
   await page.getByTestId("settings-payment-reference-prefix").fill("DL-");
@@ -105,7 +105,7 @@ test("settings: upload the QR, set DuitNow ID and reference prefix, round trip, 
 });
 
 test("settings: QR validation (size, type, fake image)", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await page.getByTestId("settings-duitnow-qr").setInputFiles({ name: "big.png", mimeType: "image/png", buffer: Buffer.concat([qrPng, Buffer.alloc(600 * 1024)]) });
   await expect(page.getByTestId("settings-qr-error")).toContainText("500KB");
   await page.getByTestId("settings-duitnow-qr").setInputFiles({ name: "x.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });

@@ -41,8 +41,7 @@ test("create booking with events; detail, list card, edit, status, delete confir
   await expect(card).toContainText(title);
   await expect(card).toContainText(c.display);
   await expect(card).toContainText("Wedding Photography");
-  await expect(page.getByTestId(`booking-card-status-${id}`)).toHaveText("Editing");
-  await expect(page.getByTestId(`booking-card-progress-${id}`)).toHaveText("0/17");
+  await expect(page.getByTestId(`job-status-b${id}`)).toHaveText("Upcoming");
 
   // edit: values round-trip, change status, remove event
   await page.goto(`/bookings/${id}/edit`);
@@ -108,12 +107,6 @@ test("booking validation: title required, end after start, values kept", async (
   await deleteBooking(page, Number(page.url().match(/(\d+)$/)![1]));
 });
 
-/** The status/category selects live in a collapsed "Filters" disclosure. */
-async function openFilters(page: import("@playwright/test").Page) {
-  const open = await page.getByTestId("booking-filters").evaluate((s) => (s.parentElement as HTMLDetailsElement).open);
-  if (!open) await page.getByTestId("booking-filters").click();
-  await expect(page.getByTestId("booking-filter-status")).toBeVisible();
-}
 
 test("booking list: search, status and category filters, empty state", async ({ page }) => {
   const tag = uid("Filt");
@@ -121,8 +114,8 @@ test("booking list: search, status and category filters, empty state", async ({ 
   const b = await createClient(page, { name: uid("FiltB"), name2: "Second" });
   const id1 = await createBooking(page, { title: `${tag} alpha`, client: a.label, category: "Wedding Photography", status: "enquiry" });
   const id2 = await createBooking(page, { title: `${tag} beta`, client: b.label, category: "Corporate Events", status: "shot" });
-  await page.goto("/bookings");
-  await page.getByTestId("booking-search").fill(tag);
+  await page.goto("/jobs?kind=own");
+  await page.getByTestId("job-search").fill(tag);
   await page.getByRole("button", { name: "Search" }).click();
   await expect(page.getByTestId(`booking-card-${id1}`)).toBeVisible();
   await expect(page.getByTestId(`booking-card-${id2}`)).toBeVisible();
@@ -134,37 +127,20 @@ test("booking list: search, status and category filters, empty state", async ({ 
   await expect(page.getByTestId(`booking-card-${id1}`)).toHaveCount(0);
   await page.goto(`/bookings?q=${encodeURIComponent(a.company!)}`);
   await expect(page.getByTestId(`booking-card-${id1}`)).toBeVisible();
-  // status filter through the UI
-  await page.goto(`/bookings?q=${encodeURIComponent(tag)}`);
-  await expect(page.getByTestId("booking-filter-status")).toBeHidden(); // collapsed by default
-  await openFilters(page);
-  await page.getByTestId("booking-filter-status").selectOption("shot");
-  await page.getByRole("button", { name: "Apply" }).click();
-  await expect(page.getByTestId(`booking-card-${id2}`)).toBeVisible();
-  await expect(page.getByTestId(`booking-card-${id1}`)).toHaveCount(0);
-  // an active filter keeps the disclosure open, says so in its label, and keeps its value
-  await expect(page.getByTestId("booking-filters")).toContainText("(on)");
-  await expect(page.getByTestId("booking-filter-status")).toBeVisible();
-  await expect(page.getByTestId("booking-filter-status")).toHaveValue("shot");
-  await expect(page.getByTestId("booking-search")).toHaveValue(tag);
-  // category filter
-  await page.getByTestId("booking-filter-status").selectOption("");
-  await page.getByTestId("booking-filter-category").selectOption({ label: "Wedding Photography" });
-  await page.getByRole("button", { name: "Apply" }).click();
+  // status chip through the UI: both are upcoming (the enquiry is not invoiceable yet; the shot job is still ahead)
+  await page.goto(`/jobs?kind=own&q=${encodeURIComponent(tag)}`);
+  await page.getByTestId("jobs-status-upcoming").click();
   await expect(page.getByTestId(`booking-card-${id1}`)).toBeVisible();
-  await expect(page.getByTestId(`booking-card-${id2}`)).toHaveCount(0);
-  // combined mismatch -> empty
-  await openFilters(page);
-  await page.getByTestId("booking-filter-status").selectOption("shot");
-  await page.getByRole("button", { name: "Apply" }).click();
-  await expect(page.getByTestId("bookings-empty")).toContainText("No bookings match");
+  await expect(page.getByTestId("jobs-status-upcoming")).toHaveClass(/border-amber/);
+  await page.getByTestId("jobs-status-paid").click();
+  await expect(page.getByTestId("jobs-empty")).toContainText("No jobs match");
   // Clear filters resets everything
-  await page.getByTestId("booking-clear").click();
-  await expect(page).toHaveURL(/\/bookings$/);
-  await expect(page.getByTestId("booking-search")).toHaveValue("");
+  await page.getByTestId("jobs-clear").click();
+  await expect(page).toHaveURL(/\/jobs\?kind=own$/);
+  await expect(page.getByTestId("job-search")).toHaveValue("");
   // wildcard characters are literal
   await page.goto("/bookings?q=%25_%25");
-  await expect(page.getByTestId("bookings-empty")).toBeVisible();
+  await expect(page.getByTestId("jobs-empty")).toBeVisible();
   await deleteBooking(page, id1);
   await deleteBooking(page, id2);
 });

@@ -363,10 +363,10 @@ test("still to collect: sent invoice balances + unpaid freelance jobs; drafts, v
   expect(num(await received(page).innerText())).toBeCloseTo(recBefore + 123.45, 2);
   // the card links to the places where the money is
   await page.getByTestId("earnings-collect").getByRole("link", { name: "Invoices" }).click();
-  await expect(page).toHaveURL(/\/invoices$/);
+  await expect(page).toHaveURL(/\/money\?tab=invoices$/);
   await page.goto("/earnings");
   await page.getByTestId("earnings-collect").getByRole("link", { name: "Freelance jobs" }).click();
-  await expect(page).toHaveURL(/\/bookings\?tab=freelance&filter=unpaid$/);
+  await expect(page).toHaveURL(/\/jobs\?kind=freelance&filter=unpaid$/);
   await expect(page.getByTestId("gigs-chip-unpaid")).toHaveClass(/border-amber/);
   await deleteGig(page, gid);
 });

@@ -33,7 +33,7 @@ async function newGig(page: Page, g: Parameters<typeof fillGig>[1] & { start?: s
   }
   made.gigs.push(g.name);
   await page.getByTestId("gig-save").click();
-  await expect(page).toHaveURL(/\/bookings\?tab=freelance&saved=1/);
+  await expect(page).toHaveURL(/\/jobs\?kind=freelance&saved=1/);
 }
 const gigRow = async (name: string) => (await sql<any>("select *, shoot_date::text as shoot_date, start_time::text as start_time from freelance_gigs where name = $1 order by id desc limit 1", [name]))[0];
 
@@ -46,7 +46,7 @@ test.afterAll(async () => {
 });
 
 test("not connected: card, inbox, Home and the fallback template link", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await expect(page.getByTestId("gcal-card")).toBeVisible();
   await expect(page.getByTestId("gcal-not-connected")).toBeVisible();
   await expect(page.getByTestId("gcal-connect")).toHaveAttribute("href", "/api/google/start");
@@ -57,7 +57,7 @@ test("not connected: card, inbox, Home and the fallback template link", async ({
   // The job page offers a plain Google Calendar template link (no sign-in, no colour).
   const name = uid("Template Job");
   await newGig(page, { name, owner: "Acme", date: D(20), time: "PM", amount: "500", location: "KLCC" });
-  await page.goto("/bookings?tab=freelance");
+  await page.goto("/jobs?kind=freelance");
   await page.locator('[data-testid^="gig-card-"]').filter({ hasText: name }).click();
   const href = await page.getByTestId("calendar-template-0").getAttribute("href");
   expect(href).toContain("https://calendar.google.com/calendar/render?action=TEMPLATE");
@@ -98,7 +98,7 @@ test("connect flow: state check, denied consent, then connected with an encrypte
 });
 
 test("settings: calendar picker, colour mapping, switches persist", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await expect(page.getByTestId("gcal-watch-primary")).toBeChecked();
   await expect(page.getByTestId("gcal-colour-5")).toHaveValue("freelance");
   await expect(page.getByTestId("gcal-colour-11")).toHaveValue("own");
@@ -456,7 +456,7 @@ test("changed in Google: explicit choices, never silent", async ({ page }) => {
 test("no token ever reaches a page, a response, a backup or a CSV", async ({ page, request }) => {
   const secrets = [REFRESH_SECRET, "fake-access-token", "fake-client-secret"];
   const bodies: string[] = [];
-  for (const url of ["/settings", "/calendar", "/", "/bookings", "/bookings?tab=freelance", "/api/google/pending", "/settings/backup",
+  for (const url of ["/settings", "/calendar", "/", "/bookings", "/jobs?kind=freelance", "/api/google/pending", "/settings/backup",
     "/settings/export/summary.csv?year=2026", "/settings/export/invoices.csv?year=2026", "/settings/export/payments.csv?year=2026", "/settings/export/expenses.csv?year=2026"]) {
     const r = await request.get(url);
     bodies.push(await r.text());
@@ -484,7 +484,7 @@ test("expired Google access shows a clear reconnect prompt and never blocks the 
   const [c] = await sql<any>("select needs_reconnect, access_token_enc from google_connections");
   expect(c.needs_reconnect).toBe(true);
   expect(c.access_token_enc).toBeNull();
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await expect(page.getByTestId("gcal-reconnect")).toBeVisible();
   // Saving a job still works.
   const name = uid("While Expired");
@@ -494,7 +494,7 @@ test("expired Google access shows a clear reconnect prompt and never blocks the 
   await expect(page.getByTestId("home-calendar-line")).toContainText("Reconnect");
   // Reconnecting clears it.
   await fake.config({ invalidGrant: false });
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await page.getByTestId("gcal-reconnect-btn").click();
   await expect(page).toHaveURL(/gcal=connected/);
   await expect(page.getByTestId("gcal-reconnect")).toHaveCount(0);
@@ -514,7 +514,7 @@ test("phone layout (390px): inbox and settings card fit, taps are 44px", async (
     expect(box.height).toBeGreaterThanOrEqual(44);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await expect(page.getByTestId("gcal-card")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   for (const id of ["gcal-save", "gcal-disconnect", "gcal-colour-5"]) {
@@ -525,7 +525,7 @@ test("phone layout (390px): inbox and settings card fit, taps are 44px", async (
 });
 
 test("disconnect revokes the grant at Google and clears the connection", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   page.once("dialog", (d) => d.accept());
   await page.getByTestId("gcal-disconnect").click();
   await expect(page.getByTestId("gcal-not-connected")).toBeVisible();

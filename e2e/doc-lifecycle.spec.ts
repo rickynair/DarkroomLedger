@@ -110,7 +110,7 @@ test("payment soft delete + restore, void blocked while payments exist, audit en
   const rows = page.getByTestId("activity-row");
   await expect(rows.first()).toHaveAttribute("data-action", "payment.restored");
   await expect(rows.last()).toHaveAttribute("data-action", "document.created");
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await page.getByTestId("settings-activity").click();
   await expect(page).toHaveURL(/\/settings\/activity$/);
   await page.getByTestId("activity-filter").fill("INV-NOPE");
@@ -251,6 +251,6 @@ test("credit / adjustment reduces the balance; editing a sent invoice is logged 
   const draft = await quickInvoice(page, { client: c.label, rate: 10 });
   page.once("dialog", (d) => d.accept());
   await page.getByTestId("doc-delete").click();
-  await expect(page).toHaveURL(/\/invoices$/);
+  await expect(page).toHaveURL(/\/money\?tab=invoices$/);
   expect(await audit(draft.number, "document.deleted")).toHaveLength(1);
 });

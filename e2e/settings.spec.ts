@@ -15,7 +15,7 @@ test.describe.configure({ mode: "serial" });
 
 test("save business profile and bank details, persists on reload", async ({ page }) => {
   const name = uid("Studio");
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await page.getByTestId("settings-name").fill(name);
   await page.getByTestId("settings-address").fill("12 Jalan Test\n50000 KL");
   await page.getByTestId("settings-phone").fill("+60 12-345 6789");
@@ -35,7 +35,7 @@ test("save business profile and bank details, persists on reload", async ({ page
 });
 
 test("invalid email shows field error", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await page.getByTestId("settings-email").fill("not-an-email");
   await page.locator("form").filter({ has: page.getByTestId("settings-save") }).evaluate((f: HTMLFormElement) => (f.noValidate = true));
   await page.getByTestId("settings-save").click();
@@ -44,7 +44,7 @@ test("invalid email shows field error", async ({ page }) => {
 });
 
 test("upload logo, preview, persist, then remove", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await page.getByTestId("settings-logo").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: PNG });
   await expect(page.getByTestId("settings-logo-preview")).toBeVisible();
   await page.getByTestId("settings-save").click();
@@ -59,7 +59,7 @@ test("upload logo, preview, persist, then remove", async ({ page }) => {
 });
 
 test("oversize logo rejected client-side", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await page.getByTestId("settings-logo").setInputFiles({
     name: "big.png", mimeType: "image/png", buffer: Buffer.concat([PNG, Buffer.alloc(600 * 1024)]),
   });
@@ -67,20 +67,20 @@ test("oversize logo rejected client-side", async ({ page }) => {
 });
 
 test("wrong file type rejected", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await page.getByTestId("settings-logo").setInputFiles({ name: "x.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
   await expect(page.getByTestId("settings-logo-error")).toContainText(/PNG, JPEG or WebP/);
 });
 
 test("fake image (text renamed .png) rejected server-side", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await page.getByTestId("settings-logo").setInputFiles({ name: "fake.png", mimeType: "image/png", buffer: Buffer.from("not really a png at all") });
   await page.getByTestId("settings-save").click();
   await expect(page.getByTestId("settings-logo-error")).toContainText(/valid PNG, JPEG or WebP/);
 });
 
 test("validation error keeps what the user typed", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await page.getByTestId("settings-phone").fill("0199998888");
   await page.getByTestId("settings-email").fill("bad-email");
   await page.locator("form").filter({ has: page.getByTestId("settings-save") }).evaluate((f: HTMLFormElement) => (f.noValidate = true));
@@ -114,7 +114,7 @@ async function restoreOwnerPassword() {
 }
 
 test("settings page: sections, account email, links", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
   await expect(page.getByTestId("settings-account-email")).toHaveText(OWNER.email);
   await expect(page.getByTestId("theme-darkroom")).toBeVisible();
@@ -129,7 +129,7 @@ test("settings page: sections, account email, links", async ({ page }) => {
 });
 
 test("change password: collapsed by default; wrong current, mismatch, too short are refused and change nothing", async ({ page, browser }) => {
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await expect(page.getByTestId("pw-current")).toBeHidden(); // inside the collapsed "Change password"
   await page.getByTestId("settings-password-toggle").click();
   await expect(page.getByTestId("pw-current")).toBeVisible();
@@ -178,7 +178,7 @@ test("change password: collapsed by default; wrong current, mismatch, too short 
 
 test("change password: success changes it, old one stops working, then change it back", async ({ page, browser }) => {
   try {
-    await page.goto("/settings");
+    await page.goto("/settings?advanced=1");
     await page.getByTestId("settings-password-toggle").click();
     await page.waitForFunction(() => Object.keys(document.querySelector("[data-testid=pw-save]")!).some((k) => k.startsWith("__reactProps")));
     await page.getByTestId("pw-current").fill(OWNER.password);
@@ -207,7 +207,7 @@ test("change password: success changes it, old one stops working, then change it
     await fresh.ctx.close();
 
     // change it back through the UI
-    await page.goto("/settings");
+    await page.goto("/settings?advanced=1");
     await page.getByTestId("settings-password-toggle").click();
     await page.waitForFunction(() => Object.keys(document.querySelector("[data-testid=pw-save]")!).some((k) => k.startsWith("__reactProps")));
     await page.getByTestId("pw-current").fill(NEW_PW);
@@ -226,7 +226,7 @@ test("change password: success changes it, old one stops working, then change it
 test("logout from Settings ends the session", async ({ browser }) => {
   const { ctx, page } = await signIn(browser, OWNER.password);
   await expect(page).not.toHaveURL(/\/login/);
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await page.getByTestId("settings-logout").click();
   await expect(page).toHaveURL(/\/login/);
   expect((await ctx.cookies()).find((c) => c.name === "dl_session")?.value ?? "").toBe("");
@@ -274,7 +274,7 @@ test.describe("backup", () => {
   });
 
   test("the Download link saves a file named darkroom-ledger-backup-<date>.json that parses", async ({ page }) => {
-    await page.goto("/settings");
+    await page.goto("/settings?advanced=1");
     const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("settings-backup").click()]);
     expect(dl.suggestedFilename()).toBe(`darkroom-ledger-backup-${kl(0)}.json`);
     const path = await dl.path();
@@ -306,7 +306,7 @@ test.describe("backup", () => {
 
 test.describe("invoice & quote numbering (continue from a Canva series)", () => {
   test("next number can be set; the next invoice uses it and the series continues", async ({ page }) => {
-    await page.goto("/settings");
+    await page.goto("/settings?advanced=1");
     const cur = Number(await page.getByTestId("next-invoice").inputValue());
     const target = cur + 120; // like jumping to #121+1
     await page.getByTestId("next-invoice").fill(String(target));
@@ -327,7 +327,7 @@ test.describe("invoice & quote numbering (continue from a Canva series)", () => 
   });
 
   test("rejects junk, zero, and numbers at or below ones already used", async ({ page }) => {
-    await page.goto("/settings");
+    await page.goto("/settings?advanced=1");
     for (const bad of ["0", ""]) {
       await page.getByTestId("next-invoice").fill(bad);
       await page.getByTestId("numbering-save").click();
