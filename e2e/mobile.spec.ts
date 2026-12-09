@@ -216,7 +216,7 @@ test.describe("mobile home", () => {
     await page.waitForURL(new RegExp(`/invoices/${inv.id}$`));
     await page.getByTestId("doc-mark-sent").click();
     await expect(page.getByTestId("doc-status")).toHaveText("Overdue");
-    const bk = await createBooking(page, { title: "Late mobile " + Date.now(), status: "confirmed", dueDate: kl(-2) });
+    const bk = await createBooking(page, { title: "Late mobile " + Date.now(), status: "editing", dueDate: kl(-2) });
     await page.goto("/");
     await expect(page.getByTestId(`need-inv-${inv.id}`)).toBeVisible();
     await expect(page.getByTestId("need-deliveries")).toBeVisible();

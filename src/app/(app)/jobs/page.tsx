@@ -8,6 +8,12 @@ import { fmtDate } from "../invoices/ui";
 import { CalendarInboxLink } from "../calendar/InboxLink";
 import { CalendarNotice } from "../calendar/CalendarCard";
 import { gigTotals, listGigs } from "@/lib/gigs";
+import { listDocuments } from "@/lib/documents";
+import { getMsgBiz } from "@/lib/reminders";
+import { jobNextStep } from "@/lib/nextstep";
+import { appOrigin } from "@/lib/google/config";
+import { sharePath } from "@/lib/share";
+import { NextStepButton } from "./NextStepButton";
 import { GigInvoiceBlock } from "../gigs/GigInvoiceBlock";
 import { markGigPaidAction } from "../gigs/actions";
 import { ActionButton } from "../invoices/ActionButton";
@@ -34,12 +40,20 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const unpaidOnly = sp.filter === "unpaid";
   const handoverOnly = sp.filter === "handover";
   const [ny, nm] = currentYm().split("-").map(Number);
-  const [all, totals, monthTotals, gigList] = await Promise.all([
+  const [all, totals, monthTotals, gigList, invoices, biz, origin] = await Promise.all([
     listJobs(),
     kind === "freelance" ? gigTotals() : Promise.resolve(null),
     kind === "freelance" ? gigTotals({ year: ny, month: nm }) : Promise.resolve(null),
     kind === "freelance" ? listGigs() : Promise.resolve([]),
+    listDocuments({ type: "invoice" }),
+    getMsgBiz(),
+    appOrigin(),
   ]);
+  const byBooking = new Map<number, typeof invoices>(), byGig = new Map<number, typeof invoices>();
+  for (const d of invoices) {
+    if (d.bookingId) byBooking.set(d.bookingId, [...(byBooking.get(d.bookingId) ?? []), d]);
+    if (d.gigId) byGig.set(d.gigId, [...(byGig.get(d.gigId) ?? []), d]);
+  }
   const gigById = new Map(gigList.map((g) => [g.id, g]));
   const today = todayKL();
   const lc = q.toLowerCase();
@@ -121,6 +135,11 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                   {r.amount > 0 && <span className="font-semibold text-fg">{rm(r.amount)}</span>}
                 </div>
               </Link>
+              {(() => {
+                const step = jobNextStep(r, (r.kind === "own" ? byBooking : byGig).get(r.id) ?? [], { biz, link: (id) => `${origin}${sharePath(id)}`, today });
+                // Freelance rows already show Create invoice / Mark paid below; the next-step button adds Send and Chase.
+                return step && !(r.kind === "freelance" && (step.kind === "create" || step.kind === "paid")) ? <div className="mt-2"><NextStepButton step={step} jobKey={r.key} /></div> : null;
+              })()}
               {r.kind === "freelance" && gigById.get(r.id) && (
                 <div className="grid gap-2 mt-2">
                   <GigInvoiceBlock gig={gigById.get(r.id)!} compact />
