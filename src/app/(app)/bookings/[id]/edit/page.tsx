@@ -22,7 +22,7 @@ export default async function EditBookingPage({ params }: { params: Promise<{ id
       <BookingForm id={b.id} clients={clients.map((c) => ({ id: c.id, label: clientLabel(c) }))} categories={categories.map((c) => ({ id: c.id, name: c.name }))}
         initial={{
           clientId: b.clientId, categoryId: b.categoryId, title: b.title, status: b.status, hasAlbum: b.hasAlbum,
-          amendmentRounds: b.amendmentRounds, dueDate: b.dueDate ?? "", dueTime: b.dueTime, notes: b.notes, followUpDate: b.followUpDate ?? "",
+          amendmentRounds: b.amendmentRounds, dueDate: b.dueDate ?? "", dueTime: b.dueTime, notes: b.notes, followUpDate: b.followUpDate ?? "", depositPercent: b.depositPercent, depositDue: b.depositDue ?? "", balanceDue: b.balanceDue ?? "",
           events: b.events.map((e) => ({ label: e.label, eventDate: e.eventDate ?? "", startTime: e.startTime ?? "", endTime: e.endTime ?? "", venue: e.venue, crew: e.crew, notes: e.notes })),
         }} />
     </div>

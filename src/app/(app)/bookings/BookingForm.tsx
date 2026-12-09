@@ -7,7 +7,7 @@ import { ClashWarning } from "../jobs/ClashWarning";
 type Ev = { k: number; label: string; eventDate: string; startTime: string; endTime: string; venue: string; crew: string; notes: string };
 export type BookingInitial = {
   clientId: number | null; categoryId: number | null; title: string; status: string; hasAlbum: boolean;
-  amendmentRounds: string; dueDate: string; dueTime: "" | "AM" | "PM"; notes: string; followUpDate?: string; events: Omit<Ev, "k">[];
+  amendmentRounds: string; dueDate: string; dueTime: "" | "AM" | "PM"; notes: string; followUpDate?: string; depositPercent?: number | null; depositDue?: string; balanceDue?: string; events: Omit<Ev, "k">[];
 };
 const STATUSES = ["enquiry", "confirmed", "shot", "editing", "delivered", "closed", "cancelled"];
 
@@ -26,6 +26,11 @@ export function BookingForm({
   const [dueTime, setDueTime] = useState(initial.dueTime);
   const [notes, setNotes] = useState(initial.notes);
   const [followUp, setFollowUp] = useState(initial.followUpDate ?? "");
+  // Payment plan: off unless this job already has one.
+  const [plan, setPlan] = useState(!!initial.depositPercent);
+  const [depPct, setDepPct] = useState(String(initial.depositPercent ?? 30));
+  const [depDue, setDepDue] = useState(initial.depositDue ?? "");
+  const [balDue, setBalDue] = useState(initial.balanceDue ?? "");
   const [events, setEvents] = useState<Ev[]>(() => {
     const base = initial.events.map((e, i) => ({ ...e, k: i }));
     // Short form: the first event is the When/Where on top, so there is always one to type into.
@@ -36,6 +41,7 @@ export function BookingForm({
 
   const payload = JSON.stringify({
     clientId, categoryId, title, status, hasAlbum, amendmentRounds: rounds, dueDate, dueTime, notes, followUpDate: status === "enquiry" ? followUp : "",
+    depositPercent: plan ? Number(depPct) || null : null, depositDue: plan ? depDue : "", balanceDue: plan ? balDue : "",
     events: events.filter((e) => e.eventDate || e.label || e.venue || e.crew || e.notes).map((e) => ({
       label: e.label, eventDate: e.eventDate, startTime: e.startTime, endTime: e.endTime, venue: e.venue, crew: e.crew, notes: e.notes,
     })),
@@ -43,6 +49,19 @@ export function BookingForm({
 
   const restFields = (
     <>
+        <div className="grid gap-2" data-testid="booking-plan">
+          <label className="flex items-center gap-2 min-h-11 text-sm">
+            <input type="checkbox" className="size-5" data-testid="booking-plan-toggle" checked={plan} onChange={(e) => setPlan(e.target.checked)} />
+            Plan a deposit and balance
+          </label>
+          {plan && (
+            <div className="grid grid-cols-3 gap-2">
+              <div><label className="label" htmlFor="booking-dep-pct">Deposit %</label><input id="booking-dep-pct" data-testid="booking-dep-pct" inputMode="decimal" className="input" value={depPct} onChange={(e) => setDepPct(e.target.value)} /></div>
+              <div><label className="label" htmlFor="booking-dep-due">Deposit due</label><input id="booking-dep-due" data-testid="booking-dep-due" type="date" className="input" value={depDue} onChange={(e) => setDepDue(e.target.value)} /></div>
+              <div><label className="label" htmlFor="booking-bal-due">Balance due</label><input id="booking-bal-due" data-testid="booking-bal-due" type="date" className="input" value={balDue} onChange={(e) => setBalDue(e.target.value)} /></div>
+            </div>
+          )}
+        </div>
         <div>
           <label htmlFor="booking-category" className="label">Category</label>
           <select id="booking-category" data-testid="booking-category" className="select" value={categoryId ?? ""} onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : null)}>

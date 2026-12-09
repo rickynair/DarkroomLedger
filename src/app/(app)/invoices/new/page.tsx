@@ -21,6 +21,14 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
       initial.termsText = data.catalogs[pre.categoryId].terms;
     }
     initial.events = pre.events;
+    // The job has a payment plan (under More details): start the invoice with that deposit and balance.
+    if (pre.schedule) {
+      const lastShoot = pre.events.map((e) => e.eventDate).sort().pop() ?? "";
+      initial.stages = [
+        { id: null, label: "Booking deposit", amountType: "percent", amountValue: String(pre.schedule.percent), dueDate: pre.schedule.depositDue ?? "" },
+        { id: null, label: "Balance", amountType: "percent", amountValue: String(Math.round((100 - pre.schedule.percent) * 100) / 100), dueDate: pre.schedule.balanceDue ?? lastShoot },
+      ];
+    }
   }
   return (
     <div className="grid gap-4 max-w-3xl">
