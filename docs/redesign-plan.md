@@ -7,6 +7,7 @@ Handover note for the simplification redesign. A new session can start from this
 
 - Build and test on the **demo** first (Vercel `prj_UZRtt5KZIk5Md6tHkPJNbJGEVmXD`, Neon `silent-morning-07747644`).
 - **Prod** (Vercel `prj_QKRtI2b7J7HJ7FKi2MbNbzZ48jzX`, Neon `steep-leaf-31013087` / `br-old-snow-az81riso`) changes only after the owner approves, and only after a Neon backup branch `backup-before-<change>` is created.
+- **Pushing to `main` auto-deploys prod and demo on Vercel.** Stage work stays on the working branch; demo testing uses a direct demo deploy. Merge to `main` only after the owner approves the stage for prod.
 - Never delete Neon branches. Never change the prod user password.
 - Do not overwrite data the owner edited in the app (e.g. paid/unpaid status) — migrations add, never rewrite user rows.
 - Nothing is deleted from the product: unused features move under **More**.
