@@ -21,7 +21,7 @@ test("Earnings year view shows trend, split, best clients", async ({ page }) => 
 });
 
 test("Bookings shows shoots per month and the pipeline funnel", async ({ page }) => {
-  await page.goto("/bookings");
+  await page.goto("/bookings/board");
   await page.getByTestId("bookings-charts").locator("summary").click();
   await expect(page.getByTestId("shoot-chart")).toBeVisible();
   await expect(page.getByTestId("pipeline-funnel")).toContainText("Confirmed");

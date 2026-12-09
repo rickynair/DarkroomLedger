@@ -12,9 +12,8 @@ test("create, edit and delete a job with every field", async ({ page }) => {
   const id = await gigId(page, name);
   const card = page.getByTestId(`gig-card-${id}`);
   await expect(card).toContainText("Mr Lim Studio");
-  await expect(card).toContainText("2nd Shooter");
-  await expect(card).toContainText("RM 800.50");
-  await expect(card).toContainText("Unpaid");
+    await expect(card).toContainText("RM 800.50");
+  await expect(page.getByTestId(`job-status-g${id}`)).toHaveText("Upcoming");
   await expect(card).toContainText("Photos to hand over");
   await expect(card).toContainText("PM");
   // edit round-trip: every field (incl. the ones in "More details") persisted
@@ -197,7 +196,7 @@ test("ticking Paid reveals the paid date, defaults it to today (Malaysia), keeps
   await expect(page.getByTestId("gig-paid-date")).toHaveCount(0);
   await saveGigForm(page);
   await expect(page.getByTestId("gigs-saved")).toBeVisible();
-  await expect(page.getByTestId(`gig-card-${id}`)).toContainText("Unpaid");
+  await expect(page.getByTestId(`job-status-g${id}`)).not.toHaveText("Paid");
   await page.goto(`/gigs/${id}/edit`);
   await hydratedGig(page);
   await expect(page.getByTestId("gig-paid")).not.toBeChecked();

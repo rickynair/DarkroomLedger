@@ -166,7 +166,7 @@ test("month navigation: previous/next, period label, no next past the current mo
   await page.getByTestId("earnings-tab-month").click();
   await expect(page.getByTestId("earnings-tab-month")).toHaveAttribute("aria-selected", "true");
   await page.goto("/earnings?view=month&m=garbage");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Earnings"); // junk month ignored
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Money"); // junk month ignored
   await expect(page.getByTestId("earnings-next")).toHaveCount(0);
 });
 

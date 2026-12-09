@@ -154,7 +154,7 @@ test("profit view (year) and links to expenses and the accountant downloads", as
   await expect(page).toHaveURL(/\/earnings\/expenses$/);
   await page.goto("/earnings");
   await page.getByTestId("earnings-link-accountant").click();
-  await expect(page).toHaveURL(/\/settings#accountant/);
+  await expect(page).toHaveURL(/\/settings\?advanced=1#accountant/);
   await expect(page.getByTestId("acct-invoices")).toBeVisible();
 });
 

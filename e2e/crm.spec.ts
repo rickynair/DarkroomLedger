@@ -86,6 +86,7 @@ test("Tidy-up screen changes a job's role and photo status", async ({ page }) =>
   await page.getByTestId(`fix-role-${id}`).selectOption("2nd Shooter");
   await page.getByTestId(`fix-handover-${id}`).selectOption("Complete");
   await page.getByTestId(`fix-save-${id}`).click();
+  await page.waitForLoadState("networkidle");
   await page.reload();
   await expect(page.getByTestId(`fix-role-${id}`)).toHaveValue("2nd Shooter");
   await expect(page.getByTestId(`fix-handover-${id}`)).toHaveValue("Complete");

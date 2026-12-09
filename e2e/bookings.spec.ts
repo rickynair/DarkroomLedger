@@ -324,5 +324,5 @@ test("quote convert: creates a booking when none, keeps the existing one otherwi
 test("booking: unknown id 404; filter by unknown status ignored", async ({ page }) => {
   expect((await page.goto("/bookings/99999999"))?.status()).toBe(404);
   await page.goto("/bookings?status=bogus");
-  await expect(page.getByRole("heading", { name: "Bookings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Jobs" })).toBeVisible();
 });

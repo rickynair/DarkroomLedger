@@ -7,7 +7,10 @@ import { rm } from "@/lib/money";
 import { fmtDate } from "../invoices/ui";
 import { CalendarInboxLink } from "../calendar/InboxLink";
 import { CalendarNotice } from "../calendar/CalendarCard";
-import { gigTotals } from "@/lib/gigs";
+import { gigTotals, listGigs } from "@/lib/gigs";
+import { GigInvoiceBlock } from "../gigs/GigInvoiceBlock";
+import { markGigPaidAction } from "../gigs/actions";
+import { ActionButton } from "../invoices/ActionButton";
 import { currentYm, monthLabel } from "@/lib/earnings";
 
 type SP = { kind?: string; q?: string; status?: string; filter?: string; ym?: string; saved?: string; deleted?: string; cal?: string; gig?: string };
@@ -31,11 +34,13 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const unpaidOnly = sp.filter === "unpaid";
   const handoverOnly = sp.filter === "handover";
   const [ny, nm] = currentYm().split("-").map(Number);
-  const [all, totals, monthTotals] = await Promise.all([
+  const [all, totals, monthTotals, gigList] = await Promise.all([
     listJobs(),
     kind === "freelance" ? gigTotals() : Promise.resolve(null),
     kind === "freelance" ? gigTotals({ year: ny, month: nm }) : Promise.resolve(null),
+    kind === "freelance" ? listGigs() : Promise.resolve([]),
   ]);
+  const gigById = new Map(gigList.map((g) => [g.id, g]));
   const today = todayKL();
   const lc = q.toLowerCase();
   const rows = all.filter((r) =>
@@ -116,6 +121,14 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                   {r.amount > 0 && <span className="font-semibold text-fg">{rm(r.amount)}</span>}
                 </div>
               </Link>
+              {r.kind === "freelance" && gigById.get(r.id) && (
+                <div className="grid gap-2 mt-2">
+                  <GigInvoiceBlock gig={gigById.get(r.id)!} compact />
+                  {!gigById.get(r.id)!.paid && !gigById.get(r.id)!.invoice?.counted && (
+                    <ActionButton action={markGigPaidAction.bind(null, r.id)} label="Mark paid" className="btn btn-ghost w-full" testid={`gig-quickpaid-${r.id}`} />
+                  )}
+                </div>
+              )}
             </li>
           ))}
         </ul>
