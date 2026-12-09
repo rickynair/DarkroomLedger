@@ -135,6 +135,7 @@ test("change password: collapsed by default; wrong current, mismatch, too short 
   await expect(page.getByTestId("pw-current")).toBeVisible();
   await page.waitForFunction(() => Object.keys(document.querySelector("[data-testid=pw-save]")!).some((k) => k.startsWith("__reactProps")));
   const fill = async (cur: string, next: string, again: string) => {
+    await page.waitForTimeout(400); // React resets the form after each action; let that settle
     await page.getByTestId("pw-current").fill(cur);
     await page.getByTestId("pw-new").fill(next);
     await page.getByTestId("pw-again").fill(again);
@@ -333,6 +334,7 @@ test.describe("invoice & quote numbering (continue from a Canva series)", () => 
       await page.getByTestId("numbering-save").click();
       await expect(page.getByTestId("numbering-error")).toBeVisible();
     }
+    await page.waitForTimeout(400); // React resets the form after each action; let that settle
     for (const bad of ["abc", "12.5"]) {
       // the browser blocks non-digits before they reach the server
       await page.getByTestId("next-invoice").fill(bad);

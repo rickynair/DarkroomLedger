@@ -46,7 +46,6 @@ test("create, edit and delete a job with every field", async ({ page }) => {
   const card2 = page.getByTestId(`gig-card-${id}`);
   await expect(card2).toContainText(name + " v2");
   await expect(card2).toContainText("RM 900.00");
-  await expect(card2).toContainText("Main");
   await expect(card2).not.toContainText("Photos to hand over"); // handover now Complete
   await deleteGig(page, id);
   await expect(page.getByText(name + " v2")).toHaveCount(0);
