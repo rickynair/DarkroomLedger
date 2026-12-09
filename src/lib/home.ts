@@ -56,7 +56,7 @@ export async function homeData(): Promise<HomeData> {
          from freelance_gigs g where g.shoot_date >= $1
        ) x order by d, t limit 1`, [today]),
     receivedByMonth(ym, ym),
-    query<{ n: string }>("select count(*)::text n from bookings where status in ('enquiry','confirmed','shot','editing') and due_date < $1", [today]),
+    query<{ n: string }>("select count(*)::text n from bookings where status in ('shot','editing') and due_date < $1", [today]),
   ]);
 
   const open = invoices.filter((r) => r.storedStatus !== "draft" && r.storedStatus !== "void" && r.balance > 0);

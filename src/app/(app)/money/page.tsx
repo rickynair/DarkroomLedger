@@ -6,6 +6,8 @@ import { yearProgress } from "@/lib/earnings";
 import { GoalCard } from "@/components/dashboard/HomeCharts";
 import { Icon, ICON } from "@/components/icons";
 import { TargetForm } from "../TargetForm";
+import { dashboardData } from "@/lib/dashboard";
+import { AgeingBars, BigAmount } from "@/components/dashboard/HomeCharts";
 
 type SP = { tab?: string; q?: string; status?: string; view?: string; m?: string; y?: string; mode?: string };
 
@@ -20,7 +22,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   await requireSession();
   const sp = await searchParams;
   const tab = sp.tab === "invoices" || sp.tab === "quotes" ? sp.tab : "earnings";
-  const goal = tab === "earnings" ? await yearProgress() : null;
+  const [goal, dash] = tab === "earnings" ? await Promise.all([yearProgress(), dashboardData()]) : [null, null];
   return (
     <div className="grid gap-4 min-w-0">
       <h1 className="page-title">Money</h1>
@@ -34,6 +36,25 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
         <details className="card" data-testid="home-goal">
           <summary className="font-semibold cursor-pointer min-h-11 flex items-center">Yearly goal</summary>
           <div className="grid gap-3 mt-2"><GoalCard {...goal} icon={<Icon d={ICON.target} />} /><TargetForm current={goal.target} /></div>
+        </details>
+      )}
+      {dash && (
+        <details className="card" data-testid="money-ageing-activity">
+          <summary className="font-semibold cursor-pointer min-h-11 flex items-center">Unpaid by age &amp; recent activity</summary>
+          <div className="grid gap-3 mt-2">
+            <AgeingBars buckets={dash.ageing} />
+            <ul className="grid gap-2 list-none p-0 m-0" data-testid="home-activity">
+              {dash.activity.length === 0 && <li className="text-sm text-muted">No payments or expenses yet.</li>}
+              {dash.activity.map((a, i) => (
+                <li key={i}>
+                  <Link href={a.href} className="flex items-center gap-3 min-h-11 hover:bg-surface2 rounded-lg" data-testid={`activity-${a.kind}`}>
+                    <span className="grid min-w-0 grow"><span className="font-semibold truncate">{a.title}</span><span className="text-xs text-muted truncate">{a.sub}</span></span>
+                    <span className={`font-bold shrink-0 ${a.kind === "in" ? "text-ok" : ""}`}>{a.kind === "in" ? "+" : "\u2212"}<BigAmount value={a.amount} /></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         </details>
       )}
       {tab === "earnings" ? <EarningsView sp={sp} />
