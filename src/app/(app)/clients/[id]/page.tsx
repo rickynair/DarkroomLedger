@@ -104,7 +104,10 @@ export default async function EditClientPage({ params }: { params: Promise<{ id:
           )}
         </section>
       )}
-      <ClientCrm clientId={id} />
+      <details className="card" data-testid="client-more">
+        <summary className="font-semibold cursor-pointer min-h-11 flex items-center">More about this client (notes, special dates, tags, to-dos)</summary>
+        <div className="mt-2"><ClientCrm clientId={id} /></div>
+      </details>
       <ClientForm action={updateClient.bind(null, id)} client={client} kind={kind} />
       <SwitchKindButton id={id} to={freelance ? "own" : "freelance"} blocked={blocked} />
       <DeleteClientButton id={id} />

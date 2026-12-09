@@ -1,0 +1,99 @@
+import { query } from "./db";
+import { todayKL } from "./dates";
+import { listDocuments } from "./documents";
+import { receivedByMonth } from "./earnings";
+import { GIG_HAS_LIVE_INVOICE } from "./gigs";
+import { getConnection } from "./google/client";
+import { googleConfigured } from "./google/config";
+
+export type NeedItem = { id: string; label: string; detail: string; href: string; tone: "bad" | "warn" | "info" };
+export type NextShoot = { date: string; title: string; who: string; time: string; href: string; kind: "own" | "freelance"; days: number };
+export type HomeData = {
+  googleDisconnected: boolean;
+  needs: NeedItem[];
+  nextShoot: NextShoot | null;
+  monthReceived: number;
+  monthLabel: string;
+  overdueTotal: number;
+  overdueCount: number;
+};
+
+const rmFmt = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const MAX_ROWS = 4;
+
+/** Everything Home shows. Invoices are read ONCE (listDocuments) and every invoice figure comes from that one result;
+ *  the rest are small, separate SQL queries. */
+export async function homeData(): Promise<HomeData> {
+  const today = todayKL();
+  const ym = today.slice(0, 7);
+  const [invoices, conn, ownDone, gigDone, enquiries, next, month] = await Promise.all([
+    listDocuments({ type: "invoice" }),
+    googleConfigured() ? getConnection() : Promise.resolve(null),
+    // Own jobs that are finished (every dated shoot day has passed) and have no live invoice yet.
+    query<{ id: number; title: string; client: string | null; last_date: string }>(
+      `select b.id, b.title, c.name client, max(e.event_date)::text last_date
+       from bookings b join booking_events e on e.booking_id = b.id and e.event_date is not null
+       left join clients c on c.id = b.client_id
+       where b.status not in ('cancelled','enquiry')
+         and not exists (select 1 from documents d where d.booking_id = b.id and d.doc_type = 'invoice' and d.status <> 'void')
+       group by b.id, c.name having max(e.event_date) < $1 order by max(e.event_date) desc`, [today]),
+    query<{ id: number; name: string; owner_name: string; shoot_date: string }>(
+      `select g.id, g.name, g.owner_name, g.shoot_date::text from freelance_gigs g
+       where not g.paid and g.shoot_date < $1 and not ${GIG_HAS_LIVE_INVOICE}
+         and not exists (select 1 from documents d where d.gig_id = g.id and d.doc_type = 'invoice' and d.status = 'draft')
+       order by g.shoot_date desc`, [today]),
+    query<{ id: number; title: string; client: string | null; follow_up_date: string | null }>(
+      `select b.id, b.title, c.name client, b.follow_up_date::text from bookings b left join clients c on c.id = b.client_id
+       where b.status = 'enquiry' order by b.created_at desc, b.id desc`),
+    query<{ kind: "own" | "freelance"; id: number; title: string; who: string; d: string; t: string }>(
+      `select * from (
+         select 'own' kind, b.id, b.title, coalesce(c.name,'') who, e.event_date::text d, coalesce(to_char(e.start_time,'HH24:MI'),'') t
+         from booking_events e join bookings b on b.id = e.booking_id left join clients c on c.id = b.client_id
+         where e.event_date >= $1 and b.status in ('confirmed','shot','editing')
+         union all
+         select 'freelance', g.id, g.name, g.owner_name, g.shoot_date::text, coalesce(to_char(g.start_time,'HH24:MI'), g.shoot_time, '')
+         from freelance_gigs g where g.shoot_date >= $1
+       ) x order by d, t limit 1`, [today]),
+    receivedByMonth(ym, ym),
+  ]);
+
+  const open = invoices.filter((r) => r.storedStatus !== "draft" && r.storedStatus !== "void" && r.balance > 0);
+  const overdue = open.filter((r) => r.status === "Overdue").sort((a, b) => (a.nextDue ?? "").localeCompare(b.nextDue ?? ""));
+  const overdueTotal = overdue.reduce((s, r) => s + r.balance, 0);
+
+  const needs: NeedItem[] = [];
+  for (const r of overdue.slice(0, MAX_ROWS))
+    needs.push({ id: `inv-${r.id}`, label: `${r.number} is overdue`, detail: `${r.clientName || "No client"} · ${rmFmt(r.balance)} to collect`, href: `/invoices/${r.id}`, tone: "bad" });
+  if (overdue.length > MAX_ROWS)
+    needs.push({ id: "inv-more", label: `${overdue.length - MAX_ROWS} more overdue invoices`, detail: `${rmFmt(overdueTotal)} overdue in total`, href: "/money?tab=invoices&status=Overdue", tone: "bad" });
+
+  const toInvoice = [
+    ...ownDone.map((r) => ({ key: `own-${r.id}`, title: r.title, who: r.client ?? "", href: `/bookings/${r.id}`, date: r.last_date })),
+    ...gigDone.map((r) => ({ key: `gig-${r.id}`, title: r.name, who: r.owner_name, href: `/gigs/${r.id}/edit`, date: r.shoot_date })),
+  ].sort((a, b) => b.date.localeCompare(a.date));
+  for (const j of toInvoice.slice(0, MAX_ROWS))
+    needs.push({ id: `todo-${j.key}`, label: `Invoice ${j.title}`, detail: `${j.who ? `${j.who} · ` : ""}shoot finished, no invoice yet`, href: j.href, tone: "warn" });
+  if (toInvoice.length > MAX_ROWS)
+    needs.push({ id: "todo-more", label: `${toInvoice.length - MAX_ROWS} more finished jobs to invoice`, detail: "See all in Jobs", href: "/jobs?status=To+invoice", tone: "warn" });
+
+  if (enquiries.length) {
+    const due = enquiries.filter((e) => e.follow_up_date && e.follow_up_date <= today).length;
+    needs.push({
+      id: "enquiries", label: `${plural(enquiries.length, "new enquiry")}`.replace("enquirys", "enquiries"),
+      detail: due ? `${plural(due, "follow-up")} due` : "Reply and confirm the date",
+      href: enquiries.length === 1 ? `/bookings/${enquiries[0].id}` : "/bookings/board", tone: "info",
+    });
+  }
+
+  const n = next[0];
+  const days = n ? Math.round((Date.parse(`${n.d}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000) : 0;
+  return {
+    googleDisconnected: !!conn?.needsReconnect,
+    needs,
+    nextShoot: n ? { date: n.d, title: n.title, who: n.who, time: n.t, href: n.kind === "own" ? `/bookings/${n.id}` : `/gigs/${n.id}/edit`, kind: n.kind, days } : null,
+    monthReceived: month[0]?.total ?? 0,
+    monthLabel: new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }),
+    overdueTotal, overdueCount: overdue.length,
+  };
+}

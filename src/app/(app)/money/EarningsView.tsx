@@ -61,7 +61,7 @@ export async function EarningsView({ sp }: { sp: EarningsSP }) {
   const more = (
     <section className="card grid gap-1" aria-label="More">
       <Link href="/earnings/expenses" className="min-h-11 inline-flex items-center text-sm hover:underline underline-offset-2" data-testid="earnings-link-expenses">Expenses (gear, travel, software…)</Link>
-      <Link href="/settings#accountant" className="min-h-11 inline-flex items-center text-sm hover:underline underline-offset-2" data-testid="earnings-link-accountant">For your accountant (CSV downloads)</Link>
+      <Link href="/settings?advanced=1#accountant" className="min-h-11 inline-flex items-center text-sm hover:underline underline-offset-2" data-testid="earnings-link-accountant">For your accountant (CSV downloads)</Link>
     </section>
   );
 

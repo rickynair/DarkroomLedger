@@ -21,18 +21,17 @@ export class BackupError extends Error {}
 const q = (id: string) => `"${id.replace(/"/g, '""')}"`;
 
 async function dataTables(c: PoolClient): Promise<{ tables: string[]; columns: Map<string, Set<string>> }> {
-  const [tabs, cols, fks] = await Promise.all([
-    c.query<{ t: string }>("select table_name t from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'"),
-    c.query<{ t: string; c: string; g: string }>(
-      "select table_name t, column_name c, is_generated g from information_schema.columns where table_schema = 'public' order by table_name, ordinal_position",
-    ),
-    c.query<{ child: string; parent: string }>(
+  // One pg client runs one query at a time: awaiting these in turn (not Promise.all) avoids pg's concurrent-query deprecation warning.
+  const tabs = await c.query<{ t: string }>("select table_name t from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'");
+  const cols = await c.query<{ t: string; c: string; g: string }>(
+    "select table_name t, column_name c, is_generated g from information_schema.columns where table_schema = 'public' order by table_name, ordinal_position",
+  );
+  const fks = await c.query<{ child: string; parent: string }>(
       `select cl.relname child, pr.relname parent
        from pg_constraint k join pg_class cl on cl.oid = k.conrelid join pg_class pr on pr.oid = k.confrelid
        join pg_namespace n on n.oid = cl.relnamespace
        where k.contype = 'f' and n.nspname = 'public' and k.conrelid <> k.confrelid`,
-    ),
-  ]);
+  );
   const secret = new Set(cols.rows.filter((r) => SECRET_COLUMN.test(r.c)).map((r) => r.t));
   const names = tabs.rows.map((r) => r.t).filter((t) => !EXCLUDED.test(t) && !secret.has(t)).sort();
   const columns = new Map<string, Set<string>>();

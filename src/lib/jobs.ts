@@ -18,6 +18,7 @@ const done = (s: string) => ["delivered", "closed"].includes(s);
 export function bookingJobStatus(b: Pick<BookingListRow, "status" | "invoiced" | "paid" | "balance" | "nextEventDate">, today: string): JobStatus {
   if (b.status === "cancelled") return "Cancelled";
   if (b.invoiced > 0 && b.balance <= 0) return "Paid";
+  if (b.status === "enquiry" && b.invoiced <= 0) return "Upcoming"; // not a confirmed job yet, so nothing to invoice
   const ahead = !b.nextEventDate || b.nextEventDate >= today;
   if (ahead && !done(b.status)) return "Upcoming";
   if (b.invoiced <= 0) return "To invoice";
