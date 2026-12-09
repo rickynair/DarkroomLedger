@@ -41,7 +41,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const rows = all.filter((r) =>
     (!kind || r.kind === kind) && (!status || r.status === status) && (!ym || r.date?.startsWith(ym)) &&
     (!unpaidOnly || (r.status !== "Paid" && r.status !== "Cancelled")) && (!handoverOnly || r.handover) &&
-    (!lc || `${r.title} ${r.who} ${r.where}`.toLowerCase().includes(lc)));
+    (!lc || `${r.title} ${r.who} ${r.where} ${r.search ?? ""}`.toLowerCase().includes(lc)));
   const href = (o: { kind?: string; status?: string }) => {
     const p = new URLSearchParams();
     const k = o.kind ?? kind, s = o.status ?? status;

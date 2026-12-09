@@ -41,7 +41,7 @@ test.describe("mobile 390px", () => {
     const bottom = page.getByRole("navigation", { name: "Main" }).and(page.locator("nav.fixed"));
     await expect(bottom).toBeVisible();
     await expect(page.locator("nav.hidden")).toBeHidden();
-    for (const [label, url] of [["Bookings", /\/bookings/], ["Invoices", /\/invoices/], ["Clients", /\/clients/]] as const) {
+    for (const [label, url] of [["Jobs", /\/jobs/], ["Money", /\/money/], ["Clients", /\/clients/]] as const) {
       await bottom.getByRole("link", { name: label }).click();
       await expect(page).toHaveURL(url);
       await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
@@ -60,6 +60,7 @@ test.describe("mobile 390px", () => {
     const save = await page.getByTestId("settings-save").boundingBox();
     const nav = await page.locator("nav.fixed").boundingBox();
     expect(save!.y + save!.height).toBeLessThanOrEqual(nav!.y + 1);
+    await page.getByTestId("settings-logout").scrollIntoViewIfNeeded();
     await expect(page.getByRole("button", { name: "Log out", exact: true })).toBeVisible();
   });
 
@@ -165,29 +166,25 @@ test.describe("mobile 390px core flows", () => {
     await expect(page.getByTestId("doc-save")).toBeInViewport();
   });
 
-  test("nav labels: Home instead of Dashboard, exactly 5 tabs (no More), all destinations reachable", async ({ page }) => {
-    await page.goto("/invoices");
-    // Next's dev-only indicator sits over the first tab; hide it so clicks reach the app.
+  test("nav labels: Home instead of Dashboard, 5 tabs (Home, Jobs, Money, Clients, More), all destinations reachable", async ({ page }) => {
+    await page.goto("/money?tab=invoices");
     const hideDev = () => page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
     await hideDev();
     const bottom = page.locator("nav.fixed");
     await expect(bottom.getByText("Home", { exact: true })).toBeVisible();
     await expect(bottom.getByText("Dashboard", { exact: true })).toHaveCount(0);
-    await expect(bottom.getByText("More", { exact: true })).toHaveCount(0);
     await expect(bottom.locator("svg")).toHaveCount(5);
-    await expect(bottom.getByRole("link")).toHaveText(["Home", "Bookings", "Earnings", "Invoices", "Clients"]);
-    for (const [label, url] of [["Bookings", /\/bookings$/], ["Earnings", /\/earnings$/], ["Clients", /\/clients$/], ["Invoices", /\/invoices$/], ["Home", new RegExp(`localhost:${process.env.E2E_PORT ?? 3100}/$`)]] as const) {
+    await expect(bottom.getByRole("link")).toHaveText(["Home", "Jobs", "Money", "Clients", "More"]);
+    for (const [label, url] of [["Jobs", /\/jobs$/], ["Money", /\/money$/], ["Clients", /\/clients$/], ["More", /\/more$/], ["Home", new RegExp(`localhost:${process.env.E2E_PORT ?? 3100}/$`)]] as const) {
       await bottom.getByRole("link", { name: label }).click();
       await expect(page).toHaveURL(url);
       await hideDev();
       await expect(bottom.getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
     }
-    // Quotes and Services moved to Home tiles, Settings to the header gear
-    for (const [tile, url] of [["quotes", /\/quotes$/], ["services", /\/catalog$/]] as const) {
-      await page.goto("/");
-      await page.getByTestId(`tile-${tile}`).click();
-      await expect(page).toHaveURL(url);
-    }
+    // Services are under More, Settings on the header gear
+    await page.goto("/more");
+    await page.getByTestId("more-services").click();
+    await expect(page).toHaveURL(/\/catalog$/);
     await page.getByTestId("settings-gear").click();
     await expect(page).toHaveURL(/\/settings$/);
   });
@@ -213,22 +210,21 @@ test.describe("mobile home", () => {
     const c = await createClient(page, { name: "Muhammad Aiman bin Abdullah " + Date.now(), name2: "Nur Aisyah binti Rahman" });
     const inv = await quickInvoice(page, { client: c.label, rate: 987654.32 });
     await page.getByTestId("doc-edit").click();
-    await page.getByTestId("doc-issue-date").fill(kl(-20));
-    await page.getByTestId("doc-due-date").fill(kl(-5));
+    await page.getByTestId("doc-issue-date").fill("2000-01-01");
+    await page.getByTestId("doc-due-date").fill("2000-01-02");
     await page.getByTestId("doc-save").click();
     await page.waitForURL(new RegExp(`/invoices/${inv.id}$`));
     await page.getByTestId("doc-mark-sent").click();
     await expect(page.getByTestId("doc-status")).toHaveText("Overdue");
     const bk = await createBooking(page, { title: "Late mobile " + Date.now(), status: "confirmed", dueDate: kl(-2) });
     await page.goto("/");
-    await expect(page.getByTestId("home-overdue")).toBeVisible();
-    await expect(page.getByTestId("tile-invoices-badge")).toBeVisible();
-    await expect(page.getByTestId("tile-bookings-badge")).toBeVisible();
+    await expect(page.getByTestId(`need-inv-${inv.id}`)).toBeVisible();
+    await expect(page.getByTestId("need-deliveries")).toBeVisible();
     const o = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(o).toBeLessThanOrEqual(0);
-    // tiles stay inside the viewport and are comfortably tappable; the New invoice button is not hidden behind the bar
-    for (const id of ["bookings", "earnings", "invoices", "quotes", "clients", "services"]) {
-      const b = (await page.getByTestId(`tile-${id}`).boundingBox())!;
+    // every needs-you row stays inside the viewport and is comfortably tappable; the quick actions are not hidden behind the bar
+    for (const el of await page.locator('[data-testid^="need-"]').all()) {
+      const b = (await el.boundingBox())!;
       expect(b.x).toBeGreaterThanOrEqual(0);
       expect(b.x + b.width).toBeLessThanOrEqual(390.5);
       expect(b.height).toBeGreaterThanOrEqual(44);

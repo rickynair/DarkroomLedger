@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth";
 import { Icon, ICON } from "@/components/icons";
+import { logoutAction } from "@/components/nav-actions";
 
 const GROUPS: { title: string; items: { href: string; id: string; label: string; hint: string; icon: string }[] }[] = [
   {
@@ -55,6 +56,9 @@ export default async function MorePage() {
           </ul>
         </section>
       ))}
+      <form action={logoutAction}>
+        <button type="submit" className="btn btn-ghost w-full sm:w-auto text-badtext" data-testid="more-logout">Log out</button>
+      </form>
     </div>
   );
 }

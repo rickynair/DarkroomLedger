@@ -54,6 +54,7 @@ test("not connected: card, inbox, Home and the fallback template link", async ({
   await expect(page.getByTestId("inbox-not-connected")).toBeVisible();
   await page.goto("/");
   await expect(page.getByTestId("home-calendar")).toHaveCount(0);
+  await expect(page.getByTestId("home-google-banner")).toHaveCount(0);
   // The job page offers a plain Google Calendar template link (no sign-in, no colour).
   const name = uid("Template Job");
   await newGig(page, { name, owner: "Acme", date: D(20), time: "PM", amount: "500", location: "KLCC" });
@@ -492,6 +493,9 @@ test("expired Google access shows a clear reconnect prompt and never blocks the 
   expect((await gigRow(name)).id).toBeGreaterThan(0);
   await page.goto("/");
   await expect(page.getByTestId("home-calendar-line")).toContainText("Reconnect");
+  // Home shows a banner with a Reconnect button that starts the Google sign-in
+  await expect(page.getByTestId("home-google-banner")).toContainText("Google Calendar is disconnected");
+  await expect(page.getByTestId("home-google-reconnect")).toHaveAttribute("href", "/api/google/start");
   // Reconnecting clears it.
   await fake.config({ invalidGrant: false });
   await page.goto("/settings?advanced=1");

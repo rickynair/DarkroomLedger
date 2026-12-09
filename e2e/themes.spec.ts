@@ -153,14 +153,14 @@ test("invalid theme values are rejected by the server action and change nothing"
 test("if saving fails the picker reverts and says so", async ({ page }) => {
   await settings(page);
   await pick(page, "graphite");
-  await page.route("**/settings", (route) => (route.request().headers()["next-action"] ? route.abort() : route.continue()));
+  await page.route("**/settings*", (route) => (route.request().headers()["next-action"] ? route.abort() : route.continue()));
   await page.getByTestId("theme-rose").click();
   await expect(page.getByText("Couldn't save your theme")).toBeVisible();
   await expect(html(page)).toHaveAttribute("data-theme", "graphite");
   await expect(page.getByTestId("theme-graphite")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("theme-rose")).toHaveAttribute("aria-pressed", "false");
   expect(await dbTheme()).toBe("graphite");
-  await page.unroute("**/settings");
+  await page.unroute("**/settings*");
 });
 
 test("contrast check script (scripts/check-themes.mjs) passes for all 11 themes", async () => {
@@ -180,7 +180,7 @@ test("all 11 themes: Home, Bookings, Earnings, Invoices, Settings at 390px have 
   await settings(page);
   for (const t of THEMES) {
     await pick(page, t.id);
-    for (const path of ["/", "/bookings", "/earnings", "/invoices", "/settings"]) {
+    for (const path of ["/", "/jobs", "/money", "/money?tab=invoices", "/settings?advanced=1"]) {
       await page.goto(path);
       await expect(html(page), `${t.id} ${path}`).toHaveAttribute("data-theme", t.id);
       await expect(page.locator("main")).toBeVisible();

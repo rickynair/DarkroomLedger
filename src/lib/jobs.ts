@@ -14,6 +14,8 @@ export type JobRow = {
   handover?: boolean;
   /** Own jobs: package category, and the few things that need attention (late delivery, delivery due soon, enquiry follow-up). */
   category?: string;
+  /** Extra text the search box also matches (the client's company). */
+  search?: string;
   alerts?: { id: "delivery" | "followup"; label: string; tone: "overdue" | "sent" }[];
 };
 
@@ -40,17 +42,19 @@ export function gigJobStatus(g: Pick<GigWithInvoice, "paid" | "shoot_date" | "in
 
 export async function listJobs(): Promise<JobRow[]> {
   const today = todayKL();
-  const [bookings, gigs, venues] = await Promise.all([
+  const [bookings, gigs, venues, companies] = await Promise.all([
     listBookings(),
     listGigs({ sort: "desc" }),
     query<{ booking_id: number; venue: string }>(
       "select distinct on (booking_id) booking_id, venue from booking_events where venue <> '' order by booking_id, event_date nulls last, id"),
+    query<{ id: number; company: string }>("select b.id, c.company from bookings b join clients c on c.id = b.client_id where coalesce(c.company, '') <> ''"),
   ]);
+  const companyOf = new Map(companies.map((c) => [c.id, c.company]));
   const venueOf = new Map(venues.map((v) => [v.booking_id, v.venue]));
   const own = bookings.map((b): JobRow => ({
     key: `b${b.id}`, kind: "own", id: b.id, title: b.title, who: b.clientName, date: b.nextEventDate, time: "",
     amount: b.invoiced, status: bookingJobStatus(b, today), href: `/bookings/${b.id}`, where: venueOf.get(b.id) ?? "",
-    category: b.categoryName ?? "",
+    category: b.categoryName ?? "", search: companyOf.get(b.id) ?? "",
     alerts: [
       ...(b.deliveryOverdue ? [{ id: "delivery" as const, label: "Delivery overdue", tone: "overdue" as const }]
         : b.awaitingDelivery ? [{ id: "delivery" as const, label: `Due ${b.dueDate}`, tone: "sent" as const }] : []),

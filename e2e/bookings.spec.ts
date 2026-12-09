@@ -68,7 +68,7 @@ test("create booking with events; detail, list card, edit, status, delete confir
   await expect(page).toHaveURL(new RegExp(`/bookings/${id}$`));
   page.once("dialog", (d) => d.accept());
   await page.getByTestId("booking-delete").click();
-  await expect(page).toHaveURL(/\/bookings$/);
+  await expect(page).toHaveURL(/\/jobs\?kind=own$/);
   expect((await page.goto(`/bookings/${id}`))?.status()).toBe(404);
 });
 
@@ -187,10 +187,9 @@ test("booking -> new invoice prefilled; financials n/m follow draft, sent, paid;
   await page.goto(`/bookings/${id}`);
   await expect(page.getByTestId("booking-paid")).toHaveText(fmt(400));
   await expect(page.getByTestId("booking-balance")).toHaveText(fmt(600));
-  // list card shows invoiced / paid and balance
-  await page.goto(`/bookings?q=${encodeURIComponent(title)}`);
-  // (compact rows show only what is left to collect; invoiced / paid are on the booking page, checked above)
-  await expect(page.getByTestId(`booking-card-${id}`)).toContainText(`${fmt(600)} to collect`);
+  // Jobs list row shows the invoiced amount (invoiced / paid / balance are on the booking page, checked above)
+  await page.goto(`/jobs?q=${encodeURIComponent(title)}`);
+  await expect(page.getByTestId(`booking-card-${id}`)).toContainText(fmt(1000));
 
   // quote for the booking: prefilled too, and never counted
   await page.goto(`/bookings/${id}`);

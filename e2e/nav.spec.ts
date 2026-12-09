@@ -7,26 +7,24 @@ const top = (p: Page) => p.locator("header nav");
 const gear = (p: Page) => p.getByTestId("settings-gear");
 const ask = (p: Page) => p.getByTestId("assistant-open");
 
-const TABS = ["Home", "Bookings", "Earnings", "Invoices", "Clients"];
-const TAB_URLS = [new RegExp(`localhost:${process.env.E2E_PORT ?? 3100}/$`), /\/bookings$/, /\/earnings$/, /\/invoices$/, /\/clients$/];
-const APP_PAGES = ["/", "/bookings", "/jobs?kind=freelance", "/bookings/new", "/earnings", "/earnings?view=year", "/invoices", "/quotes", "/clients", "/catalog", "/gigs/new", "/settings"];
+const TABS = ["Home", "Jobs", "Money", "Clients", "More"];
+const TAB_URLS = [new RegExp(`localhost:${process.env.E2E_PORT ?? 3100}/$`), /\/jobs$/, /\/money$/, /\/clients$/, /\/more$/];
+const APP_PAGES = ["/", "/jobs", "/jobs?kind=freelance", "/jobs/new", "/bookings/new", "/money", "/money?tab=invoices", "/money?tab=quotes", "/clients", "/more", "/catalog", "/gigs/new", "/settings"];
 
 test.describe("mobile bottom bar (390px)", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto("/invoices");
+    await page.goto("/money?tab=invoices");
     await hideDevOverlay(page);
   });
 
-  test("5 tabs Home/Bookings/Earnings/Invoices/Clients, no More button, top bar hidden", async ({ page }) => {
+  test("5 tabs Home/Jobs/Money/Clients/More, top bar hidden", async ({ page }) => {
     await expect(bottom(page)).toBeVisible();
     await expect(top(page)).toBeHidden();
     await expect(bottom(page).getByRole("link")).toHaveText(TABS);
     await expect(bottom(page).locator("svg")).toHaveCount(5);
-    await expect(page.getByTestId("nav-more")).toHaveCount(0);
-    await expect(page.getByTestId("nav-more-sheet")).toHaveCount(0);
-    await expect(bottom(page).getByRole("button")).toHaveCount(0);
+    await expect(bottom(page).getByRole("button")).toHaveCount(0); // More is a page, not a sheet
     for (const el of await bottom(page).getByRole("link").all()) {
       const b = (await el.boundingBox())!;
       expect(b.height).toBeGreaterThanOrEqual(44);
@@ -49,18 +47,20 @@ test.describe("mobile bottom bar (390px)", () => {
     }
   });
 
-  test("related pages keep their tab highlighted; Services and Settings highlight none", async ({ page }) => {
+  test("related pages keep their tab highlighted; Services and Settings sit under More", async ({ page }) => {
     const cur = async (path: string) => {
       await page.goto(path);
       return bottom(page).locator("a[aria-current=page]").allInnerTexts().then((a) => a.map((t) => t.trim()));
     };
-    expect(await cur("/quotes")).toEqual(["Invoices"]); // Invoices | Quotes share one tab
-    expect(await cur("/quotes/new")).toEqual(["Invoices"]);
-    expect(await cur("/jobs?kind=freelance")).toEqual(["Bookings"]);
-    expect(await cur("/gigs/new")).toEqual(["Bookings"]); // freelance job form belongs to Bookings
-    expect(await cur("/earnings?view=year")).toEqual(["Earnings"]);
-    expect(await cur("/catalog")).toEqual([]);
-    expect(await cur("/settings")).toEqual([]);
+    expect(await cur("/quotes")).toEqual(["Money"]); // Earnings | Invoices | Quotes share one tab
+    expect(await cur("/quotes/new")).toEqual(["Money"]);
+    expect(await cur("/invoices/new")).toEqual(["Money"]);
+    expect(await cur("/jobs?kind=freelance")).toEqual(["Jobs"]);
+    expect(await cur("/gigs/new")).toEqual(["Jobs"]); // freelance job form belongs to Jobs
+    expect(await cur("/bookings/new")).toEqual(["Jobs"]);
+    expect(await cur("/earnings?view=year")).toEqual(["Money"]);
+    expect(await cur("/catalog")).toEqual(["More"]);
+    expect(await cur("/settings")).toEqual(["More"]);
     expect(await cur("/")).toEqual(["Home"]);
   });
 
@@ -84,11 +84,15 @@ test.describe("mobile bottom bar (390px)", () => {
     }
   });
 
-  test("Settings gear opens Settings, where Log out lives", async ({ page }) => {
+  test("Settings gear opens Settings; Log out is under Advanced and on the More page", async ({ page }) => {
     await gear(page).click();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
+    await expect(page.getByTestId("settings-logout")).toBeHidden();
+    await page.getByTestId("settings-advanced").getByText("Advanced").click();
     await expect(page.getByTestId("settings-logout")).toBeVisible();
+    await page.goto("/more");
+    await expect(page.getByTestId("more-logout")).toBeVisible();
   });
 
   test("Ask button opens the assistant dialog and Close dismisses it", async ({ page }) => {
@@ -99,14 +103,16 @@ test.describe("mobile bottom bar (390px)", () => {
     await expect(page.getByTestId("assistant-panel")).toHaveCount(0);
   });
 
-  test("Quotes and Services are reached from Home tiles (they have no tab)", async ({ page }) => {
-    await page.goto("/");
-    await page.getByTestId("tile-quotes").click();
-    await expect(page).toHaveURL(/\/quotes$/);
-    await page.goto("/");
-    await page.getByTestId("tile-services").click();
+  test("Services and the rarely used tools are reached from More; Quotes from Money", async ({ page }) => {
+    await page.goto("/more");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("More");
+    for (const id of ["services", "settings", "todos", "expenses", "board", "vendors", "reminders", "calendar", "activity"]) await expect(page.getByTestId(`more-${id}`), id).toBeVisible();
+    await page.getByTestId("more-services").click();
     await expect(page).toHaveURL(/\/catalog$/);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(/Services/);
+    await page.goto("/money");
+    await page.getByTestId("doc-tab-quote").click();
+    await expect(page).toHaveURL(/\/money\?tab=quotes$/);
   });
 
   test("no horizontal overflow on any app page", async ({ page }) => {
@@ -129,37 +135,35 @@ test.describe("mobile bottom bar (390px)", () => {
 });
 
 test.describe("breakpoints", () => {
-  test("1280px: top bar with 7 links (incl. Quotes and Services), no bottom bar, no More", async ({ page }) => {
+  test("1280px: top bar with 5 links (Home, Jobs, Money, Clients, More), no bottom bar", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto("/earnings");
+    await page.goto("/money");
     await expect(top(page)).toBeVisible();
-    await expect(top(page).getByRole("link")).toHaveText(["Home", "Bookings", "Earnings", "Invoices", "Quotes", "Clients", "Services"]);
-    await expect(top(page).getByRole("link", { name: "Earnings" })).toHaveAttribute("aria-current", "page");
+    await expect(top(page).getByRole("link")).toHaveText(TABS);
+    await expect(top(page).getByRole("link", { name: "Money" })).toHaveAttribute("aria-current", "page");
     await expect(top(page).getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current", "page");
     await expect(bottom(page)).toBeHidden();
-    await expect(page.getByTestId("nav-more")).toHaveCount(0);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     // desktop shows the Ask label next to its icon; the gear sits on the right
     await expect(ask(page).getByText("Ask", { exact: true })).toBeVisible();
     await expect(gear(page)).toBeVisible();
-    await top(page).getByRole("link", { name: "Bookings" }).click();
-    await expect(page).toHaveURL(/\/bookings$/);
-    await expect(top(page).getByRole("link", { name: "Bookings" })).toHaveAttribute("aria-current", "page");
+    await top(page).getByRole("link", { name: "Jobs" }).click();
+    await expect(page).toHaveURL(/\/jobs$/);
+    await expect(top(page).getByRole("link", { name: "Jobs" })).toHaveAttribute("aria-current", "page");
     await page.goto("/");
     await expect(top(page).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("button", { name: "Log out" })).toHaveCount(0); // moved to Settings
   });
 
-  test("1280px: Invoices and Quotes are separate top-bar entries and highlight independently", async ({ page }) => {
+  test("1280px: Quotes and Invoices highlight Money; Services highlight More", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto("/quotes");
-    await expect(top(page).getByRole("link", { name: "Quotes" })).toHaveAttribute("aria-current", "page");
-    await expect(top(page).getByRole("link", { name: "Invoices" })).not.toHaveAttribute("aria-current", "page");
-    await page.goto("/invoices");
-    await expect(top(page).getByRole("link", { name: "Invoices" })).toHaveAttribute("aria-current", "page");
-    await expect(top(page).getByRole("link", { name: "Quotes" })).not.toHaveAttribute("aria-current", "page");
+    for (const path of ["/money?tab=quotes", "/money?tab=invoices", "/quotes/new"]) {
+      await page.goto(path);
+      await expect(top(page).getByRole("link", { name: "Money" }), path).toHaveAttribute("aria-current", "page");
+      await expect(top(page).getByRole("link", { name: "Jobs" })).not.toHaveAttribute("aria-current", "page");
+    }
     await page.goto("/catalog");
-    await expect(top(page).getByRole("link", { name: "Services" })).toHaveAttribute("aria-current", "page");
+    await expect(top(page).getByRole("link", { name: "More" })).toHaveAttribute("aria-current", "page");
   });
 
   test("1024px (lg): top bar already shows with Ask + gear, no overflow in the header", async ({ page }) => {
@@ -169,7 +173,7 @@ test.describe("breakpoints", () => {
     await expect(bottom(page)).toBeHidden();
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     const links = await top(page).getByRole("link").all();
-    expect(links).toHaveLength(7);
+    expect(links).toHaveLength(5);
     for (const l of links) { const b = (await l.boundingBox())!; expect(b.x + b.width).toBeLessThanOrEqual(1024); }
     await expect(ask(page)).toBeInViewport({ ratio: 1 });
     await expect(gear(page)).toBeInViewport({ ratio: 1 });
