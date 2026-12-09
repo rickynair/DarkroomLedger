@@ -6,6 +6,7 @@ import { yearProgress } from "@/lib/earnings";
 import { GoalCard } from "@/components/dashboard/HomeCharts";
 import { Icon, ICON } from "@/components/icons";
 import { TargetForm } from "../TargetForm";
+import { AccountantCard } from "../settings/AccountantCard";
 import { dashboardData } from "@/lib/dashboard";
 import { AgeingBars, BigAmount } from "@/components/dashboard/HomeCharts";
 
@@ -59,6 +60,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
       )}
       {tab === "earnings" ? <EarningsView sp={sp} />
         : <DocList type={tab === "invoices" ? "invoice" : "quote"} q={sp.q?.trim() ?? ""} status={sp.status?.trim() ?? ""} />}
+      {tab === "earnings" && <AccountantCard />}
     </div>
   );
 }
