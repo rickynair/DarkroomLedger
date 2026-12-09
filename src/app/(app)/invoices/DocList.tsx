@@ -11,22 +11,16 @@ const STATUSES: Record<DocType, string[]> = {
 };
 
 export async function DocList({ type, q, status }: { type: DocType; q: string; status: string }) {
-  const base = type === "invoice" ? "/invoices" : "/quotes";
+  const base = type === "invoice" ? "/invoices" : "/quotes"; // detail and "new" routes
   const rows = await listDocuments({ type, search: q, status: status || null });
-  const href = (s: string) => `${base}?${new URLSearchParams({ ...(q ? { q } : {}), ...(s ? { status: s } : {}) })}`;
+  const href = (s: string) => `/money?${new URLSearchParams({ tab: type === "invoice" ? "invoices" : "quotes", ...(q ? { q } : {}), ...(s ? { status: s } : {}) })}`;
   const chip = (active: boolean) =>
     `min-h-11 px-3 inline-flex items-center rounded-full border text-sm ${active ? "border-amber text-amber bg-surface2" : "border-line text-muted"}`;
   return (
     <div className="grid gap-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="page-title">{type === "invoice" ? "Invoices" : "Quotes"}</h1>
+        <h2 className="font-bold text-lg">{type === "invoice" ? "Invoices" : "Quotes"}</h2>
         <Link href={`${base}/new`} data-testid="doc-new" className="btn">New {type}</Link>
-      </div>
-      <div role="tablist" aria-label="Document type" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface2 border border-line">
-        {([["invoice", "/invoices", "Invoices"], ["quote", "/quotes", "Quotes"]] as const).map(([t, h, label]) => (
-          <Link key={t} role="tab" aria-selected={type === t} href={h} data-testid={`doc-tab-${t}`}
-            className={`min-h-11 grid place-items-center rounded-lg text-sm font-semibold ${type === t ? "bg-accent-solid text-[color:var(--on-accent)]" : "text-muted"}`}>{label}</Link>
-        ))}
       </div>
       {type === "invoice" && (
         <Link href="/reminders" data-testid="doc-reminders-link" className="text-sm text-amber underline min-h-11 inline-flex items-center justify-self-start">
@@ -34,6 +28,7 @@ export async function DocList({ type, q, status }: { type: DocType; q: string; s
         </Link>
       )}
       <form role="search" className="flex gap-2">
+        <input type="hidden" name="tab" value={type === "invoice" ? "invoices" : "quotes"} />
         {status && <input type="hidden" name="status" value={status} />}
         <label htmlFor="doc-search" className="sr-only">Search</label>
         <input id="doc-search" name="q" type="search" defaultValue={q} data-testid="doc-search" placeholder="Search number or client" className="input" />

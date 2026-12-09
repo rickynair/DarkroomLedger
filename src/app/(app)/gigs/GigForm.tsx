@@ -4,6 +4,7 @@ import Link from "next/link";
 import { saveGig, type GigFormState } from "./actions";
 import type { GigWithInvoice as Gig } from "@/lib/gigs";
 import type { GigClientOption } from "@/lib/clients";
+import { ClashWarning } from "../jobs/ClashWarning";
 
 const BLANK = {
   name: "", client_id: "", owner_name: "", owner_contact: "", shoot_date: "", shoot_time: "", start_time: "", end_time: "", location: "",
@@ -11,7 +12,9 @@ const BLANK = {
   next_action: "", due_date: "", due_time: "", notes: "",
 };
 
-export function GigForm({ gig, clients = [], initialClientId = null, prefill, calLink }: {
+export function GigForm({ gig, clients = [], initialClientId = null, prefill, calLink, simple = false }: {
+  /** Short "Add job" layout: who, when, where and how much on top; role, time and paid status under More details. */
+  simple?: boolean;
   gig?: Gig; clients?: GigClientOption[]; initialClientId?: number | null;
   /** Values copied from a Google Calendar entry, and the entry the new job will be linked to. */
   prefill?: Partial<typeof BLANK>; calLink?: { cal: string; ev: string };
@@ -44,6 +47,40 @@ export function GigForm({ gig, clients = [], initialClientId = null, prefill, ca
   const moreOpen = !!(pre?.contact) || !!(v.start_time || v.end_time || prefill?.location || prefill?.notes) || !!(gig && (gig.owner_contact || gig.location || gig.next_action || gig.due_date || gig.notes || gig.photos_handover === "Complete")) || !!(fe.due_date || fe.paid_date);
   const err = (k: string) => (fe[k] ? <p className="text-bad text-xs mt-1" role="alert">{fe[k]}</p> : null);
 
+  const TimeSelect = () => (
+    <div>
+      <label className="label" htmlFor="g-time">Shoot time</label>
+      <select id="g-time" name="shoot_time" className="select" value={v.shoot_time} onChange={set("shoot_time")} data-testid="gig-time">
+        <option value="">-</option><option>AM</option><option>PM</option>
+      </select>
+    </div>
+  );
+  const RoleSelect = () => (
+    <div>
+      <label className="label" htmlFor="g-role">Role</label>
+      <select id="g-role" name="shooter_role" className="select" value={v.shooter_role} onChange={set("shooter_role")} data-testid="gig-role">
+        <option>Main</option><option>2nd Shooter</option>
+      </select>
+    </div>
+  );
+  const PaidFields = () => (
+    <>
+      {gig?.invoice && v.paid && <input type="hidden" name="paid" value="on" />}
+      <label className="flex items-center gap-3 min-h-11">
+        <input type="checkbox" name={gig?.invoice ? undefined : "paid"} className="size-5 accent-[var(--accent)]" checked={v.paid} disabled={!!gig?.invoice}
+          onChange={(e) => setV((p) => ({ ...p, paid: e.target.checked }))} data-testid="gig-paid" />
+        <span>Paid{gig?.invoice ? ` (set from invoice ${gig.invoice.number})` : ""}</span>
+      </label>
+      {v.paid && !gig?.invoice && (
+        <div>
+          <label className="label" htmlFor="g-pd">Paid date (defaults to today)</label>
+          <input id="g-pd" name="paid_date" type="date" className="input" value={v.paid_date} onChange={set("paid_date")} data-testid="gig-paid-date" />
+          {err("paid_date")}
+        </div>
+      )}
+    </>
+  );
+
   return (
     <form
       className="grid gap-4"
@@ -69,67 +106,56 @@ export function GigForm({ gig, clients = [], initialClientId = null, prefill, ca
             <option value="">- None (type a name below) -</option>
             {clients.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
-          <Link href={`/clients/new?kind=freelance&next=${encodeURIComponent(gig ? `/gigs/${gig.id}/edit` : "/gigs/new")}`}
+          <Link href={`/clients/new?kind=freelance&next=${encodeURIComponent(gig ? `/gigs/${gig.id}/edit` : simple ? "/jobs/new?kind=freelance" : "/gigs/new")}`}
             className="text-sm text-amber underline min-h-11 inline-flex items-center" data-testid="gig-new-client">New freelance client</Link>
         </div>
         <div>
           <label className="label" htmlFor="g-owner">Hired by (owner name)</label>
           <input id="g-owner" name="owner_name" className="input" value={v.owner_name} onChange={set("owner_name")} data-testid="gig-owner" />
         </div>
-        <div className="grid gap-3 grid-cols-2">
+        <div className={simple ? "" : "grid gap-3 grid-cols-2"}>
           <div>
-            <label className="label" htmlFor="g-date">Shoot date</label>
+            <label className="label" htmlFor="g-date">{simple ? "When" : "Shoot date"}</label>
             <input id="g-date" name="shoot_date" type="date" className="input" value={v.shoot_date} onChange={set("shoot_date")} data-testid="gig-date" />
             {err("shoot_date")}
+            <ClashWarning date={v.shoot_date} skip={gig ? { kind: "freelance", id: gig.id } : undefined} />
           </div>
-          <div>
-            <label className="label" htmlFor="g-time">Shoot time</label>
-            <select id="g-time" name="shoot_time" className="select" value={v.shoot_time} onChange={set("shoot_time")} data-testid="gig-time">
-              <option value="">-</option><option>AM</option><option>PM</option>
-            </select>
-          </div>
+          {!simple && TimeSelect()}
         </div>
-        <div className="grid gap-3 grid-cols-2">
+        {simple && (
           <div>
-            <label className="label" htmlFor="g-role">Role</label>
-            <select id="g-role" name="shooter_role" className="select" value={v.shooter_role} onChange={set("shooter_role")} data-testid="gig-role">
-              <option>Main</option><option>2nd Shooter</option>
-            </select>
+            <label className="label" htmlFor="g-loc-s">Where</label>
+            <input id="g-loc-s" name="location" className="input" value={v.location} onChange={set("location")} data-testid="gig-location" />
           </div>
+        )}
+        <div className={simple ? "" : "grid gap-3 grid-cols-2"}>
+          {!simple && RoleSelect()}
           <div>
-            <label className="label" htmlFor="g-amt">Payment (RM)</label>
+            <label className="label" htmlFor="g-amt">{simple ? "How much (RM)" : "Payment (RM)"}</label>
             <input id="g-amt" name="payment_amount" className="input" inputMode="decimal" value={v.payment_amount} onChange={set("payment_amount")} data-testid="gig-amount" />
             {err("payment_amount")}
           </div>
         </div>
-        {gig?.invoice && v.paid && <input type="hidden" name="paid" value="on" />}
-        <label className="flex items-center gap-3 min-h-11">
-          <input type="checkbox" name={gig?.invoice ? undefined : "paid"} className="size-5 accent-[var(--accent)]" checked={v.paid} disabled={!!gig?.invoice}
-            onChange={(e) => setV((p) => ({ ...p, paid: e.target.checked }))} data-testid="gig-paid" />
-          <span>Paid{gig?.invoice ? ` (set from invoice ${gig.invoice.number})` : ""}</span>
-        </label>
-        {v.paid && !gig?.invoice && (
-          <div>
-            <label className="label" htmlFor="g-pd">Paid date (defaults to today)</label>
-            <input id="g-pd" name="paid_date" type="date" className="input" value={v.paid_date} onChange={set("paid_date")} data-testid="gig-paid-date" />
-            {err("paid_date")}
-          </div>
-        )}
+        {!simple && PaidFields()}
       </div>
 
       <details className="card" open={moreOpen}>
         <summary className="font-semibold cursor-pointer min-h-11 flex items-center" data-testid="gig-more">More details</summary>
       <div className="grid gap-3 mt-2">
+        {simple && <div className="grid gap-3 grid-cols-2">{TimeSelect()}{RoleSelect()}</div>}
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="g-contact">Owner contact</label>
             <input id="g-contact" name="owner_contact" className="input" value={v.owner_contact} onChange={set("owner_contact")} data-testid="gig-contact" />
           </div>
-          <div>
-            <label className="label" htmlFor="g-loc">Location</label>
-            <input id="g-loc" name="location" className="input" value={v.location} onChange={set("location")} data-testid="gig-location" />
-          </div>
+          {!simple && (
+            <div>
+              <label className="label" htmlFor="g-loc">Location</label>
+              <input id="g-loc" name="location" className="input" value={v.location} onChange={set("location")} data-testid="gig-location" />
+            </div>
+          )}
         </div>
+        {simple && PaidFields()}
         <div className="grid gap-3 grid-cols-2">
           <div>
             <label className="label" htmlFor="g-start">Start time</label>
@@ -175,7 +201,7 @@ export function GigForm({ gig, clients = [], initialClientId = null, prefill, ca
 
       <div className="flex gap-3">
         <button className="btn flex-1 sm:flex-none" disabled={pending} data-testid="gig-save">{pending ? "Saving..." : gig ? "Save changes" : "Add job"}</button>
-        <Link href="/bookings?tab=freelance" className="btn btn-ghost">Cancel</Link>
+        <Link href="/jobs" className="btn btn-ghost">Cancel</Link>
       </div>
     </form>
   );

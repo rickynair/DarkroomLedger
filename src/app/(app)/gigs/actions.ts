@@ -109,7 +109,7 @@ export async function saveGig(_prev: GigFormState, formData: FormData): Promise<
   revalidatePath("/");
   revalidatePath("/earnings");
   revalidatePath("/clients");
-  redirect(`/bookings?tab=freelance&saved=1${cal ? `&cal=${cal}&gig=${savedId}` : ""}`);
+  redirect(`/jobs?kind=freelance&saved=1${cal ? `&cal=${cal}&gig=${savedId}` : ""}`);
 }
 
 export async function deleteGig(formData: FormData) {
@@ -125,7 +125,7 @@ export async function deleteGig(formData: FormData) {
   revalidatePath("/bookings");
   revalidatePath("/calendar");
   revalidatePath("/");
-  redirect(`/bookings?tab=freelance&deleted=1${cal}`);
+  redirect(`/jobs?kind=freelance&deleted=1${cal}`);
 }
 
 export async function createGigInvoiceAction(formData: FormData) {

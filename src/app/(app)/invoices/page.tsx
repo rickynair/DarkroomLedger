@@ -1,8 +1,10 @@
-import { requireSession } from "@/lib/auth";
-import { DocList } from "../invoices/DocList";
+import { redirect } from "next/navigation";
 
-export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
-  await requireSession();
+// Invoices now live in Money. Old links and bookmarks land there (search and status filters are kept).
+export default async function InvoicesRedirect({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
   const sp = await searchParams;
-  return <DocList type="invoice" q={sp.q?.trim() ?? ""} status={sp.status?.trim() ?? ""} />;
+  const p = new URLSearchParams({ tab: "invoices" });
+  if (sp.q) p.set("q", sp.q);
+  if (sp.status) p.set("status", sp.status);
+  redirect(`/money?${p}`);
 }

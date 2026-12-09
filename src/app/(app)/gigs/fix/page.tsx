@@ -13,7 +13,7 @@ export default async function FixGigsPage() {
     <div className="grid gap-4 max-w-2xl">
       <div className="flex items-center justify-between gap-3">
         <h1 className="page-title">Tidy up jobs</h1>
-        <Link href="/bookings?tab=freelance" className="btn btn-ghost">Done</Link>
+        <Link href="/jobs?kind=freelance" className="btn btn-ghost">Done</Link>
       </div>
       <p className="text-sm text-muted">Change the role or photo status on any job and tap Save on that row.</p>
       <ul className="grid gap-2 list-none p-0 m-0" data-testid="fix-list">

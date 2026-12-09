@@ -1,0 +1,105 @@
+import Link from "next/link";
+import { requireSession } from "@/lib/auth";
+import { listJobs, type JobStatus } from "@/lib/jobs";
+import { isYm } from "@/lib/earnings";
+import { todayKL } from "@/lib/dates";
+import { rm } from "@/lib/money";
+import { fmtDate } from "../invoices/ui";
+import { CalendarInboxLink } from "../calendar/InboxLink";
+import { CalendarNotice } from "../calendar/CalendarCard";
+
+type SP = { kind?: string; q?: string; status?: string; filter?: string; ym?: string; saved?: string; deleted?: string; cal?: string; gig?: string };
+
+const STATUSES: JobStatus[] = ["Upcoming", "To invoice", "Awaiting payment", "Paid"];
+const KINDS = [{ k: "", label: "All" }, { k: "own", label: "Own" }, { k: "freelance", label: "Freelance" }] as const;
+const BADGE: Record<JobStatus, string> = {
+  Upcoming: "badge badge-sent", "To invoice": "badge badge-overdue", "Awaiting payment": "badge badge-overdue", Paid: "badge badge-paid", Cancelled: "badge",
+};
+const chip = (on: boolean) =>
+  `min-h-11 px-3 inline-flex items-center rounded-full border text-sm whitespace-nowrap ${on ? "border-amber text-amber bg-surface2 font-semibold" : "border-line text-muted"}`;
+
+/** Jobs = own bookings and freelance gigs in one list, date order, one status label per row. */
+export default async function JobsPage({ searchParams }: { searchParams: Promise<SP> }) {
+  await requireSession();
+  const sp = await searchParams;
+  const kind = sp.kind === "own" || sp.kind === "freelance" ? sp.kind : "";
+  const status = STATUSES.find((s) => s === sp.status) ?? "";
+  const q = sp.q?.trim() ?? "";
+  const ym = isYm(sp.ym) ? sp.ym : "";
+  const unpaidOnly = sp.filter === "unpaid";
+  const all = await listJobs();
+  const today = todayKL();
+  const lc = q.toLowerCase();
+  const rows = all.filter((r) =>
+    (!kind || r.kind === kind) && (!status || r.status === status) && (!ym || r.date?.startsWith(ym)) &&
+    (!unpaidOnly || (r.status !== "Paid" && r.status !== "Cancelled")) &&
+    (!lc || `${r.title} ${r.who} ${r.where}`.toLowerCase().includes(lc)));
+  const href = (o: { kind?: string; status?: string }) => {
+    const p = new URLSearchParams();
+    const k = o.kind ?? kind, s = o.status ?? status;
+    if (k) p.set("kind", k);
+    if (s) p.set("status", s);
+    if (q) p.set("q", q);
+    return `/jobs${p.size ? `?${p}` : ""}`;
+  };
+  const filtered = !!(status || q || ym || unpaidOnly);
+  const owed = rows.filter((r) => r.status === "To invoice" || r.status === "Awaiting payment").length;
+
+  return (
+    <div className="grid gap-4 min-w-0">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="page-title">Jobs</h1>
+        <Link href="/jobs/new" data-testid="job-new" className="btn">Add job</Link>
+      </div>
+      {sp.saved && <p role="status" className="text-ok text-sm" data-testid="gigs-saved">Saved.</p>}
+      {sp.deleted && <p role="status" className="text-ok text-sm">Job deleted.</p>}
+      <CalendarNotice cal={sp.cal} kind="gig" id={Number(sp.gig)} />
+      <div role="tablist" aria-label="Job type" className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-surface2 border border-line">
+        {KINDS.map((t) => (
+          <Link key={t.k} role="tab" aria-selected={kind === t.k} href={href({ kind: t.k })} data-testid={`jobs-kind-${t.k || "all"}`}
+            className={`min-h-11 grid place-items-center rounded-lg text-sm font-semibold ${kind === t.k ? "bg-accent-solid text-[color:var(--on-accent)]" : "text-muted"}`}>{t.label}</Link>
+        ))}
+      </div>
+      <CalendarInboxLink compact />
+      <form role="search" className="flex gap-2">
+        {kind && <input type="hidden" name="kind" value={kind} />}
+        {status && <input type="hidden" name="status" value={status} />}
+        <label htmlFor="job-search" className="sr-only">Search jobs</label>
+        <input id="job-search" name="q" type="search" defaultValue={q} data-testid="job-search" placeholder="Search job, client or place" className="input" />
+        <button type="submit" className="btn btn-ghost shrink-0">Search</button>
+      </form>
+      <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter by status">
+        <Link href={href({ status: "" })} className={chip(!status)} data-testid="jobs-status-all">All</Link>
+        {STATUSES.map((s) => <Link key={s} href={href({ status: s })} className={chip(status === s)} data-testid={`jobs-status-${s.toLowerCase().replace(/ /g, "-")}`}>{s}</Link>)}
+      </div>
+      {filtered && <Link href={href({ status: "" }).split("?")[0] + (kind ? `?kind=${kind}` : "")} className="text-sm text-muted underline w-fit min-h-11 inline-flex items-center" data-testid="jobs-clear">Clear filters</Link>}
+      {owed > 0 && !status && <p className="text-xs text-muted" data-testid="jobs-owed">{owed} job{owed === 1 ? "" : "s"} waiting to be invoiced or paid.</p>}
+
+      {rows.length === 0 ? (
+        <div className="card text-center py-10 grid gap-3 justify-items-center" data-testid="jobs-empty">
+          <p className="text-muted">{filtered ? "No jobs match your filters." : "No jobs yet. Add your first one."}</p>
+          {!filtered && <Link href="/jobs/new" className="btn">Add job</Link>}
+        </div>
+      ) : (
+        <ul className="grid gap-2 md:grid-cols-2 list-none p-0 m-0" data-testid="job-list">
+          {rows.map((r) => (
+            <li key={r.key} className="min-w-0">
+              <Link href={r.href} data-testid={r.kind === "own" ? `booking-card-${r.id}` : `gig-card-${r.id}`} className="card block !py-3 hover:bg-surface2">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="font-semibold break-words min-w-0">{r.title}</span>
+                  <span className={`${BADGE[r.status]} shrink-0`} data-testid={`job-status-${r.key}`}>{r.status}</span>
+                </div>
+                <div className="text-sm text-muted mt-0.5 break-words">{[r.who, r.where].filter(Boolean).join(" · ") || "No client"}</div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted mt-1.5">
+                  <span>{r.date ? `${fmtDate(r.date)}${r.time ? ` ${r.time}` : ""}${r.date === today ? " · Today" : ""}` : "No date"}</span>
+                  <span className="badge" data-testid={`job-kind-${r.key}`}>{r.kind === "own" ? "Own" : "Freelance"}</span>
+                  {r.amount > 0 && <span className="font-semibold text-fg">{rm(r.amount)}</span>}
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

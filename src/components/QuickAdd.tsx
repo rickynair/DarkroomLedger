@@ -4,14 +4,13 @@ import { useState } from "react";
 import { usePathname } from "next/navigation";
 
 const ITEMS = [
-  { href: "/bookings/new", label: "New booking" },
-  { href: "/gigs/new", label: "Freelance job" },
+  { href: "/jobs/new", label: "Add job" },
   { href: "/invoices/new", label: "New invoice" },
   { href: "/earnings/expenses", label: "Add expense" },
   { href: "/tasks", label: "To-do" },
 ];
 // Only on the main list screens, so it never sits on top of a form. Home has its own round action buttons.
-const SHOW = ["/bookings", "/earnings", "/invoices", "/clients", "/quotes", "/tasks"];
+const SHOW = ["/jobs", "/money", "/clients", "/tasks"];
 
 export function QuickAdd() {
   const path = usePathname();
