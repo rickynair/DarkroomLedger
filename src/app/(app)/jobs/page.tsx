@@ -76,6 +76,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     if (q) p.set("q", q);
     return `/jobs${p.size ? `?${p}` : ""}`;
   };
+  let loud = 0;
   const filtered = !!(status || stage || cat || q || ym || unpaidOnly || handoverOnly);
   const owed = rows.filter((r) => r.status === "To invoice" || r.status === "Awaiting payment").length;
 
@@ -164,13 +165,17 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
               {(() => {
                 const step = jobNextStep(r, (r.kind === "own" ? byBooking : byGig).get(r.id) ?? [], { biz, link: (id) => `${origin}${sharePath(id)}`, today });
                 // Freelance rows already show Create invoice / Mark paid below; the next-step button adds Send and Chase.
-                return step && !(r.kind === "freelance" && (step.kind === "create" || step.kind === "paid")) ? <div className="mt-2"><NextStepButton step={step} jobKey={r.key} /></div> : null;
+                const show = step && !(r.kind === "freelance" && (step.kind === "create" || step.kind === "paid"));
+                // Only the first few jobs that need something get the strong button; the rest are quiet, so the list does not shout everywhere.
+                const strong = show && loud < 3;
+                if (strong) loud++;
+                return show ? <div className="mt-2"><NextStepButton step={step!} jobKey={r.key} quiet={!strong} /></div> : null;
               })()}
               {r.kind === "freelance" && gigById.get(r.id) && (
-                <div className="grid gap-2 mt-2">
+                <div className="flex flex-wrap gap-2 mt-2">
                   <GigInvoiceBlock gig={gigById.get(r.id)!} compact />
                   {!gigById.get(r.id)!.paid && !gigById.get(r.id)!.invoice?.counted && (
-                    <ActionButton action={markGigPaidAction.bind(null, r.id)} label="Mark paid" className="btn btn-ghost w-full" testid={`gig-quickpaid-${r.id}`} />
+                    <ActionButton action={markGigPaidAction.bind(null, r.id)} label="Mark paid" className="btn btn-ghost min-h-11 grow" testid={`gig-quickpaid-${r.id}`} />
                   )}
                 </div>
               )}

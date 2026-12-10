@@ -82,8 +82,8 @@ export async function EarningsView({ sp }: { sp: EarningsSP }) {
         <h2 className="font-semibold">Still to collect</h2>
         <span className="font-bold text-amber" data-testid="earnings-collect-total">{rm(collect.total)}</span>
       </div>
-      <div className="flex justify-between text-sm"><Link href="/money?tab=invoices" className="text-muted hover:text-fg underline-offset-2 hover:underline min-h-11 inline-flex items-center">Invoices</Link><span>{rm(collect.invoices)}{collect.overdue > 0 && <span className="text-badtext"> · {rm(collect.overdue)} overdue</span>}</span></div>
-      <div className="flex justify-between text-sm"><Link href="/jobs?kind=freelance&filter=unpaid" className="text-muted hover:text-fg underline-offset-2 hover:underline min-h-11 inline-flex items-center">Freelance jobs</Link><span>{rm(collect.freelance)}</span></div>
+      <div className="flex justify-between gap-3 text-sm"><Link href="/money?tab=invoices" className="text-muted hover:text-fg underline-offset-2 hover:underline min-h-11 inline-flex items-center shrink-0 whitespace-nowrap">Invoices</Link><span className="text-right">{rm(collect.invoices)}{collect.overdue > 0 && <span className="text-badtext"> · {rm(collect.overdue)} overdue</span>}</span></div>
+      <div className="flex justify-between gap-3 text-sm"><Link href="/jobs?kind=freelance&filter=unpaid" className="text-muted hover:text-fg underline-offset-2 hover:underline min-h-11 inline-flex items-center shrink-0 whitespace-nowrap">Freelance jobs</Link><span>{rm(collect.freelance)}</span></div>
     </section>
   );
 

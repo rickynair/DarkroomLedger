@@ -1,6 +1,6 @@
 import { rm } from "@/lib/money";
 
-const compact = (n: number) => (n >= 1000 ? `${Math.round((n / 1000) * 10) / 10}k` : String(Math.round(n)));
+const compact = (n: number) => (n >= 1_000_000 ? `${Math.round((n / 1_000_000) * 10) / 10}M` : n >= 1000 ? `${Math.round((n / 1000) * 10) / 10}k` : String(Math.round(n)));
 function niceMax(v: number) {
   if (v <= 0) return 100;
   const p = 10 ** Math.floor(Math.log10(v));

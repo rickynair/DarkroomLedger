@@ -8,19 +8,19 @@ import { saveClientPhoneAction } from "./actions";
 import type { NextStep } from "@/lib/nextstep";
 
 /** The single "do this next" button on a job row. Send / Chase open WhatsApp with the message ready; a missing phone is asked for right here. */
-export function NextStepButton({ step, jobKey }: { step: NextStep; jobKey: string }) {
+export function NextStepButton({ step, jobKey, quiet = false }: { step: NextStep; jobKey: string; quiet?: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [phone, setPhone] = useState("");
   const [err, setErr] = useState("");
   const tid = `next-${jobKey}`;
-  const btn = "btn w-full min-h-11";
+  const btn = `btn ${quiet ? "btn-ghost " : ""}w-full min-h-11`;
 
   if (step.kind === "create") return <Link href={step.href!} className={btn} data-testid={tid}>{step.label}</Link>;
 
   if (step.kind === "paid")
     return (
-      <button className={`${btn} btn-ghost`} disabled={pending} data-testid={tid}
+      <button className={`${btn.replace("btn ", "btn btn-ghost ")}`} disabled={pending} data-testid={tid}
         onClick={() => start(async () => { await payInFullAction(step.docId!); router.refresh(); })}>
         {pending ? "Saving…" : step.label}
       </button>

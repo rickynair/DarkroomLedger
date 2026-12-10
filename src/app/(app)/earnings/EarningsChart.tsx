@@ -4,7 +4,7 @@ import { rm as fmt } from "@/lib/money";
 
 export type Bar = { key: string; label: string; mine: number; freelance: number };
 
-const compact = (n: number) => (n >= 1000 ? `${Math.round((n / 1000) * 10) / 10}k` : String(n));
+const compact = (n: number) => (n >= 1_000_000 ? `${Math.round((n / 1_000_000) * 10) / 10}M` : n >= 1000 ? `${Math.round((n / 1000) * 10) / 10}k` : String(n));
 
 function niceMax(v: number) {
   if (v <= 0) return 100;
