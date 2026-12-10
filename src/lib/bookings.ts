@@ -36,6 +36,8 @@ export const bookingInputSchema = z.object({
   depositPercent: z.number().min(1).max(99).nullable().optional().transform((v) => v ?? null),
   depositDue: optDate,
   balanceDue: optDate,
+  /** What the owner expects to charge (the short form's "How much"). Not money received; invoices stay the source of truth. */
+  expectedAmount: z.number().min(0).max(100000000).nullable().optional().transform((v) => (v ? v : null)),
   notes: z.string().max(4000).default(""),
   events: z.array(z.object({
     label: z.string().trim().max(120).default(""),
@@ -73,7 +75,7 @@ type BookingRow = {
   has_album: boolean; amendment_rounds: string; due_date: string | null; due_time: "" | "AM" | "PM";
   notes: string; checklist: unknown; created_at: Date;
   delivered_date: string | null; gallery_url: string; album_status: AlbumStatus; album_notes: string; follow_up_date: string | null;
-  deposit_percent: string | null; deposit_due: string | null; balance_due: string | null;
+  deposit_percent: string | null; deposit_due: string | null; balance_due: string | null; expected_amount: string | null;
 };
 type EventRow = {
   id: number; booking_id: number; label: string; event_date: string | null; start_time: string | null;
@@ -114,7 +116,7 @@ export type Booking = {
   hasAlbum: boolean; amendmentRounds: string; dueDate: string | null; dueTime: "" | "AM" | "PM";
   notes: string; checklist: Checklist; events: BookingEvent[]; createdAt: Date;
   deliveredDate: string | null; galleryUrl: string; albumStatus: AlbumStatus; albumNotes: string; followUpDate: string | null;
-  depositPercent: number | null; depositDue: string | null; balanceDue: string | null;
+  depositPercent: number | null; depositDue: string | null; balanceDue: string | null; expectedAmount: number | null;
 };
 
 export async function getBooking(bookingId: number): Promise<Booking | null> {
@@ -133,6 +135,7 @@ export async function getBooking(bookingId: number): Promise<Booking | null> {
     notes: b.notes, checklist: mapChecklist(b.checklist), events: events.map(mapEvent), createdAt: b.created_at,
     deliveredDate: b.delivered_date, galleryUrl: b.gallery_url, albumStatus: b.album_status, albumNotes: b.album_notes, followUpDate: b.follow_up_date,
     depositPercent: b.deposit_percent == null ? null : Number(b.deposit_percent), depositDue: b.deposit_due, balanceDue: b.balance_due,
+    expectedAmount: b.expected_amount == null ? null : Number(b.expected_amount),
   };
 }
 
@@ -141,7 +144,7 @@ export type BookingListRow = {
   categoryId: number | null; categoryName: string | null; hasAlbum: boolean;
   nextEventDate: string | null; dueDate: string | null; dueTime: "" | "AM" | "PM";
   progress: ReturnType<typeof progress>; invoiced: number; paid: number; balance: number;
-  deliveredDate: string | null; albumStatus: AlbumStatus; followUpDate: string | null;
+  deliveredDate: string | null; albumStatus: AlbumStatus; followUpDate: string | null; expectedAmount: number | null;
   /** shot/editing with a delivery due date in the past or within the next 7 days */
   awaitingDelivery: boolean; deliveryOverdue: boolean;
   /** enquiry whose follow-up date has arrived */
@@ -195,6 +198,7 @@ export async function listBookings(opts: { search?: string | null; status?: stri
       nextEventDate, dueDate: b.due_date, dueTime: b.due_time,
       progress: progress(mapChecklist(b.checklist), b.has_album), ...fin,
       deliveredDate: b.delivered_date, albumStatus: b.album_status, followUpDate: b.follow_up_date,
+      expectedAmount: b.expected_amount == null ? null : Number(b.expected_amount),
       ...deliveryFlags({ status: b.status, dueDate: b.due_date, followUpDate: b.follow_up_date }, today),
     };
   });
@@ -213,6 +217,7 @@ export async function getBookingPrefill(bookingId: number) {
   if (!b) return null;
   return {
     bookingId: b.id, clientId: b.clientId, categoryId: b.categoryId,
+    expectedAmount: b.expectedAmount, title: b.title,
     schedule: b.depositPercent ? { percent: b.depositPercent, depositDue: b.depositDue, balanceDue: b.balanceDue } : null,
     events: b.events.filter((e) => e.eventDate).map((e) => ({
       label: e.label, eventDate: e.eventDate!, startTime: e.startTime ?? "", endTime: e.endTime ?? "", venue: e.venue,
@@ -248,7 +253,7 @@ export async function saveBooking(bookingId: number | null, raw: unknown): Promi
         [d.clientId, d.categoryId, d.title, d.status, d.hasAlbum, d.amendmentRounds, d.dueDate, d.dueTime, d.notes, d.followUpDate, todayKL()],
       );
       bid = r.rows[0].id;
-      await c.query("update bookings set deposit_percent=$2, deposit_due=$3, balance_due=$4 where id=$1", [bid, d.depositPercent, d.depositDue, d.balanceDue]);
+      await c.query("update bookings set deposit_percent=$2, deposit_due=$3, balance_due=$4, expected_amount=$5 where id=$1", [bid, d.depositPercent, d.depositDue, d.balanceDue, d.expectedAmount]);
     } else {
       const r = await c.query(
         `update bookings set client_id=$2, category_id=$3, title=$4, status=$5, has_album=$6, amendment_rounds=$7,
@@ -258,7 +263,7 @@ export async function saveBooking(bookingId: number | null, raw: unknown): Promi
         [bid, d.clientId, d.categoryId, d.title, d.status, d.hasAlbum, d.amendmentRounds, d.dueDate, d.dueTime, d.notes, d.followUpDate, todayKL()],
       );
       if (!r.rowCount) throw new DocError("Booking not found.");
-      await c.query("update bookings set deposit_percent=$2, deposit_due=$3, balance_due=$4 where id=$1", [bid, d.depositPercent, d.depositDue, d.balanceDue]);
+      await c.query("update bookings set deposit_percent=$2, deposit_due=$3, balance_due=$4, expected_amount=$5 where id=$1", [bid, d.depositPercent, d.depositDue, d.balanceDue, d.expectedAmount]);
       await c.query("delete from booking_events where booking_id = $1", [bid]);
     }
     let pos = 0;

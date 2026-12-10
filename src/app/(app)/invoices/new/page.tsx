@@ -21,6 +21,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
       initial.termsText = data.catalogs[pre.categoryId].terms;
     }
     initial.events = pre.events;
+    if (pre.expectedAmount) initial.items = [{ description: pre.title, qty: "1", rate: String(pre.expectedAmount), inclusions: [], catalogItemId: null, customised: false }];
     // The job has a payment plan (under More details): start the invoice with that deposit and balance.
     if (pre.schedule) {
       const lastShoot = pre.events.map((e) => e.eventDate).sort().pop() ?? "";

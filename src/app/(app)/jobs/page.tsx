@@ -8,6 +8,8 @@ import { fmtDate } from "../invoices/ui";
 import { CalendarInboxLink } from "../calendar/InboxLink";
 import { CalendarNotice } from "../calendar/CalendarCard";
 import { gigTotals, listGigs } from "@/lib/gigs";
+import { listCategories } from "@/lib/catalog";
+import { BOOKING_STATUSES } from "@/lib/bookings";
 import { listDocuments } from "@/lib/documents";
 import { getMsgBiz } from "@/lib/reminders";
 import { jobNextStep } from "@/lib/nextstep";
@@ -19,7 +21,7 @@ import { markGigPaidAction } from "../gigs/actions";
 import { ActionButton } from "../invoices/ActionButton";
 import { currentYm, monthLabel } from "@/lib/earnings";
 
-type SP = { kind?: string; q?: string; status?: string; filter?: string; ym?: string; saved?: string; deleted?: string; cal?: string; gig?: string };
+type SP = { kind?: string; q?: string; status?: string; filter?: string; ym?: string; saved?: string; deleted?: string; cal?: string; gig?: string; stage?: string; cat?: string };
 
 const STATUSES: JobStatus[] = ["Upcoming", "To invoice", "Awaiting payment", "Paid"];
 const KINDS = [{ k: "", label: "All" }, { k: "own", label: "Own" }, { k: "freelance", label: "Freelance" }] as const;
@@ -37,9 +39,12 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const status = STATUSES.find((s) => s === sp.status) ?? "";
   const q = sp.q?.trim() ?? "";
   const ym = isYm(sp.ym) ? sp.ym : "";
+  const stage = (BOOKING_STATUSES as readonly string[]).includes(sp.stage ?? "") ? sp.stage! : "";
+  const cat = Number(sp.cat) > 0 ? Number(sp.cat) : 0;
   const unpaidOnly = sp.filter === "unpaid";
   const handoverOnly = sp.filter === "handover";
   const [ny, nm] = currentYm().split("-").map(Number);
+  const categories = kind === "freelance" ? [] : await listCategories();
   const [all, totals, monthTotals, gigList, invoices, biz, origin] = await Promise.all([
     listJobs(),
     kind === "freelance" ? gigTotals() : Promise.resolve(null),
@@ -58,18 +63,20 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const today = todayKL();
   const lc = q.toLowerCase();
   const rows = all.filter((r) =>
-    (!kind || r.kind === kind) && (!status || r.status === status) && (!ym || r.date?.startsWith(ym)) &&
+    (!kind || r.kind === kind) && (!stage || r.stage === stage) && (!cat || r.categoryId === cat) && (!status || r.status === status) && (!ym || r.date?.startsWith(ym)) &&
     (!unpaidOnly || (r.status !== "Paid" && r.status !== "Cancelled")) && (!handoverOnly || r.handover) &&
     (!lc || `${r.title} ${r.who} ${r.where} ${r.search ?? ""}`.toLowerCase().includes(lc)));
-  const href = (o: { kind?: string; status?: string }) => {
+  const href = (o: { kind?: string; status?: string; stage?: string; cat?: string }) => {
     const p = new URLSearchParams();
-    const k = o.kind ?? kind, s = o.status ?? status;
+    const k = o.kind ?? kind, s = o.status ?? status, st = o.stage ?? stage, ct = o.cat ?? (cat ? String(cat) : "");
     if (k) p.set("kind", k);
     if (s) p.set("status", s);
+    if (st) p.set("stage", st);
+    if (ct) p.set("cat", ct);
     if (q) p.set("q", q);
     return `/jobs${p.size ? `?${p}` : ""}`;
   };
-  const filtered = !!(status || q || ym || unpaidOnly || handoverOnly);
+  const filtered = !!(status || stage || cat || q || ym || unpaidOnly || handoverOnly);
   const owed = rows.filter((r) => r.status === "To invoice" || r.status === "Awaiting payment").length;
 
   return (
@@ -98,6 +105,8 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       <form role="search" className="flex gap-2">
         {kind && <input type="hidden" name="kind" value={kind} />}
         {status && <input type="hidden" name="status" value={status} />}
+        {stage && <input type="hidden" name="stage" value={stage} />}
+        {cat > 0 && <input type="hidden" name="cat" value={cat} />}
         <label htmlFor="job-search" className="sr-only">Search jobs</label>
         <input id="job-search" name="q" type="search" defaultValue={q} data-testid="job-search" placeholder="Search job, client or place" className="input" />
         <button type="submit" className="btn btn-ghost shrink-0">Search</button>
@@ -106,6 +115,23 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         <Link href={href({ status: "" })} className={chip(!status)} data-testid="jobs-status-all">All</Link>
         {STATUSES.map((s) => <Link key={s} href={href({ status: s })} className={chip(status === s)} data-testid={`jobs-status-${s.toLowerCase().replace(/ /g, "-")}`}>{s}</Link>)}
       </div>
+      {kind !== "freelance" && (
+        <details className="card !p-3" open={!!(stage || cat)} data-testid="jobs-more-filters">
+          <summary className="font-semibold cursor-pointer min-h-11 flex items-center">More filters (stage, category)</summary>
+          <div className="grid gap-2 mt-2">
+            <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter by stage">
+              <Link href={href({ stage: "" })} className={chip(!stage)} data-testid="jobs-stage-all">Any stage</Link>
+              {BOOKING_STATUSES.map((s) => <Link key={s} href={href({ stage: s })} className={chip(stage === s)} data-testid={`jobs-stage-${s}`}>{s.charAt(0).toUpperCase() + s.slice(1)}</Link>)}
+            </div>
+            {categories.length > 0 && (
+              <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter by category">
+                <Link href={href({ cat: "" })} className={chip(!cat)} data-testid="jobs-cat-all">Any category</Link>
+                {categories.map((c) => <Link key={c.id} href={href({ cat: String(c.id) })} className={chip(cat === c.id)} data-testid={`jobs-cat-${c.id}`}>{c.name}</Link>)}
+              </div>
+            )}
+          </div>
+        </details>
+      )}
       {ym && <p className="text-sm text-muted flex items-center gap-2" data-testid="gigs-ym">Showing {monthLabel(ym, true)} <Link href={`/jobs${kind ? `?kind=${kind}` : ""}`} className="underline">Clear</Link></p>}
       {filtered && <Link href={href({ status: "" }).split("?")[0] + (kind ? `?kind=${kind}` : "")} className="text-sm text-muted underline w-fit min-h-11 inline-flex items-center" data-testid="jobs-clear">Clear filters</Link>}
       {owed > 0 && !status && <p className="text-xs text-muted" data-testid="jobs-owed">{owed} job{owed === 1 ? "" : "s"} waiting to be invoiced or paid.</p>}

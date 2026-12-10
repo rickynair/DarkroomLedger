@@ -7,7 +7,7 @@ import { ClashWarning } from "../jobs/ClashWarning";
 type Ev = { k: number; label: string; eventDate: string; startTime: string; endTime: string; venue: string; crew: string; notes: string };
 export type BookingInitial = {
   clientId: number | null; categoryId: number | null; title: string; status: string; hasAlbum: boolean;
-  amendmentRounds: string; dueDate: string; dueTime: "" | "AM" | "PM"; notes: string; followUpDate?: string; depositPercent?: number | null; depositDue?: string; balanceDue?: string; events: Omit<Ev, "k">[];
+  amendmentRounds: string; dueDate: string; dueTime: "" | "AM" | "PM"; notes: string; followUpDate?: string; expectedAmount?: number | null; depositPercent?: number | null; depositDue?: string; balanceDue?: string; events: Omit<Ev, "k">[];
 };
 const STATUSES = ["enquiry", "confirmed", "shot", "editing", "delivered", "closed", "cancelled"];
 
@@ -26,6 +26,7 @@ export function BookingForm({
   const [dueTime, setDueTime] = useState(initial.dueTime);
   const [notes, setNotes] = useState(initial.notes);
   const [followUp, setFollowUp] = useState(initial.followUpDate ?? "");
+  const [expected, setExpected] = useState(initial.expectedAmount ? String(initial.expectedAmount) : "");
   // Payment plan: off unless this job already has one.
   const [plan, setPlan] = useState(!!initial.depositPercent);
   const [depPct, setDepPct] = useState(String(initial.depositPercent ?? 30));
@@ -41,6 +42,7 @@ export function BookingForm({
 
   const payload = JSON.stringify({
     clientId, categoryId, title, status, hasAlbum, amendmentRounds: rounds, dueDate, dueTime, notes, followUpDate: status === "enquiry" ? followUp : "",
+    expectedAmount: expected.trim() === "" ? null : Number(expected),
     depositPercent: plan ? Number(depPct) || null : null, depositDue: plan ? depDue : "", balanceDue: plan ? balDue : "",
     events: events.filter((e) => e.eventDate || e.label || e.venue || e.crew || e.notes).map((e) => ({
       label: e.label, eventDate: e.eventDate, startTime: e.startTime, endTime: e.endTime, venue: e.venue, crew: e.crew, notes: e.notes,
@@ -141,6 +143,11 @@ export function BookingForm({
             </div>
           </>
         )}
+        <div>
+          <label htmlFor="booking-expected" className="label">How much (RM, optional)</label>
+          <input id="booking-expected" data-testid="booking-expected" inputMode="decimal" className="input" value={expected} onChange={(e) => setExpected(e.target.value)} placeholder="e.g. 2500" />
+          <p className="text-xs text-muted mt-1">What you expect to charge. The invoice starts from it. Money received is counted from invoices.</p>
+        </div>
         {!simple && restFields}
       </section>
       {simple ? (

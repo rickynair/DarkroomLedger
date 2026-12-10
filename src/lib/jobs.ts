@@ -14,6 +14,8 @@ export type JobRow = {
   handover?: boolean;
   /** Own jobs: package category, and the few things that need attention (late delivery, delivery due soon, enquiry follow-up). */
   category?: string;
+  /** Own jobs: booking stage (enquiry, confirmed...) and category id, for the extra filters. */
+  stage?: string; categoryId?: number | null;
   /** Extra text the search box also matches (the client's company). */
   search?: string;
   alerts?: { id: "delivery" | "followup"; label: string; tone: "overdue" | "sent" }[];
@@ -53,7 +55,7 @@ export async function listJobs(): Promise<JobRow[]> {
   const venueOf = new Map(venues.map((v) => [v.booking_id, v.venue]));
   const own = bookings.map((b): JobRow => ({
     key: `b${b.id}`, kind: "own", id: b.id, title: b.title, who: b.clientName, date: b.nextEventDate, time: "",
-    amount: b.invoiced, status: bookingJobStatus(b, today), href: `/bookings/${b.id}`, where: venueOf.get(b.id) ?? "",
+    amount: b.invoiced > 0 ? b.invoiced : (b.expectedAmount ?? 0), stage: b.status, categoryId: b.categoryId, status: bookingJobStatus(b, today), href: `/bookings/${b.id}`, where: venueOf.get(b.id) ?? "",
     category: b.categoryName ?? "", search: companyOf.get(b.id) ?? "",
     alerts: [
       ...(b.deliveryOverdue ? [{ id: "delivery" as const, label: "Delivery overdue", tone: "overdue" as const }]

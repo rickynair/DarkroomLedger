@@ -510,3 +510,7 @@ create index if not exists special_dates_client on special_dates(client_id);
 alter table bookings add column if not exists deposit_percent numeric(5,2);
 alter table bookings add column if not exists deposit_due date;
 alter table bookings add column if not exists balance_due date;
+
+-- v2.1 expected amount on an own job (the short Add job form's "How much"). Additive: one nullable column.
+-- Rollback (only if ever needed): alter table bookings drop column expected_amount;
+alter table bookings add column if not exists expected_amount numeric(12,2);
