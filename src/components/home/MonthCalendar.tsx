@@ -53,7 +53,7 @@ export function MonthCalendar({ ym, today, shoots }: { ym: string; today: string
                     <li key={`${s.kind}-${s.id}`} className="min-w-0">
                       <Link href={s.href} title={s.title} className="min-h-11 min-w-0 px-1 flex items-center gap-1 rounded-lg text-xs hover:bg-surface2">
                         <KindDot kind={s.kind} className="size-2" />
-                        <span className="truncate">{s.title}</span>
+                        <span className="line-clamp-2 min-w-0 leading-tight">{s.title}</span>
                         <span className="sr-only">, {kindName(s.kind)}</span>
                       </Link>
                     </li>
