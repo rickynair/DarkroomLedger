@@ -107,8 +107,11 @@ test("home: next shoot shows an upcoming job; quick actions; the old dashboard p
   await page.goto("/");
   await expect(page.getByTestId("home-next")).toContainText("Today");
   await expect(page.getByTestId("home-next-link")).toBeVisible();
-  await page.getByTestId("act-job").click();
-  await expect(page).toHaveURL(/\/jobs\/new$/);
+  // from md up the sidebar holds Add job; it asks Freelance or Own in a dialog
+  await expect(page.getByTestId("act-job")).toBeHidden();
+  await page.getByTestId("nav-add-job").click();
+  await expect(page.getByTestId("newjob-dialog")).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
   await page.goto("/");
   await page.getByTestId("new-invoice").click();
   await expect(page).toHaveURL(/\/invoices\/new$/);
@@ -144,23 +147,32 @@ test("yearly goal now lives in Money > Earnings", async ({ page }) => {
   await sql("update business_profile set yearly_target = null where id = 1");
 });
 
-test("Quick-add button opens the add menu on each section and is hidden on forms", async ({ page }) => {
-  for (const kind of ["freelance", "own"]) {
-    await page.goto(`/${kind}`);
+test("Quick-add: opens the Add job chooser on list screens; gone on Home, Freelance and Own jobs", async ({ page }) => {
+  for (const path of ["/", "/freelance", "/own"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 }), path).toBeVisible();
+    await expect(page.getByTestId("quick-add"), path).toHaveCount(0);
+  }
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const path of ["/money", "/clients", "/tasks"]) {
+    await page.goto(path);
     await page.getByTestId("quick-add-btn").click();
     await page.getByTestId("quick-jobs").click();
-    await expect(page).toHaveURL(new RegExp(`/jobs/new\\?kind=${kind}$`));
-    await expect(page.getByTestId("quick-add")).toHaveCount(0);
+    await expect(page.getByTestId("newjob-dialog"), path).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
   }
 });
 
-test("Add job: short form, Own and Freelance toggle, clash warning, More details", async ({ page }) => {
+test("Add job: chooser page, short forms in a sheet, clash warning, More details", async ({ page }) => {
   const d = kl(40);
   const t1 = uid("ClashA");
   await createGig(page, { name: t1, amount: "50", date: d });
   const gid = await gigId(page, t1);
   await page.goto("/jobs/new");
-  await expect(page.getByTestId("newjob-kind-own")).toHaveAttribute("aria-selected", "true");
+  for (const k of ["freelance", "own"]) await expect(page.getByTestId(`newjob-kind-${k}`)).toBeVisible();
+  await page.getByTestId("newjob-kind-own").click();
+  await expect(page).toHaveURL(/\/own\/new$/);
+  await expect(page.getByTestId("form-sheet")).toBeVisible();
   for (const t of ["booking-title", "booking-client", "booking-event-date-0", "booking-event-venue-0"]) await expect(page.getByTestId(t), t).toBeVisible();
   for (const t of ["booking-category", "booking-status", "booking-notes"]) await expect(page.getByTestId(t), t).toBeHidden();
   await expect(page.getByTestId("clash-warning")).toHaveCount(0);
@@ -180,6 +192,8 @@ test("Add job: short form, Own and Freelance toggle, clash warning, More details
   await expect(page.getByRole("heading", { level: 1 })).toContainText(title);
   // freelance side: Who, When, Where, How much visible; role, time, paid under More details
   await page.goto("/jobs/new?kind=freelance");
+  await expect(page).toHaveURL(/\/freelance\/new$/);
+  await expect(page.getByTestId("form-sheet")).toBeVisible();
   for (const t of ["gig-name", "gig-owner", "gig-date", "gig-location", "gig-amount"]) await expect(page.getByTestId(t), t).toBeVisible();
   for (const t of ["gig-role", "gig-time", "gig-paid"]) await expect(page.getByTestId(t), t).toBeHidden();
   await page.getByTestId("gig-more").click();

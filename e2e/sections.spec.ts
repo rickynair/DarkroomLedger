@@ -87,10 +87,10 @@ test.describe("old URLs", () => {
     await expectRedirect(r, `/freelance/${gig}?cal=updated`, `/gigs/${gig}/edit?cal=updated`);
     await expectRedirect(r, `/own/${booking}`, `/bookings/${booking}`);
     await expectRedirect(r, `/own/${booking}?cal=linked`, `/bookings/${booking}?cal=linked`);
-    await expectRedirect(r, "/freelance/new", "/jobs/new?kind=freelance");
-    await expectRedirect(r, "/own/new", "/jobs/new?kind=own");
-    await expectRedirect(r, "/own/new?client=5", "/jobs/new?kind=own&client=5");
-    await expectRedirect(r, "/freelance/new?kind=own&cal=c&ev=e", "/jobs/new?kind=freelance&cal=c&ev=e");
+    await expectRedirect(r, "/jobs/new?kind=freelance", "/freelance/new");
+    await expectRedirect(r, "/jobs/new?kind=own", "/own/new");
+    await expectRedirect(r, "/jobs/new?kind=own&client=5", "/own/new?client=5");
+    await expectRedirect(r, "/jobs/new?kind=freelance&cal=c&ev=e", "/freelance/new?cal=c&ev=e");
   });
 
   test("a non-numeric or unknown id is a 404", async ({ page }) => {
@@ -136,9 +136,9 @@ test.describe("last section cookie", () => {
 test("exactly one tab is lit on every route, in both the bottom bar and the sidebar", async ({ page }) => {
   test.setTimeout(180_000);
   const routes: [string, string][] = [
-    ["/", "Home"],
+    ["/", "Home"], ["/jobs/new", "Home"],
     ["/freelance", "Freelance"], ["/gigs/new", "Freelance"], [`/gigs/${gig}/edit`, "Freelance"], ["/gigs/fix", "Freelance"], ["/jobs/new?kind=freelance", "Freelance"],
-    ["/own", "Own jobs"], ["/bookings/new", "Own jobs"], [`/bookings/${booking}`, "Own jobs"], [`/bookings/${booking}/edit`, "Own jobs"], ["/bookings/board", "Own jobs"], ["/bookings/vendors", "Own jobs"], ["/jobs/new", "Own jobs"], ["/jobs/new?kind=own", "Own jobs"],
+    ["/own", "Own jobs"], ["/bookings/new", "Own jobs"], [`/bookings/${booking}`, "Own jobs"], [`/bookings/${booking}/edit`, "Own jobs"], ["/bookings/board", "Own jobs"], ["/bookings/vendors", "Own jobs"], ["/jobs/new?kind=own", "Own jobs"],
     ["/money", "Money"], ["/money?tab=invoices", "Money"], ["/money?tab=quotes", "Money"], ["/invoices/new", "Money"], ["/quotes/new", "Money"], ["/earnings/expenses", "Money"],
     ["/more", "More"], ["/clients", "More"], ["/clients/new", "More"], ["/catalog", "More"], ["/catalog/terms", "More"], ["/settings", "More"], ["/settings/activity", "More"], ["/tasks", "More"], ["/reminders", "More"], ["/calendar", "More"],
   ];
@@ -165,7 +165,7 @@ test("sidebar: Add job follows the section and the business name is shown", asyn
   const [before] = await sql<{ name: string }>("select name from business_profile where id = 1");
   await sql("update business_profile set name = 'ImageGNation Test' where id = 1");
   try {
-    for (const [path, href] of [["/freelance", "/jobs/new?kind=freelance"], ["/own", "/jobs/new?kind=own"], ["/", "/jobs/new"], ["/money", "/jobs/new"]]) {
+    for (const [path, href] of [["/freelance", "/freelance/new"], ["/own", "/own/new"], ["/", "/jobs/new"], ["/money", "/jobs/new"]]) {
       await page.goto(path);
       await expect(page.getByTestId("nav-add-job"), path).toHaveAttribute("href", href);
     }
@@ -185,7 +185,7 @@ test("each section lists only its own kind; New job opens that section's form", 
   await expect(page.locator('[data-testid^="booking-card-"]')).toHaveCount(0);
   await expect(page.getByTestId("job-list").locator(":scope > li")).toHaveCount(1);
   await page.getByTestId("job-new").click();
-  await expect(page).toHaveURL(/\/jobs\/new\?kind=freelance$/);
+  await expect(page).toHaveURL(/\/freelance\/new$/);
   await expect(page.getByTestId("gig-name")).toBeVisible();
 
   await page.goto(`/own?q=${encodeURIComponent(TAG)}`);
@@ -195,7 +195,7 @@ test("each section lists only its own kind; New job opens that section's form", 
   await expect(page.getByTestId("job-list").locator(":scope > li")).toHaveCount(1);
   await expect(page.getByTestId("gigs-unpaid-total")).toHaveCount(0);
   await page.getByTestId("job-new").click();
-  await expect(page).toHaveURL(/\/jobs\/new\?kind=own$/);
+  await expect(page).toHaveURL(/\/own\/new$/);
   await expect(page.getByTestId("booking-title")).toBeVisible();
 });
 
@@ -215,7 +215,7 @@ test.describe("N opens New job", () => {
     for (const [path, kind] of [["/freelance", "freelance"], ["/own", "own"], [`/bookings/${booking}`, "own"], ["/bookings/board", "own"]]) {
       await ready(page, path);
       await page.keyboard.press("n");
-      await expect(page, path).toHaveURL(new RegExp(`/jobs/new\\?kind=${kind}$`));
+      await expect(page, path).toHaveURL(new RegExp(`/${kind}/new$`));
     }
   });
 
@@ -247,7 +247,7 @@ test.describe("N opens New job", () => {
     await stays(page, "n", "dialog open");
     await page.getByTestId("assistant-close").click();
     await page.keyboard.press("n");
-    await expect(page).toHaveURL(/\/jobs\/new\?kind=freelance$/);
+    await expect(page).toHaveURL(/\/freelance\/new$/);
   });
 });
 
@@ -276,7 +276,7 @@ test("Home: one 'more to invoice' row per section, each opening that section fil
   for (const [kind, card, ids] of [["freelance", "gig-card", gigs], ["own", "booking-card", own]] as const) {
     await page.goto("/");
     await page.getByTestId(`need-todo-more-${kind}`).click(); // one tap
-    await expect(page).toHaveURL(new RegExp(`/${kind}\\?status=To(\\+|%20)invoice$`));
+    await expect(page).toHaveURL(new RegExp(`/${kind}\\?tab=${kind === "own" ? "progress" : "waiting"}$`));
     for (const id of ids) await expect(page.getByTestId(`${card}-${id}`)).toBeVisible();
   }
   await cleanup();
@@ -307,7 +307,7 @@ for (const [kind, table, title] of SECTIONS) {
       await expect(page.getByTestId("jobs-empty")).toContainText("No jobs yet.");
       await expect(page.getByTestId("jobs-clear")).toHaveCount(0);
       await page.getByTestId("jobs-empty").getByRole("link", { name: "Add your first job" }).click();
-      await expect(page).toHaveURL(new RegExp(`/jobs/new\\?kind=${kind}$`));
+      await expect(page).toHaveURL(new RegExp(`/${kind}/new$`));
     });
   });
 
