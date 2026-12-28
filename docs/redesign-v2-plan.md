@@ -1,0 +1,180 @@
+# Darkroom Ledger redesign v2: Freelance and Own Jobs
+
+Status: **draft, waiting for the owner's approval.** Nothing here is built yet.
+Start a build session with: "Build Step N from docs/redesign-v2-plan.md".
+
+Builds on what is live now (main `8039924`): Home "needs you" list, one Jobs list, Money, More, Add job with clash warning, WhatsApp send/chase, paste-from-WhatsApp, year-end pack.
+
+## What the owner asked for
+
+1. Simple, fewer taps.
+2. Home shows this month's shoot count, Freelance + Own, as a graphic.
+3. Separate Freelance and Own Jobs sections.
+4. Freelance: one button → date, location, who hired me, payment → saved and synced to Google Calendar. Later, one tap each for Done, Photos given, Paid.
+5. Freelance: create an invoice for a freelance shoot.
+6. Own Jobs: easier navigation, creating and editing.
+7. Use an anti-slop skill. 8. Use UI/UX Pro Max. 9. Keep token use low.
+
+## Ground rules
+
+- Build on the working branch, test on the **demo**. A push to `main` deploys **prod** (and demo), so `main` only after the owner approves.
+- Before any prod change: Neon backup branch `backup-before-redesign-v2`. Never delete Neon branches. Never change the prod password.
+- Migrations add, never rewrite rows the owner entered.
+- Old URLs keep working (`/jobs`, `/jobs/new`, `/gigs/*`, `/bookings/*`, Google Calendar event links).
+- Nothing is deleted from the product; rarely used tools stay under More.
+
+## New navigation (5 tabs)
+
+```
+[ Home ] [ Freelance ] [ Own jobs ] [ Money ] [ More ]
+```
+- Clients moves under More (it's reachable from every job form anyway: pick or add a client inline).
+- Quotes live inside Own jobs (a quote belongs to a job). Money keeps income, owed, charts, year-end pack.
+- `/jobs?kind=freelance` → `/freelance`, `/jobs?kind=own` → `/own`, `/jobs` → `/own` if the last section used was Own, else `/freelance`.
+
+## Home: this month at a glance
+
+```
+┌──────────────────────────────────┐
+│ ‹  December 2026  ›              │
+│        ╭───────╮                 │
+│      ╭─┤  9    ├─╮   ● Freelance 5│
+│      │ │ shoots│ │   ● Own       4│
+│      ╰─┴───────┴─╯               │
+│  M  T  W  T  F  S  S             │
+│  .  .  ●  .  .  ●● ●   ← dots on │
+│  ●  .  .  .  .  ●  .     shoot   │
+│  ...                     days    │
+├──────────────────────────────────┤
+│ Next: Sat 13 Mar · Sai Foto · PM │
+│ Needs you (3)                  › │
+└──────────────────────────────────┘
+          [ + Add job ]
+```
+- Ring chart: total in the middle; two segments, with numbers beside each so colour isn't the only signal.
+- Month strip: one dot per shoot, two dot shapes (filled = Freelance, ring = Own) so it works in colour-blind and dark mode. Tap a day → that day's jobs.
+- ‹ › to change month, one tap.
+- "Needs you" collapses to one row with a count; tap opens the list (kept from today's Home).
+- "+ Add job" asks one question: Freelance or Own? Then opens that section's form.
+- Built with SVG, no chart library (small bundle, no layout shift). Design can be changed later.
+
+## Freelance section
+
+```
+┌──────────────────────────────────┐
+│ Freelance            [ + New ]   │
+│ To collect RM 3,200 · Dec RM 1,900│
+│ (Upcoming) (Waiting) (Completed) │
+├──────────────────────────────────┤
+│ Sat 13 Mar · PM                  │
+│ Sai Foto · Loon Sing Hall, Nilai │
+│ RM 700                           │
+│ [✓ Done] [◻ Photos] [◻ Paid] [Invoice]│
+└──────────────────────────────────┘
+```
+**New job (one button, four fields):**
+1. Date (+ optional AM/PM or start time)
+2. Location
+3. Who hired me (type to search past agencies like Sai Foto; new name creates the client)
+4. Payment agreed (RM)
+
+Save → job created → synced to Google Calendar in the Freelance colour (Banana) automatically → toast "Saved and added to your calendar". Role, notes, end time stay under "More details", collapsed. Paste-from-WhatsApp stays as a link in the form.
+
+**After the shoot (one tap each, on the card, no edit page):**
+- **Done**: marks the shoot as done.
+- **Photos given**: sets photos handover to Complete.
+- **Paid**: marks paid with today's date (tap the date to change it).
+- Each tap is instant, with an undo toast for 5 seconds.
+- Tabs: **Upcoming** (not done), **Waiting** (done but photos or payment outstanding), **Completed** (all three).
+
+**Invoice:** "Invoice" on the card → invoice pre-filled from the job (agency, date, venue, amount) → one tap to create → Send via WhatsApp. If an agency has several unpaid jobs: "Invoice all 3 for Sai Foto" (uses the existing bulk invoicing).
+
+**Data change (migration-author):** `freelance_gigs.done boolean not null default false`, `done_at date`. Additive; existing rows untouched. A past job with photos Complete and paid counts as Completed even if `done` is false, so nothing old needs editing.
+
+## Own jobs section
+
+```
+┌──────────────────────────────────┐
+│ Own jobs             [ + New ]   │
+│ (Upcoming) (In progress) (Done)  │
+│ 🔍 Search client or venue  [Dec ▾]│
+├──────────────────────────────────┤
+│ Sun 9 May · Wedding              │
+│ Priya & Arun · Semenyih          │
+│ RM 4,500 · RM 2,250 due          │
+│ [ Send invoice → ]  ← next step  │
+└──────────────────────────────────┘
+```
+**List:** three tabs by stage instead of six status filters: **Upcoming** (enquiry, confirmed), **In progress** (shot, editing, awaiting delivery or payment), **Done** (delivered and paid). One next-step button per card (kept from today). Search + month picker; category filter under a "Filter" button.
+
+**New job (a short sheet, 4 fields):**
+1. Client (search, or "New client": name + phone only)
+2. Date and time
+3. Venue
+4. Package (from Services, fills the price) or a custom amount
+
+Optional "Add a deposit" toggle (off by default). Save → synced to Google Calendar in the Own colour → lands on the job page.
+
+**Job page (one scroll, edit one section at a time):**
+```
+ Priya & Arun · Wedding            [⋯]
+ ── When & where ───────────── Edit
+ Sun 9 May · 08:30 · Semenyih
+ ── Money ──────────────────── Edit
+ RM 4,500 · Deposit RM 2,250 paid ✓
+ Balance RM 2,250 due 1 May  [Send invoice]
+ ── Delivery ───────────────── Edit
+ [◻ Photos delivered]  Gallery link …
+ ── Notes ──────────────────── Edit
+```
+- "Edit" opens only that section inline; Save/Cancel right there. No more full-page form for a small change.
+- Quote, invoices and receipts for the job sit in the Money section of the page.
+- The ⋯ menu holds rare actions: duplicate, cancel job, delete.
+
+## Design rules (UI/UX Pro Max + anti-slop)
+
+**UI/UX Pro Max** (`ui-ux-pro-max:ui-ux-pro-max`) is loaded by `web-developer` before UI work. Step 0 saves the design system to `design-system/darkroom-ledger/MASTER.md`: page patterns, theme tokens (existing themes, no raw hex), type scale (16px base), spacing scale, motion level (subtle, respects reduced motion), dials: variance 3, motion 2, density 4.
+Non-negotiables: 44px tap targets, visible labels, errors next to fields, contrast 4.5:1, bottom nav ≤ 5, no colour-only meaning, empty/loading/error states on every new screen.
+
+**Anti-slop:** no AI-slop skill is installed in this project yet. Recommended: the **VectorLab UI/UX Skills** plugin (its `anti-slop` skill). Once installed, `web-developer` loads it and `release-reviewer` checks against it. Until then, this checklist applies:
+- No decorative gradients, glows, glassmorphism or blob backgrounds.
+- No emoji as icons (wireframe emoji above are placeholders; real UI uses the SVG icon set).
+- Copy is plain and specific: "Saved and added to your calendar", not "Your job has been successfully created!". No "Welcome back", no filler headings, no exclamation marks.
+- No generic stock layouts (centred hero + three feature cards); every element must carry real data or an action.
+- One primary button per screen; consistent radii, spacing and type from MASTER.md.
+- Real sample data in demo screens (fictional names, MYR amounts), never lorem ipsum.
+
+## Build steps and agents
+
+Main session (orchestrator, Opus) plans, talks to the owner, merges, deploys to demo, and is the only one allowed to touch prod, Neon, Vercel or Google.
+
+| Step | Work | Agent | Model |
+|---|---|---|---|
+| 0 | Design system MASTER.md | orchestrator | Opus |
+| 1 | `done` / `done_at` migration + demo data | migration-author | Opus |
+| 2 | Nav (5 tabs), routes `/freelance`, `/own`, redirects | web-developer | Sonnet |
+| 3 | Home: ring chart, month strip, Add job chooser | web-developer | Sonnet |
+| 4 | Freelance list, 4-field form, Done/Photos/Paid toggles, invoice | web-developer | Sonnet |
+| 5 | Own jobs list, 4-field sheet, sectioned job page | web-developer | Sonnet |
+| 6 | Specs for steps 2–5, phone screenshots | qa | Sonnet |
+| 7 | Repeat full-suite runs after fixes | test-runner | Haiku |
+| 8 | Review: bugs, data loss, redirects, anti-slop, UI/UX Pro Max | release-reviewer | Opus |
+| 9 | Demo deploy, owner tests | orchestrator | — |
+| 10 | After approval: backup branch → migration → merge to main (prod) | orchestrator | — |
+
+Steps 3, 4 and 5 can run in parallel worktrees after step 2 (they touch different folders); `qa` follows each one. `ledger-builder` and `test-updater` are kept as spares but not used: `web-developer` and `qa` replace them.
+
+## Token rules
+
+- One fresh session per build step group (0–2, 3–5, 6–9), started from this file.
+- Agents read only the files for their slice and return reports under 300 words, never logs or file dumps.
+- `qa` runs only the specs it touched; the full suite (~400 tests) runs once per step group via `test-runner` on Haiku.
+- Screenshots at scale 1 for checks; scale 2 only for images sent to the owner.
+- Reuse existing code: `GigInvoiceBlock`, `NextStepButton`, `ClashWarning`, `PasteBox`, bulk invoicing, Google sync. No new dependencies.
+- No AI calls inside the app (no running cost).
+
+## Open questions for the owner
+
+1. Clients under More: OK, or keep Clients as a tab and put Money under More?
+2. Should **Done** be required before Photos/Paid, or can they be tapped in any order? (Plan: any order.)
+3. Install the VectorLab anti-slop plugin, or skip and use the checklist above?
