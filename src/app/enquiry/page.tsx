@@ -13,8 +13,8 @@ export default async function EnquiryPage() {
   ]);
   return (
     <div className="flex-1 flex items-start justify-center px-4 py-10">
-      <div className="w-full max-w-md grid gap-4">
-        <div className="flex flex-col items-center gap-2">
+      <div className="w-full max-w-md grid gap-6">
+        <div className="parallax-head flex flex-col items-center gap-2" style={{ "--parallax": "20px" } as React.CSSProperties}>
           <Logo size={48} />
           <h1 className="text-xl font-bold">{biz[0]?.name || "Photography enquiry"}</h1>
           <p className="text-sm text-muted text-center">Tell us about your event and we&apos;ll get back to you.</p>

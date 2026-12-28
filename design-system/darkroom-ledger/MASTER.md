@@ -3,7 +3,7 @@
 Source of truth for every redesign v2 screen. A file in `pages/<page>.md` beats this one for that page.
 Product: a private work tool for one photographer in Malaysia, used one-handed on a phone at shoots and on a desktop browser for paperwork. Amounts in MYR.
 
-**Dials (1–10):** variance 3 (plain, aligned, predictable) · motion 2 (feedback only) · density 4 (scan a list quickly, still easy to tap).
+**Dials (1–10):** variance 3 (plain, aligned, predictable) · motion 5 (pages, folds and feedback move; nothing loops) · density 4 (scan a list quickly, still easy to tap).
 
 Values below come from `src/app/globals.css`. The recommendations around them are general design guidance, not measured research on this app's owner.
 
@@ -108,10 +108,28 @@ Segmented tabs: `bg-surface2` track, active segment filled, count beside each la
 
 ## 8. Motion
 
-- 150ms ease-out for colour and press, 200ms for a sheet or slide-over. Nothing longer.
-- Animate `opacity` and `transform` only. Never width, height or position.
-- Under `prefers-reduced-motion: reduce`, sheets appear at once.
-- No entrance animation on page load, no looping animation except a skeleton pulse.
+Asked for by the owner (29 Dec 2026). All of it lives in `src/app/motion.css` and `src/app/(app)/template.tsx`, and hangs off shared classes, so a new screen gets it without doing anything.
+
+| What | How | Timing |
+|---|---|---|
+| Page change (new pathname) | React View Transition on the content only: old fades out, new fades in rising 8px. Header, sidebar and bottom bar stay live and still | out 90ms, in 200ms |
+| Tab, filter or saved change (same pathname) | Instant. Sheet routes (`/new`) use the sheet's own slide | none |
+| Scroll reveal | `.card`s that start below the fold rise 16px and fade in (`animation-timeline: view()`) | over the first 96px of entry |
+| Parallax | `.parallax-head` on a page header (Home, client page, enquiry) | `--parallax` 12px by default, 24px at most |
+| Selected tab | `.seg` or `role="tablist"` with equal-width items: the pill slides | 200ms |
+| Press | `.btn` scales to 0.97 | 100ms |
+| Toggle switched on | the tick in an `aria-pressed` button draws, only when just pressed | 300ms |
+| Home ring | draws round when Home opens | 300ms |
+| Toast | rises in, fades out | 200ms / 150ms |
+| Fold (`details`), chevron | height eases where `::details-content` is supported | 200ms |
+| Sheet, assistant panel | slides in; backdrop fades | 200ms |
+
+Rules:
+- Animate `transform`, `opacity` and `stroke-dashoffset` only. The one exception is a fold's height through `::details-content`.
+- Under `prefers-reduced-motion: reduce` nothing moves or fades.
+- Anything on screen at load is fully visible in the first frame. Printing shows everything.
+- No library, no scroll listeners, no lasting `will-change`, no looping except the skeleton pulse.
+- Heavy panels load on first open (`next/dynamic`), so motion costs no load time.
 
 ## 9. Forms
 

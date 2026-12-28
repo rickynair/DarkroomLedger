@@ -1,0 +1,97 @@
+/* All motion (design-system MASTER.md section 8). Only transform, opacity and stroke-dashoffset move, plus the
+   height of a <details>. Everything sits under prefers-reduced-motion: no-preference. */
+
+/* ---- Page transitions (template.tsx). Only the content is captured: the root and the bars stay live, so they
+   can't move and still take clicks. The overlay is clipped to the space between them, so content never covers them.
+   (The captured content itself can't be clicked until its 200ms are over: that is how the browser API works.) */
+:root { view-transition-name: none; }
+::view-transition { pointer-events: none; clip-path: inset(3.5rem 0 calc(4.9rem + env(safe-area-inset-bottom)) 0); }
+@media (min-width: 768px) { ::view-transition { clip-path: inset(3.5rem 0 0 13rem); } }
+@media (min-width: 1280px) { ::view-transition { clip-path: inset(3.5rem 0 0 14rem); } }
+::view-transition-group(.page) { animation: none; }
+::view-transition-old(.page) { animation: page-out 90ms ease-in both; mix-blend-mode: normal; }
+::view-transition-new(.page) { animation: page-in 200ms cubic-bezier(.16, 1, .3, 1) both; mix-blend-mode: normal; }
+@keyframes page-out { to { opacity: 0; } }
+@keyframes page-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  ::view-transition-old(*) { display: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* ---- Sheets and dialogs */
+  .sheet[open] { animation: sheet-in .2s ease-out; }
+  dialog[open]::backdrop { animation: fade-in .2s ease-out; }
+  .panel-in { animation: panel-in .2s ease-out; }
+  @keyframes sheet-in { from { transform: translateX(2rem); opacity: 0; } }
+  @keyframes panel-in { from { transform: translateY(2rem); opacity: 0; } }
+  @keyframes fade-in { from { opacity: 0; } }
+
+  /* ---- Press */
+  .btn { transition: background-color .15s, transform .1s ease-out; }
+  .btn:active:not(:disabled) { transform: scale(.97); }
+
+  /* ---- A tick draws itself, only on the toggle that was just pressed (data-just, set by template.tsx) */
+  [data-just][aria-pressed="true"] svg path { stroke-dasharray: 60; animation: draw-tick .3s ease-out; }
+  @keyframes draw-tick { from { stroke-dashoffset: 60; } }
+
+  /* ---- The Home ring draws once when it appears */
+  .ring-draw { animation: draw-ring .3s ease-out backwards; }
+  @keyframes draw-ring { from { stroke-dashoffset: var(--ring-length); } }
+
+  /* ---- Toast */
+  .toast { animation: toast-in .2s ease-out; }
+  .toast[data-leaving] { animation: toast-out .15s ease-in forwards; }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(.75rem); } }
+  @keyframes toast-out { to { opacity: 0; transform: translateY(.5rem); } }
+
+  /* ---- Chevrons */
+  summary:not(.list-none)::after { transition: transform .2s ease-out; }
+}
+
+/* ---- Folds ease open */
+@media (prefers-reduced-motion: no-preference) {
+  @supports selector(::details-content) and (interpolate-size: allow-keywords) {
+    :root { interpolate-size: allow-keywords; }
+    details::details-content { height: 0; overflow: clip; overflow-clip-margin: 8px; transition: height .2s ease-out, content-visibility .2s allow-discrete; }
+    details[open]::details-content { height: auto; }
+    /* "Needs you" is opened by script as the page loads on wide screens: no easing there. */
+    @media (min-width: 1280px) { details.group::details-content { transition: none; } }
+  }
+}
+
+/* ---- Sliding pill behind the selected tab (equal-width segments, 4px padding and gap) */
+@supports selector(:has(*)) {
+  .seg, [role="tablist"] { position: relative; isolation: isolate; --n: 2; --i: 0; }
+  :is(.seg, [role="tablist"]):has(> :nth-child(3):last-child) { --n: 3; }
+  :is(.seg, [role="tablist"]):has(> :nth-child(4):last-child) { --n: 4; }
+  :is(.seg, [role="tablist"]):has(> :nth-child(5):last-child) { --n: 5; }
+  :is(.seg, [role="tablist"]):has(> :nth-child(2):is([aria-current="page"], [aria-selected="true"])) { --i: 1; }
+  :is(.seg, [role="tablist"]):has(> :nth-child(3):is([aria-current="page"], [aria-selected="true"])) { --i: 2; }
+  :is(.seg, [role="tablist"]):has(> :nth-child(4):is([aria-current="page"], [aria-selected="true"])) { --i: 3; }
+  :is(.seg, [role="tablist"]):has(> :nth-child(5):is([aria-current="page"], [aria-selected="true"])) { --i: 4; }
+  :is(.seg, [role="tablist"]):has(> :is([aria-current="page"], [aria-selected="true"]))::before {
+    content: ""; position: absolute; z-index: -1; top: 4px; bottom: 4px; left: 4px;
+    width: calc((100% - 8px - (var(--n) - 1) * 4px) / var(--n));
+    transform: translateX(calc(var(--i) * (100% + 4px)));
+    border-radius: .5rem; background: var(--accent-solid);
+  }
+  :is(.seg, [role="tablist"]) > :is([aria-current="page"], [aria-selected="true"]) { background: transparent; }
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.seg, [role="tablist"])::before { transition: transform .2s ease-out; }
+  }
+}
+
+/* ---- Scroll reveal and parallax. template.tsx marks only cards that start below the fold, so nothing on screen
+   at load is ever dimmed. "backwards" fill: once in, a card keeps no transform (no containing block). */
+@media screen and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    [data-reveal] { animation: reveal linear backwards; animation-timeline: view(); animation-range: entry 0% entry min(96px, 100%); }
+    [data-reveal]:focus-within { animation: none; }
+    @keyframes reveal { from { opacity: 0; transform: translateY(16px); } }
+
+    /* Put on a page header: it drifts down a little slower than the page. --parallax sets the travel (24px at most). */
+    .parallax-head { animation: parallax linear both; animation-timeline: scroll(root); animation-range: 0px 240px; }
+    @keyframes parallax { to { transform: translateY(var(--parallax, 12px)); } }
+  }
+}

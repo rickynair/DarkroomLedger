@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./motion.css";
 
 /* Themes: each block swaps the same token set. The chosen theme is stored on the account
    and applied via <html data-theme> before first paint (see src/lib/themes.ts). */
@@ -361,10 +362,6 @@ input[type="date"]::-webkit-calendar-picker-indicator, input[type="time"]::-webk
 main { overflow-wrap: anywhere; }
 
 .sheet::backdrop { background: rgb(0 0 0 / .5); }
-@media (prefers-reduced-motion: no-preference) {
-  .sheet[open] { animation: sheet-in .2s ease-out; }
-  @keyframes sheet-in { from { transform: translateX(2rem); opacity: 0; } }
-}
 
 /* Anything that opens shows a chevron (summaries that draw their own use .list-none) */
 summary:not(.list-none) { gap: .5rem; }

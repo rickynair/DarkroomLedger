@@ -13,19 +13,27 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [t, setT] = useState<ToastState | null>(null);
   const [held, setHeld] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [leaving, setLeaving] = useState<number | null>(null);
   const seq = useRef(0);
   const show = useCallback((x: ToastInput) => { setHeld(false); setT({ ...x, key: ++seq.current }); }, []);
 
   useEffect(() => {
     if (!t || held || busy) return;
-    const id = setTimeout(() => setT(null), 5000);
+    const id = setTimeout(() => setLeaving(t.key), 5000);
     return () => clearTimeout(id);
   }, [t, held, busy]);
+
+  // Removed once the exit has played (150ms). A newer toast has another key, so it is left alone.
+  useEffect(() => {
+    if (leaving === null) return;
+    const id = setTimeout(() => setT((n) => (n?.key === leaving ? null : n)), 150);
+    return () => clearTimeout(id);
+  }, [leaving]);
 
   const undo = async () => {
     const cur = t!;
     setBusy(true);
-    try { await cur.undo!(); setT((n) => (n?.key === cur.key ? null : n)); }
+    try { await cur.undo!(); setLeaving(cur.key); }
     catch { show({ message: "Couldn't undo that. Check your connection and try again.", tone: "bad" }); }
     finally { setBusy(false); }
   };
@@ -35,8 +43,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div role="status" className="fixed inset-x-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-6 z-40 flex justify-center pointer-events-none">
         {t && (
-          <div data-testid="toast" onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}
-            className="pointer-events-auto max-w-md flex items-center gap-3 rounded-[.6rem] border border-line bg-surface shadow-lg pl-4 pr-2 min-h-12">
+          <div key={t.key} data-testid="toast" data-leaving={leaving === t.key ? "" : undefined} onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}
+            className="toast pointer-events-auto max-w-md flex items-center gap-3 rounded-[.6rem] border border-line bg-surface shadow-lg pl-4 pr-2 min-h-12">
             <span className={`py-2 text-sm ${t.tone === "bad" ? "text-badtext" : ""}`}>{t.message}</span>
             {t.undo && <button type="button" onClick={undo} disabled={busy} data-testid="toast-undo" className="min-h-11 px-3 text-sm font-semibold text-amber rounded-lg hover:bg-surface2">{busy ? "Undoing…" : "Undo"}</button>}
           </div>

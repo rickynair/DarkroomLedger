@@ -19,7 +19,11 @@ export function ShootRing({ freelance, own }: { freelance: number; own: number }
     <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3" data-testid="home-ring">
       <svg width="128" height="128" viewBox="0 0 128 128" role="img" aria-label={`${total} ${noun}`} className="shrink-0">
         {total === 0 && <circle cx="64" cy="64" r={R} fill="none" stroke="var(--border)" strokeWidth="14" />}
-        <g transform="rotate(-90 64 64)">
+        {/* The mask sweeps round once, so both arcs draw as one line. */}
+        <mask id="ring-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128">
+          <circle className="ring-draw" style={{ "--ring-length": C } as React.CSSProperties} cx="64" cy="64" r={R} fill="none" stroke="white" strokeWidth="16" strokeDasharray={C} />
+        </mask>
+        <g transform="rotate(-90 64 64)" mask={total ? "url(#ring-mask)" : undefined}>
           {arcs.map((a) => <circle key={a.color} cx="64" cy="64" r={R} fill="none" stroke={a.color} strokeWidth="14" strokeDasharray={`${a.dash} ${C - a.dash}`} strokeDashoffset={a.offset} />)}
         </g>
         <text x="64" y="64" textAnchor="middle" fontSize="30" fontWeight="700" fill="var(--fg)" data-testid="home-ring-total">{total}</text>
