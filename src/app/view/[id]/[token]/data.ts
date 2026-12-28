@@ -2,6 +2,7 @@ import { getDocument } from "@/lib/documents";
 import { queryOne } from "@/lib/db";
 import { todayKL } from "@/lib/dates";
 import { paymentReference } from "@/lib/duitnow";
+import { quoteVersion } from "@/lib/quoteAccept";
 import { verifyShareToken, sharePdfPath } from "@/lib/share";
 import { getBusiness } from "@/pdf/load";
 
@@ -33,7 +34,7 @@ export async function clientView(id: string, token: string) {
   if (docId == null) return null;
   const d = await getDocument(docId);
   if (!d || d.storedStatus === "draft" || d.storedStatus === "void") return null;
-  const [biz, gallery] = await Promise.all([getBusiness(), galleryLink(d.bookingId)]);
+  const [biz, gallery, version] = await Promise.all([getBusiness(), galleryLink(d.bookingId), d.docType === "quote" ? quoteVersion(docId) : ""]);
   const isInvoice = d.docType === "invoice";
   const expired = !isInvoice && d.storedStatus === "sent" && quoteExpired(d.dueDate);
   const owes = isInvoice && d.balance > 0;
@@ -44,7 +45,7 @@ export async function clientView(id: string, token: string) {
     number: d.number,
     clientName: d.clientName,
     issueDate: d.issueDate,
-    dueDate: next?.dueDate ?? d.shownDue,
+    dueDate: next && next.outstanding < d.balance ? next.dueDate : next?.dueDate ?? d.shownDue,
     events: d.events.map((e) => ({ label: e.label, date: e.eventDate, venue: e.venue })),
     items: d.items.map((i) => ({ description: i.description, qty: i.qty, amount: i.qty * i.rate, rate: i.rate, inclusions: i.inclusions })),
     subtotal: d.totals.subtotal,
@@ -70,6 +71,8 @@ export async function clientView(id: string, token: string) {
           next: next ? { label: next.label, amount: next.outstanding, dueDate: next.dueDate } : null,
         }
       : null,
+    /** Goes back with "accept", so only the quote the client is looking at can be accepted. */
+    version,
     canAccept: !isInvoice && d.storedStatus === "sent" && !expired,
     expired,
     accepted: !isInvoice && (d.storedStatus === "accepted" || d.storedStatus === "converted"),

@@ -129,10 +129,20 @@ export function overdueMessage(a: Base & { outstanding: number; dueDate: string;
   );
 }
 
+type StageLeft = { label: string; outstanding: number; dueDate: string | null };
+/** The payment to lead with when more than one is still to come; null when the rest is due in one go. */
+export const nextPayment = <T extends StageLeft>(stages: T[], balance: number): T | null => {
+  const s = stages.find((x) => x.outstanding > 0);
+  return s && s.outstanding < balance ? s : null;
+};
+
 /** First message when sending an invoice: what it is for, the amount, the due date, a link to the PDF and how to pay. */
-export function sendInvoiceMessage(a: Base & { total: number; dueDate: string | null; link?: string | null }): string {
+export function sendInvoiceMessage(a: Base & { total: number; dueDate: string | null; link?: string | null; stages?: StageLeft[] }): string {
+  // Several payments to come: name the next one, so nobody reads the full total as due on the deposit's date.
+  const next = nextPayment(a.stages ?? [], a.total);
   return compose(
-    `Hi ${firstName(a.clientName)}, here is invoice ${a.number} for ${rm(a.total)}${a.dueDate ? `, due ${msgDate(a.dueDate)}` : ""}.`,
+    `Hi ${firstName(a.clientName)}, here is invoice ${a.number} for ${rm(a.total)}${!next && a.dueDate ? `, due ${msgDate(a.dueDate)}` : ""}.`,
+    next ? `The next payment is ${rm(next.outstanding)} (${next.label.trim().toLowerCase()})${next.dueDate ? `, due ${msgDate(next.dueDate)}` : ""}.` : "",
     a.link ? `You can view it here: ${a.link}` : "",
     payBlock(a.biz, a.number),
     signOff(a.biz),

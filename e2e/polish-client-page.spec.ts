@@ -114,7 +114,7 @@ test("the accept action re-reads the quote: withdrawn since the page loaded", as
 test("accepting is rate limited", async ({ browser }) => {
   const id = await makeDoc({ type: "quote" });
   const ip = "203.0.113.77";
-  await sql("insert into login_attempts (key, count, window_start, locked_until) values ($1, 5, now(), now() + interval '15 minutes')", [`accept:${ip}`]);
+  await sql("insert into login_attempts (key, count, window_start, locked_until) values ($1, 5, now(), now() + interval '15 minutes')", [`accept:${id}:${ip}`]);
   const { ctx, page } = await visitor(browser, ip);
   await page.goto(sharePath(id), { waitUntil: "networkidle" });
   await page.getByTestId("view-accept").click();
@@ -138,5 +138,23 @@ test("gallery link only for a delivered job with a web address", async ({ browse
   expect(await (await ctx.request.get(sharePath(notYet))).text()).not.toContain(url);
   await page.goto(sharePath(ok));
   await expect(page.getByTestId("view-gallery")).toHaveAttribute("href", url);
+  await ctx.close();
+});
+
+test("a quote edited after the client opened it is not accepted until they have seen the new price", async ({ browser }) => {
+  const id = await makeDoc({ type: "quote" });
+  const { ctx, page } = await visitor(browser);
+  await page.goto(sharePath(id), { waitUntil: "networkidle" });
+  const before = await page.getByTestId("view-amount").textContent();
+  await sql("update document_items set rate = rate + 500 where document_id = $1", [id]);
+  await page.getByTestId("view-accept").click();
+  await page.getByTestId("view-accept-yes").click();
+  await expect(page.getByTestId("view-accept-error")).toContainText("updated since you opened it");
+  expect(await status(id)).toBe("sent");
+  await expect(page.getByTestId("view-amount")).not.toHaveText(before!);
+  await page.getByTestId("view-accept").click();
+  await page.getByTestId("view-accept-yes").click();
+  await expect(page.getByTestId("view-accepted")).toBeVisible();
+  expect(await status(id)).toBe("accepted");
   await ctx.close();
 });

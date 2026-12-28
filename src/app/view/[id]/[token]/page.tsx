@@ -78,7 +78,7 @@ export default async function ClientViewPage({ params }: { params: Promise<{ id:
       {v.accepted && <p className="card font-semibold text-ok" role="status" data-testid="view-accepted">Quotation accepted. Thank you, we will be in touch.</p>}
       {v.expired && <p className="card text-sm" data-testid="view-expired">This quotation was valid until {fmtDate(v.dueDate)}. Message us for an updated one.</p>}
       {v.declined && <p className="card text-sm">This quotation is closed. Message us if you would like to go ahead.</p>}
-      {v.canAccept && <AcceptQuote id={id} token={token} number={v.number} total={rm(v.total)} hasTerms={!!v.terms} />}
+      {v.canAccept && <AcceptQuote id={id} token={token} version={v.version} number={v.number} total={rm(v.total)} hasTerms={!!v.terms} />}
 
       {v.gallery && (
         <a href={v.gallery} target="_blank" rel="noopener noreferrer" className="btn w-full" data-testid="view-gallery">Open your photo gallery</a>

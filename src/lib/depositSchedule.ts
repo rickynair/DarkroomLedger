@@ -35,19 +35,18 @@ const DEPOSIT_PCT = [
   /()((?:deposit|booking fee)(?:\s+(?:of|is)|\s*[:=])?\s*)(\d{1,3}(?:\.\d+)?)(?=\s*%)/gi,
 ];
 
-/** The first deposit percentage written in the terms that differs from `percent`, or null. */
+/** The deposit percentage in the terms when it disagrees with `percent`, or null. Terms that also state the right one
+ *  (say, one rate for weddings and one for corporate) are left alone. */
 export function termsDepositMismatch(terms: string, percent: number): number | null {
-  for (const [i, re] of DEPOSIT_PCT.entries())
-    for (const m of terms.matchAll(re)) {
-      const n = Number(i === 0 ? m[1] : m[3]);
-      if (n !== percent) return n;
-    }
-  return null;
+  const found = DEPOSIT_PCT.flatMap((re, i) => [...terms.matchAll(re)].map((m) => Number(i === 0 ? m[1] : m[3])));
+  return found.length && !found.includes(percent) ? found[0] : null;
 }
 
-/** Changes only the deposit percentage numbers in the terms. */
+/** Changes that disagreeing percentage, and only that one, to `percent`. Any other rate in the terms stays. */
 export function setTermsDeposit(terms: string, percent: number): string {
+  const wrong = termsDepositMismatch(terms, percent);
+  if (wrong === null) return terms;
   return terms
-    .replace(DEPOSIT_PCT[0], (_m, _n, rest) => `${percent}${rest}`)
-    .replace(DEPOSIT_PCT[1], (_m, _e, lead) => `${lead}${percent}`);
+    .replace(DEPOSIT_PCT[0], (m, n, rest) => (Number(n) === wrong ? `${percent}${rest}` : m))
+    .replace(DEPOSIT_PCT[1], (m, _e, lead, n) => (Number(n) === wrong ? `${lead}${percent}` : m));
 }

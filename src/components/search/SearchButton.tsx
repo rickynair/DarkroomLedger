@@ -38,11 +38,11 @@ export function SearchButton() {
 
   return (
     <>
-      <button ref={button} type="button" aria-label="Search" aria-haspopup="dialog" aria-keyshortcuts="/" title="Search (/)" data-testid="search-open"
+      <button ref={button} type="button" aria-label="Find anything" aria-haspopup="dialog" aria-keyshortcuts="/" title="Find anything (/)" data-testid="search-open"
         onClick={() => show(button.current)}
         className="min-h-11 min-w-11 px-2 shrink-0 inline-flex items-center justify-center gap-1.5 rounded-lg text-sm text-muted hover:text-fg hover:bg-surface2">
         <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l4 4" size={20} />
-        <span className="hidden md:inline">Search</span>
+        <span className="hidden md:inline">Find</span>
       </button>
       {openAt === path && <SearchSheet onClose={close} />}
     </>

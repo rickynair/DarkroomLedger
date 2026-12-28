@@ -48,7 +48,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   // A draft that would be refused when marked sent keeps the plain button, which says why. Revisions have their own send step.
   const send = draft && !doc.revisesId && doc.clientId && doc.items.length
     && !stageSumProblem(doc.totals.total, doc.stages.map((s) => ({ amount_type: s.amountType, amount_value: s.amountValue })))
-    ? sendInvoiceMessage({ clientName: doc.clientName, number: doc.number, biz, total: doc.totals.total, dueDate: doc.shownDue, link: `${await appOrigin()}${sharePath(doc.id)}` })
+    ? sendInvoiceMessage({ clientName: doc.clientName, number: doc.number, biz, total: doc.totals.total, dueDate: doc.shownDue, stages: doc.stages, link: `${await appOrigin()}${sharePath(doc.id)}` })
     : null;
   const lastPayment = doc.payments[doc.payments.length - 1];
   const thanksHref = lastPayment

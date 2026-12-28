@@ -21,7 +21,7 @@ export function CopyButton({ value, label, testid }: { value: string; label: str
 }
 
 /** Accepting is a two-step tap: the first opens the confirmation, the second sends it. */
-export function AcceptQuote({ id, token, number, total, hasTerms }: { id: string; token: string; number: string; total: string; hasTerms: boolean }) {
+export function AcceptQuote({ id, token, version, number, total, hasTerms }: { id: string; token: string; version: string; number: string; total: string; hasTerms: boolean }) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
@@ -29,8 +29,8 @@ export function AcceptQuote({ id, token, number, total, hasTerms }: { id: string
     start(async () => {
       setError("");
       try {
-        const r = await acceptQuoteAction(id, token);
-        if (r?.error) setError(r.error);
+        const r = await acceptQuoteAction(id, token, version);
+        if (r?.error) { setError(r.error); setConfirming(false); } // read the page again before a second try
       } catch {
         setError("Couldn't reach us. Check your connection and try again.");
       }

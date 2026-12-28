@@ -83,7 +83,7 @@ export function DocumentPdf({ doc, biz }: { doc: PdfDocument; biz: PdfBusiness }
   const upNext = isInvoice && !stage ? doc.stages.find((x) => x.outstanding > 0) : undefined;
   const nextPay = upNext && upNext.outstanding < doc.balance ? upNext : undefined;
   const payNow = nextPay ? nextPay.outstanding : amountDue;
-  const dueDate = (stage ?? upNext)?.due_date ?? doc.due_date;
+  const dueDate = nextPay ? nextPay.due_date : (stage ?? upNext)?.due_date ?? doc.due_date;
   // PAID / PARTIALLY PAID stamp (stage invoices are judged on their own stage)
   const paidSoFar = stage ? stage.paid : doc.paid;
   const stamp =

@@ -47,6 +47,7 @@ export function SendDraft({ docId, phone, text, clientId, clientName }: { docId:
         });
       }}>
       <label className="label" htmlFor="doc-send-phone-input">Mobile number for {clientName || "this client"} (to send on WhatsApp)</label>
+      {phone?.trim() && <p className="text-xs text-muted" data-testid="doc-send-replaces">The saved number, {phone.trim()}, can&apos;t receive WhatsApp. This one will replace it.</p>}
       <div className="flex gap-2">
         <input id="doc-send-phone-input" className="input min-w-0 grow" type="tel" placeholder="012-345 6789" value={typed} onChange={(e) => setTyped(e.target.value)} data-testid="doc-send-phone-input" />
         <button className="btn shrink-0 whitespace-nowrap" disabled={pending} data-testid="doc-send-wa">{pending ? "Sending…" : "Save and send"}</button>

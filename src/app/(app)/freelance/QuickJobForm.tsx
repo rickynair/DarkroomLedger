@@ -26,7 +26,10 @@ export function QuickJobForm({ initial, clients, clientId, calLink }: {
   const [local, setLocal] = useState<Partial<Record<keyof QuickValues, string>>>({});
   const set = (k: keyof QuickValues) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const x = e.target.value;
-    setV((p) => ({ ...p, [k]: x, ...(k === "start_time" && x && { shoot_time: Number(x.slice(0, 2)) < 12 ? "AM" : "PM" }) }));
+    // A contact filled in from one client must not follow the job to another one.
+    const contact = k === "owner_name" && clientId && initial.owner_contact
+      ? (cur: string) => (x === initial.owner_name ? cur || initial.owner_contact : cur === initial.owner_contact ? "" : cur) : null;
+    setV((p) => ({ ...p, ...(contact && { owner_contact: contact(p.owner_contact) }), [k]: x, ...(k === "start_time" && x && { shoot_time: Number(x.slice(0, 2)) < 12 ? "AM" : "PM" }) }));
     if (local[k] !== undefined) setLocal((p) => ({ ...p, [k]: CHECKS[k]?.(x) ?? "" })); // clears as soon as it is fixed
   };
   const blur = (k: keyof QuickValues) => () => setLocal((p) => ({ ...p, [k]: CHECKS[k]!(v[k]) }));

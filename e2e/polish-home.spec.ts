@@ -182,3 +182,13 @@ test("upcoming card: Directions and Message before the shoot day, the rest folde
   await expect(page.getByTestId("gig-detail").getByTestId("detail-gig-create-invoice")).toBeVisible();
   await cleanup();
 });
+
+test("changing who hired me drops the contact filled in from the first client", async ({ page }) => {
+  const tag = `Swap ${Date.now()}`;
+  const [a] = await sql<{ id: number }>("insert into clients (name, kind, phone) values ($1, 'freelance', '012-345 6789') returning id", [`${tag} A`]);
+  await sql("insert into clients (name, kind) values ($1, 'freelance')", [`${tag} B`]);
+  await page.goto(`/freelance/new?client=${a.id}`, { waitUntil: "networkidle" });
+  await expect(page.getByTestId("gig-contact")).toHaveValue(/012-345 6789/);
+  await page.getByTestId("gig-owner").fill(`${tag} B`);
+  await expect(page.getByTestId("gig-contact")).toHaveValue("");
+});

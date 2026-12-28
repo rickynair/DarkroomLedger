@@ -1,8 +1,16 @@
-import { pool } from "./db";
+import { pool, query } from "./db";
 import { logAudit } from "./audit";
 import { todayKL } from "./dates";
 import { DocError } from "./documents";
 import { syncBooking } from "./google/sync";
+
+/** Everything a client agrees to (items, prices, terms, dates), as one hash. */
+const VERSION_SQL = `select md5(concat_ws('|', d.discount_type, d.discount_value, d.tax_enabled, d.tax_rate, d.terms_text, d.notes, d.due_date,
+    (select string_agg(concat_ws('~', i.description, i.qty, i.rate, i.inclusions::text), '^' order by i.position, i.id) from document_items i where i.document_id = d.id),
+    (select string_agg(concat_ws('~', e.label, e.event_date, e.start_time, e.end_time, e.venue), '^' order by e.id) from document_events e where e.document_id = d.id))) v
+  from documents d where d.id = $1`;
+export const quoteVersion = async (docId: number): Promise<string> => (await query<{ v: string }>(VERSION_SQL, [docId]))[0]?.v ?? "";
+export class QuoteChangedError extends DocError {}
 
 /**
  * A quote is accepted, by the owner ("Mark accepted") or by the client (their page).
@@ -10,7 +18,7 @@ import { syncBooking } from "./google/sync";
  * in the same transaction; no other job status is ever touched. Google Calendar is updated afterwards, best effort.
  * Callers check who is asking (session or link token); this only checks the state.
  */
-export async function acceptQuote(docId: number, by: "owner" | "client"): Promise<void> {
+export async function acceptQuote(docId: number, by: "owner" | "client", seen?: string): Promise<void> {
   if (!Number.isInteger(docId)) throw new DocError("Quote not found.");
   const c = await pool().connect();
   let confirmed: number | null = null;
@@ -22,6 +30,8 @@ export async function acceptQuote(docId: number, by: "owner" | "client"): Promis
     if (by === "client") {
       if (q.status !== "sent") throw new DocError("This quote can no longer be accepted.");
       if (q.due_date && q.due_date < todayKL()) throw new DocError("This quote has expired.");
+      // Edited since the client opened it: they must see the new version before agreeing to it.
+      if ((await c.query<{ v: string }>(VERSION_SQL, [docId])).rows[0].v !== seen) throw new QuoteChangedError("This quote has changed.");
     }
     if (q.status === "converted") throw new DocError("This quote has already been converted.");
     if (q.status === "void") throw new DocError("This quote has been voided.");
