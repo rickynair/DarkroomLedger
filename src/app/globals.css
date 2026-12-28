@@ -367,6 +367,7 @@ main { overflow-wrap: anywhere; }
 }
 
 /* Anything that opens shows a chevron (summaries that draw their own use .list-none) */
+summary:not(.list-none) { gap: .5rem; }
 summary:not(.list-none)::after {
   content: ""; flex: none; width: .5rem; height: .5rem; margin-left: auto; margin-right: .25rem;
   border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg);

@@ -264,3 +264,7 @@ Steps 3, 4 and 5 can run in parallel worktrees after step 2 (they touch differen
 - Steps 0-2 done on 28 Dec 2026 (`f83e384`). The `done` / `done_at` migration is on the demo database, not on prod.
 - For Step 4: past freelance jobs that are unpaid or still owe photos have `done = false`. They must not show under Upcoming; cover this with a spec.
 - For Steps 3-5: "Add job" repeats on some desktop screens; the floating + can cover "Mark paid" on phones; Money chart labels are 9px (minimum is 12px).
+- Steps 3-5 done on 29 Dec 2026, with specs. The three notes above are handled (past jobs go to Waiting; one Add job per screen; Money labels 12px).
+- "Invoice all" makes one draft invoice per job: there was no bulk invoicing in the code, and an invoice links to one job. One combined invoice would need a schema change.
+- Own jobs: the package chosen in the new-job form fills the price and category, and is kept as the first line of the notes ("Package: ..."). There is no package column.
+- Still open: the 21st `check` tool was not run on the new screens; the floating + can still cover a button on Money on phones; Step 8 review and Step 9 demo deploy.
