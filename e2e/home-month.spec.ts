@@ -111,8 +111,8 @@ test("phone: tap a day to list its jobs; empty day says No shoots; +n past three
   await expect(list).toHaveCount(0);
   await day(page, 10).click();
   await page.getByTestId(`day-job-freelance-${gig.F3}`).click();
-  await expect(page).toHaveURL(new RegExp(`/(freelance/${gig.F3}|gigs/${gig.F3}/edit)$`));
-  await expect(page.getByTestId("gig-name")).toHaveValue(`${TAG} F3`);
+  await expect(page).toHaveURL(new RegExp(`/freelance/${gig.F3}$`));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${TAG} F3`);
   await open(page);
   await day(page, 12).click();
   await page.getByTestId(`day-job-own-${own.TwoDays}`).click();
@@ -130,7 +130,7 @@ test("wide: calendar job titles are links, '+n more' opens the day; below 1280 t
   await cal.getByRole("button", { name: "+2 more" }).click();
   await expect(page.getByTestId("home-day-list").getByRole("link")).toHaveCount(5);
   await cal.getByRole("link", { name: `${TAG} F3` }).click();
-  await expect(page.getByTestId("gig-name")).toHaveValue(`${TAG} F3`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${TAG} F3`);
   await page.setViewportSize({ width: 1279, height: 800 });
   await open(page);
   await expect(cal.getByRole("link")).toHaveCount(0);
@@ -138,7 +138,7 @@ test("wide: calendar job titles are links, '+n more' opens the day; below 1280 t
 
 test.describe("phone taps", () => {
   test.use({ viewport: PHONE, hasTouch: true });
-  for (const [kind, field] of [["freelance", "gig-name"], ["own", "booking-title"]] as const) {
+  for (const [kind, field] of [["freelance", "gig-owner"], ["own", "booking-client"]] as const) {
     test(`Add job to an open ${kind} form in two taps`, async ({ page }) => {
       await open(page, "/");
       await page.getByTestId("act-job").tap();

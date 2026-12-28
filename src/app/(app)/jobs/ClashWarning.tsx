@@ -22,7 +22,7 @@ export function ClashWarning({ date, skip }: { date: string; skip?: { kind: JobK
       <ul className="list-none p-0 m-0 grid gap-0.5">
         {found.rows.map((r) => (
           <li key={`${r.kind}${r.id}`}>
-            <Link href={r.kind === "own" ? `/own/${r.id}` : `/freelance/${r.id}`} className="underline" target="_blank">{r.title}</Link>
+            <Link href={r.kind === "own" ? `/own/${r.id}` : `/freelance/${r.id}`} className="underline min-h-11 inline-flex items-center" target="_blank">{r.title}</Link>
             <span className="text-muted"> · {r.kind === "own" ? "Own" : "Freelance"}{r.time ? ` · ${r.time}` : ""}</span>
           </li>
         ))}

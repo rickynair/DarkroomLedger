@@ -83,7 +83,7 @@ test("home: finished jobs with no invoice need an invoice (own and freelance); i
   await page.goto(`/gigs/${gid}/edit`);
   await page.getByTestId("gig-paid").check();
   await page.getByTestId("gig-save").click();
-  await expect(page.getByTestId("gigs-saved")).toBeVisible();
+  await expect(page.getByTestId("toast")).toContainText("Saved");
   await page.goto("/");
   await expect(page.getByTestId(`need-todo-gig-${gid}`)).toHaveCount(0);
   for (const id of [own, ahead]) await deleteBooking(page, id);
