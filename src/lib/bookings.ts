@@ -174,17 +174,16 @@ export async function listBookings(opts: { search?: string | null; status?: stri
     const p = `$${params.length}`;
     where += ` and (b.title ilike ${p} or c.name ilike ${p} or coalesce(c.name2,'') ilike ${p} or coalesce(c.company,'') ilike ${p})`;
   }
-  const rows = await query<BookingRow & { c_name: string | null; c_name2: string | null; category_name: string | null }>(
+  // Side by side, not one after another. The invoice read is shared with the rest of the page.
+  const [rows, events, docs] = await Promise.all([
+    query<BookingRow & { c_name: string | null; c_name2: string | null; category_name: string | null }>(
     `select b.*, c.name c_name, c.name2 c_name2, cat.name category_name
      from bookings b left join clients c on c.id = b.client_id left join categories cat on cat.id = b.category_id
      where ${where} order by b.created_at desc, b.id desc`,
-    params,
-  );
-  if (!rows.length) return [];
-  const ids = rows.map((r) => r.id);
-  const [events, docs] = await Promise.all([
-    query<{ booking_id: number; event_date: string }>("select booking_id, event_date from booking_events where booking_id = any($1::int[]) and event_date is not null", [ids]),
-    listDocuments({ bookingIds: ids }),
+      params,
+    ),
+    query<{ booking_id: number; event_date: string }>("select booking_id, event_date from booking_events where event_date is not null"),
+    listDocuments({ type: "invoice" }),
   ]);
   const today = todayKL();
   return rows.map((b) => {

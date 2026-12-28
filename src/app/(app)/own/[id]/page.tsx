@@ -10,9 +10,8 @@ import { OwnList } from "../OwnList";
 export default async function OwnJobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<OwnParams> }) {
   await requireSession();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const job = await getJob(id);
+  const [job, model] = await Promise.all([getJob(id), loadOwnList(sp, Number(id))]);
   if (!job) notFound();
-  const model = await loadOwnList(sp, job.id);
   const back = listHref("/own", model.asked ? { tab: model.asked, ...model.keep } : model.keep);
   return (
     <SplitView picked

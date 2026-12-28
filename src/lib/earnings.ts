@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { query } from "./db";
 import { todayKL } from "./dates";
 import { listDocuments } from "./documents";
@@ -26,7 +27,7 @@ export const isYm = (v: unknown): v is string => typeof v === "string" && /^\d{4
 const round = (n: number) => Math.round(n * 100) / 100;
 
 /** Received per month for [fromYm, toYm] inclusive (zero-filled). */
-export async function receivedByMonth(fromYm: string, toYm: string): Promise<Month[]> {
+export const receivedByMonth = cache(async (fromYm: string, toYm: string): Promise<Month[]> => {
   const from = `${fromYm}-01`;
   const to = `${addMonths(toYm, 1)}-01`;
   const [inv, gig] = await Promise.all([
@@ -58,7 +59,7 @@ export async function receivedByMonth(fromYm: string, toYm: string): Promise<Mon
     out.push({ ym, mine, freelance, total: round(mine + freelance) });
   }
   return out;
-}
+});
 
 /** Received in a year by source: each invoice category, plus Freelance. Biggest first. */
 export async function receivedBySource(year: number): Promise<{ name: string; total: number; jobs: number }[]> {
@@ -94,7 +95,7 @@ export async function receivedBySource(year: number): Promise<{ name: string; to
 
 /** Money still to come in: balances on sent invoices + unpaid freelance jobs already shot (date passed or ticked Done).
  *  Jobs with a sent invoice are in the invoice balances; jobs not shot yet are "Upcoming", as on the Freelance page. */
-export async function stillToCollect(): Promise<{ invoices: number; freelance: number; overdue: number; total: number }> {
+export const stillToCollect = cache(async (): Promise<{ invoices: number; freelance: number; overdue: number; total: number }> => {
   const [docs, g] = await Promise.all([
     listDocuments({ type: "invoice" }),
     query<{ s: string }>(`select coalesce(sum(payment_amount),0)::text s from freelance_gigs g
@@ -105,7 +106,7 @@ export async function stillToCollect(): Promise<{ invoices: number; freelance: n
   const overdue = round(open.filter((r) => r.status === "Overdue").reduce((s, r) => s + r.balance, 0));
   const freelance = round(Number(g[0]?.s ?? 0));
   return { invoices, freelance, overdue, total: round(invoices + freelance) };
-}
+});
 
 /** % change as a short label, or null when there is nothing to compare with. */
 export function pctChange(now: number, before: number): { pct: number; label: string } | null {
@@ -117,7 +118,7 @@ export function pctChange(now: number, before: number): { pct: number; label: st
 export const currentYm = () => todayKL().slice(0, 7);
 
 /** Year-to-date received (same rules as the Earnings page) against the optional yearly target. */
-export async function yearProgress(): Promise<{ year: number; received: number; target: number | null; pct: number | null }> {
+export const yearProgress = cache(async (): Promise<{ year: number; received: number; target: number | null; pct: number | null }> => {
   const ym = currentYm();
   const year = Number(ym.slice(0, 4));
   const [months, t] = await Promise.all([
@@ -127,7 +128,7 @@ export async function yearProgress(): Promise<{ year: number; received: number; 
   const received = round(months.reduce((s, m) => s + m.total, 0));
   const target = t[0]?.t ? Number(t[0].t) : null;
   return { year, received, target: target && target > 0 ? target : null, pct: target && target > 0 ? Math.round((received / target) * 100) : null };
-}
+});
 
 export type AgeBucket = { key: "notdue" | "d7" | "d30" | "d31"; label: string; amount: number; count: number };
 

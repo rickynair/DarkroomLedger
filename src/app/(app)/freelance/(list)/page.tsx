@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { requireSession } from "@/lib/auth";
 import { SplitView } from "@/components/ui/SplitView";
 import type { ListQuery } from "@/lib/freelance";
@@ -12,6 +13,6 @@ export default async function FreelancePage({ searchParams }: { searchParams: Pr
   if (query.view === "rows") return <FreelanceList sp={sp} />;
   return (
     <SplitView picked={false} list={<FreelanceList sp={sp} />}
-      detail={rows[0] ? <GigDetail job={rows[0]} today={today} titleAs="h2" /> : null} />
+      detail={rows[0] ? <Suspense><GigDetail job={rows[0]} today={today} titleAs="h2" /></Suspense> : null} />
   );
 }

@@ -45,7 +45,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
     <div className="grid grid-cols-1 gap-3 min-w-0">
       <h1 className="sr-only">Home</h1>
 
-      <header className="flex items-center gap-3" data-testid="home-summary">
+      <header className="parallax-head flex items-center gap-3" data-testid="home-summary">
         <span className="size-12 rounded-full overflow-hidden grid place-items-center shrink-0 bg-accent-solid text-[color:var(--on-accent)] font-bold text-lg">
           {brand?.logo_len ? (
             // eslint-disable-next-line @next/next/no-img-element

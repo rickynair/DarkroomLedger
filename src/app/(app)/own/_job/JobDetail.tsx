@@ -35,16 +35,13 @@ const Stat = ({ k, v, testid }: { k: string; v: string; testid?: string }) => (
 
 /** The job page. `preview` = shown beside the list at /own, where the list title is the page's h1. */
 export async function JobDetail({ id, preview = false, cal, saved }: { id: number; preview?: boolean; cal?: string; saved?: string }) {
-  const b = await getJob(String(id));
-  if (!b) notFound();
-  const [docs, links, defaults, biz, origin] = await Promise.all([
-    listDocuments({ bookingIds: [b.id] }), linksFor("booking", b.id), getDepositDefaults(), getMsgBiz(), appOrigin(),
+  const [b, docs, links, defaults, biz, origin, payments] = await Promise.all([
+    getJob(String(id)), listDocuments({ bookingIds: [id] }), linksFor("booking", id), getDepositDefaults(), getMsgBiz(), appOrigin(),
+    query<{ id: number; document_id: number; amount: string; paid_date: string }>(
+      `select p.id, p.document_id, p.amount, p.paid_date::text from payments p join documents d on d.id = p.document_id
+       where d.booking_id = $1 and d.doc_type = 'invoice' and p.deleted_at is null order by p.paid_date, p.id`, [id]),
   ]);
-  const payments = docs.length
-    ? await query<{ id: number; document_id: number; amount: string; paid_date: string }>(
-      "select id, document_id, amount, paid_date::text from payments where document_id = any($1::int[]) and deleted_at is null order by paid_date, id",
-      [docs.filter((d) => d.docType === "invoice").map((d) => d.id)])
-    : [];
+  if (!b) notFound();
   const today = todayKL();
   const fin = bookingFinancials(docs);
   const flags = deliveryFlags(b, today);

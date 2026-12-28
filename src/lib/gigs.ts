@@ -61,7 +61,7 @@ async function withInvoices(gigs: Gig[]): Promise<GigWithInvoice[]> {
     "select id, gig_id, status from documents where gig_id = any($1::int[]) and doc_type = 'invoice' and status <> 'void' and parent_id is null order by (status = 'draft'), id desc",
     [gigs.map((g) => g.id)]);
   if (!links.length) return gigs.map((g) => ({ ...g, invoice: null }));
-  const docs = new Map((await listDocuments({ ids: links.map((l) => l.id) })).map((d) => [d.id, d]));
+  const docs = new Map((await listDocuments({ type: "invoice" })).map((d) => [d.id, d]));
   return gigs.map((g) => {
     const l = links.find((x) => x.gig_id === g.id);
     const d = l && docs.get(l.id);

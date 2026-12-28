@@ -28,18 +28,19 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const draft = doc.storedStatus === "draft";
   const isVoid = doc.storedStatus === "void";
   const live = !draft && !isVoid;
-  const related = await getRelatedInvoices(doc.id);
-  const chips = live ? await listAddOnChips(doc.categoryId) : [];
-  const original = draft && doc.revisesId ? await getDocument(doc.revisesId) : null;
   const first = doc.stages[0];
   const showDeposit = !draft && !!first && first.paid === 0 && first.outstanding > 0 && doc.status !== "Void";
-  const lastMethod = showDeposit
-    ? (await queryOne<{ method: string }>("select method from payments where method <> '' order by id desc limit 1"))?.method ?? ""
-    : "";
+  const [related, chips, original, last, biz] = await Promise.all([
+    getRelatedInvoices(doc.id),
+    live ? listAddOnChips(doc.categoryId) : [],
+    draft && doc.revisesId ? getDocument(doc.revisesId) : null,
+    showDeposit ? queryOne<{ method: string }>("select method from payments where method <> '' order by id desc limit 1") : null,
+    getMsgBiz(),
+  ]);
+  const lastMethod = last?.method ?? "";
   const stageLabel = (sid: number | null) => doc.stages.find((s) => s.id === sid)?.label;
 
   // WhatsApp reminders (wa.me deep links; no API)
-  const biz = await getMsgBiz();
   const phone = doc.client?.phone ?? null;
   const canRemind = !draft && doc.storedStatus !== "void" && doc.balance > 0;
   const nudge = canRemind ? invoiceNudge(doc, biz) : null;
