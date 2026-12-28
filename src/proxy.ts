@@ -4,8 +4,9 @@ import { jwtVerify } from "jose";
 // Reachable without a session: login, PWA plumbing (manifest, service worker, icons, offline page).
 const PUBLIC = ["/login", "/enquiry", "/offline", "/manifest.webmanifest", "/sw.js"];
 // /share/<id>/<token> is the signed PDF link sent to clients; the route checks the token itself.
+// /view/<id>/<token> is the client's page for the same document; the page and its accept action both check the token.
 // /api/cron/ calls come from Vercel Cron with no session; the route checks CRON_SECRET itself.
-const PUBLIC_PREFIX = ["/icons/", "/api/cron/", "/share/"];
+const PUBLIC_PREFIX = ["/icons/", "/api/cron/", "/share/", "/view/"];
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;

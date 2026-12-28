@@ -150,8 +150,8 @@ test.describe("pdf content (pdftotext)", () => {
 
   test("invoice pdf text", async ({ page }) => {
     const text = pdfText(await (await page.request.get(`/api/documents/${inv.id}/pdf`)).body());
-    expect(text).toContain("INVOICE");
-    expect(text).not.toContain("QUOTATION");
+    expect(text).toContain("Invoice");
+    expect(text).not.toContain("Quotation");
     expect(text).toContain(inv.number);
     expect(text).toContain(S.client);
     expect(text).toContain("Generated with Darkroom Ledger");
@@ -184,10 +184,10 @@ test.describe("pdf content (pdftotext)", () => {
     expect(text).toContain(fmt(r2(T.total * 0.3) - 100 > 0 ? r2(T.total * 0.3) - 100 : r2(T.total * 0.3)));
   });
 
-  test("quote pdf says QUOTATION, no payment sections", async ({ page }) => {
+  test("quote pdf says Quotation, no payment sections", async ({ page }) => {
     const text = pdfText(await (await page.request.get(`/api/documents/${quote.id}/pdf`)).body());
-    expect(text).toContain("QUOTATION");
-    expect(text).not.toMatch(/\bINVOICE\b/);
+    expect(text).toContain("Quotation");
+    expect(text).not.toMatch(/\bInvoice\b/);
     expect(text).toContain(quote.number);
     expect(text).toContain(S.client);
     expect(text).toContain("Generated with Darkroom Ledger");

@@ -42,12 +42,15 @@ test("Send opens WhatsApp with the invoice message and a working public link; se
   const text = decode(href);
   expect(text).toContain(S.number);
   expect(text).toContain("RM 700.00");
-  S.shareHref = text.match(/https?:\/\/\S+\/share\/\d+\/\S+/)![0];
+  S.shareHref = text.match(/https?:\/\/\S+\/view\/\d+\/\S+/)![0];
   // opening is a new tab; stop it so the test page stays put, but let the click handler run
   await page.route("https://wa.me/**", (r) => r.fulfill({ status: 200, body: "ok" }));
   await a.click({ modifiers: [] });
   await expect.poll(async () => (await sql<{ status: string }>("select status from documents where id = $1", [S.invId]))[0].status).toBe("sent");
-  const path = new URL(S.shareHref).pathname;
+  // the message links to the client page; the PDF sits behind the same token
+  const page_ = new URL(S.shareHref).pathname;
+  expect((await request.get(page_)).status()).toBe(200);
+  const path = page_.replace("/view/", "/share/");
   const ok = await request.get(path);
   expect(ok.status()).toBe(200);
   expect(ok.headers()["content-type"]).toContain("application/pdf");

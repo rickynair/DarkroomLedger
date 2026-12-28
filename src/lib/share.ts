@@ -14,5 +14,8 @@ export function verifyShareToken(docId: number, token: string): boolean {
   } catch { return false; }
 }
 
-/** Path the client opens to see the PDF (no login). */
-export const sharePath = (docId: number) => `/share/${docId}/${shareToken(docId)}`;
+/** Page the client opens (no login): summary, payment details and, for a sent quote, "Accept quote". */
+export const sharePath = (docId: number) => `/view/${docId}/${shareToken(docId)}`;
+
+/** The same document as a bare PDF (no login). */
+export const sharePdfPath = (docId: number) => `/share/${docId}/${shareToken(docId)}`;

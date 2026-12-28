@@ -142,7 +142,7 @@ test("with a QR: invoice PDF shows QR block, DuitNow ID and prefixed reference; 
 
   // quote: no payment QR, no reference
   const qText = pdfText(await pdf(page, `/api/documents/${quote.id}/pdf`));
-  expect(qText).toContain("QUOTATION");
+  expect(qText).toContain("Quotation");
   expect(qText).not.toContain("Scan to pay");
   expect(qText).not.toContain("Payment reference");
   expect(qText).not.toContain("PAID");
