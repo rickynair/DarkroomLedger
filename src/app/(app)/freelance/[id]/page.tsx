@@ -22,7 +22,7 @@ export default async function FreelanceJobPage({ params, searchParams }: { param
     <SplitView picked list={<FreelanceList sp={listSp} currentId={job.id} titleAs="p" />}
       detail={
         <div className="grid gap-3">
-          <Link href={q.href({ view: "" })} className="xl:hidden text-sm text-amber underline min-h-11 inline-flex items-center w-fit" data-testid="freelance-back">Freelance</Link>
+          <Link href={q.href({ view: "" })} className="xl:hidden min-h-11 w-fit inline-flex items-center gap-1 text-sm text-muted" data-testid="freelance-back"><span aria-hidden="true">&lsaquo;</span> Freelance</Link>
           <GigDetail job={job} today={today} titleAs="h1" />
         </div>
       } />

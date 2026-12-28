@@ -4,6 +4,7 @@ import { newJobHref } from "@/lib/section";
 import { currentYm, monthLabel } from "@/lib/earnings";
 import { rm, round2 } from "@/lib/money";
 import { compareJobs, dayLabel, nameAdds, readQuery, STAGE_LABEL, STAGES, type ListQuery, type Stage } from "@/lib/freelance";
+import { Icon, ICON } from "@/components/icons";
 import { TabLinks } from "@/components/ui/TabLinks";
 import { FlashToast } from "@/components/ui/Toast";
 import { CalendarInboxLink } from "../calendar/InboxLink";
@@ -75,7 +76,7 @@ export async function FreelanceList({ sp, currentId, titleAs: Title = "h1" }: { 
       {sp.saved && <FlashToast key={`${sp.gig}`} message={savedMsg} drop={sp.cal === "failed" ? ["saved"] : ["saved", "cal", "gig"]} />}
       <div className="flex items-center justify-between gap-3">
         <Title className="page-title">Freelance</Title>
-        <Link href={newJobHref("freelance")} data-testid="job-new" className="btn">New</Link>
+        <Link href={newJobHref("freelance")} data-testid="job-new" className="btn" aria-label="New freelance job"><Icon d={ICON.plus} size={18} />New</Link>
       </div>
       <p className="text-sm text-muted -mt-2 flex flex-wrap gap-x-1.5">
         <span>To collect <span className="font-bold text-amber tabular-nums" data-testid="gigs-unpaid-total">{rm(totals.unpaid)}</span></span>
