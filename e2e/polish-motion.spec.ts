@@ -138,3 +138,21 @@ test("Home does not shift as it loads", async ({ page }) => {
     expect(await page.evaluate(() => (window as unknown as { cls: number }).cls), `${size.width}px`).toBeLessThan(0.02);
   }
 });
+
+test("the page is really on screen while a page transition runs (no blank flash)", async ({ page }) => {
+  for (const [width, height] of [[390, 844], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/more", { waitUntil: "networkidle" });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Animation.enable");
+    await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.02 }); // 0.2s takes 10s, so it can be photographed
+    await page.locator('a[href="/"]:visible').last().click();
+    await page.waitForFunction(() => document.getAnimations().some((a) => (a as CSSAnimation).animationName === "page-in" && Number(a.currentTime) > 100));
+    const clip = { x: width < 768 ? 0 : 230, y: 60, width: width < 768 ? 390 : 1000, height: 500 };
+    const during = (await page.screenshot({ clip })).length;
+    await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
+    await page.waitForFunction(() => !document.getAnimations().some((a) => (a as CSSAnimation).animationName === "page-in"));
+    const after = (await page.screenshot({ clip })).length;
+    expect(during, `${width}px: a blank area compresses to almost nothing`).toBeGreaterThan(after * 0.5);
+  }
+});

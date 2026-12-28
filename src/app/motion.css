@@ -5,12 +5,16 @@
    can't move and still take clicks. The overlay is clipped to the space between them, so content never covers them.
    (The captured content itself can't be clicked until its 200ms are over: that is how the browser API works.) */
 :root { view-transition-name: none; }
-::view-transition { pointer-events: none; clip-path: inset(3.5rem 0 calc(4.9rem + env(safe-area-inset-bottom)) 0); }
-@media (min-width: 768px) { ::view-transition { clip-path: inset(3.5rem 0 0 13rem); } }
-@media (min-width: 1280px) { ::view-transition { clip-path: inset(3.5rem 0 0 14rem); } }
+/* The clip is in viewport units: with the root not captured the overlay box itself is 0x0, so inset() would hide everything. */
+::view-transition {
+  --l: 0px; --b: calc(100dvh - 4.9rem - env(safe-area-inset-bottom)); pointer-events: none;
+  clip-path: polygon(var(--l) 3.5rem, 100vw 3.5rem, 100vw var(--b), var(--l) var(--b));
+}
+@media (min-width: 768px) { ::view-transition { --l: 13rem; --b: 100dvh; } }
+@media (min-width: 1280px) { ::view-transition { --l: 14rem; } }
 ::view-transition-group(.page) { animation: none; }
-::view-transition-old(.page) { animation: page-out 90ms ease-in both; mix-blend-mode: normal; }
-::view-transition-new(.page) { animation: page-in 200ms cubic-bezier(.16, 1, .3, 1) both; mix-blend-mode: normal; }
+::view-transition-old(.page) { animation: page-out 70ms ease-in both; mix-blend-mode: normal; }
+::view-transition-new(.page) { animation: page-in 160ms cubic-bezier(.16, 1, .3, 1) 50ms both; mix-blend-mode: normal; }
 @keyframes page-out { to { opacity: 0; } }
 @keyframes page-in { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) {
@@ -95,3 +99,6 @@
     @keyframes parallax { to { transform: translateY(var(--parallax, 12px)); } }
   }
 }
+
+/* On phones a toast sits above a form's Save bar, never on its buttons. */
+@media (max-width: 767px) { body:has(.action-bar) .toast-dock { bottom: calc(10.75rem + env(safe-area-inset-bottom)); } }

@@ -41,7 +41,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <Ctx value={show}>
       {children}
-      <div role="status" className="fixed inset-x-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-6 z-40 flex justify-center pointer-events-none">
+      <div role="status" className="toast-dock fixed inset-x-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-6 z-40 flex justify-center pointer-events-none">
         {t && (
           <div key={t.key} data-testid="toast" data-leaving={leaving === t.key ? "" : undefined} onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}
             className="toast pointer-events-auto max-w-md flex items-center gap-3 rounded-[.6rem] border border-line bg-surface shadow-lg pl-4 pr-2 min-h-12">

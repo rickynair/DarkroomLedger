@@ -112,7 +112,7 @@ Asked for by the owner (29 Dec 2026). All of it lives in `src/app/motion.css` an
 
 | What | How | Timing |
 |---|---|---|
-| Page change (new pathname) | React View Transition on the content only: old fades out, new fades in rising 8px. Header, sidebar and bottom bar stay live and still | out 90ms, in 200ms |
+| Page change (new pathname) | React View Transition on the content only: old fades out, new fades in rising 8px. Header, sidebar and bottom bar stay live and still | out 70ms, in 160ms after 50ms |
 | Tab, filter or saved change (same pathname) | Instant. Sheet routes (`/new`) use the sheet's own slide | none |
 | Scroll reveal | `.card`s that start below the fold rise 16px and fade in (`animation-timeline: view()`) | over the first 96px of entry |
 | Parallax | `.parallax-head` on a page header (Home, client page, enquiry) | `--parallax` 12px by default, 24px at most |
