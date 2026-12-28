@@ -266,8 +266,8 @@ test("chart: bars are buttons; clicking (or pressing Enter on) a bar updates the
   expect(rects).toContain("var(--chart-b)");
   await page.goto(M("2016-04"));
   const rects2 = await page.getByTestId("bar-2016-04").locator("rect").evaluateAll((rs) => rs.map((r) => r.getAttribute("fill")));
-  expect(rects2).toContain("var(--chart-b)");
-  expect(rects2).not.toContain("var(--chart-a)");
+  expect(rects2).toContain("var(--chart-a)"); // Freelance, same as Home
+  expect(rects2).not.toContain("var(--chart-b)");
 });
 
 test("'View as table': collapsed by default, rows match the figures", async ({ page }) => {

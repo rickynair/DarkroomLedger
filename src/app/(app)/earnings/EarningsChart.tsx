@@ -51,10 +51,10 @@ export function EarningsChart({ bars, selected, caption }: { bars: Bar[]; select
           return (
             <g key={b.key} role="button" tabIndex={0} data-testid={`bar-${b.key}`} onClick={() => setPick(b.key)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPick(b.key); } }}
-              aria-label={`${b.label}: ${fmt(total)}. My jobs ${fmt(b.mine)}, Freelance ${fmt(b.freelance)}`} aria-pressed={on} className="chart-bar" style={{ cursor: "pointer" }}>
+              aria-label={`${b.label}: ${fmt(total)}. My jobs ${fmt(b.mine)}, Freelance ${fmt(b.freelance)}`} aria-pressed={on} className="chart-aar" style={{ cursor: "pointer" }}>
               <rect x={L + slot * i} y={T} width={slot} height={ph + B} fill={on ? "var(--surface-2)" : "transparent"} stroke={on ? "var(--border)" : "none"} rx="4" />
-              {b.mine > 0 && <rect x={x} y={y(b.mine)} width={bw} height={Math.max(hMine, 1)} rx={b.freelance > 0 ? 0 : 4} fill="var(--chart-a)" />}
-              {b.freelance > 0 && <rect x={x} y={y(b.mine + b.freelance)} width={bw} height={Math.max(hFree - (b.mine > 0 ? GAP : 0), 1)} rx="4" fill="var(--chart-b)" />}
+              {b.mine > 0 && <rect x={x} y={y(b.mine)} width={bw} height={Math.max(hMine, 1)} rx={b.freelance > 0 ? 0 : 4} fill="var(--chart-b)" />}
+              {b.freelance > 0 && <rect x={x} y={y(b.mine + b.freelance)} width={bw} height={Math.max(hFree - (b.mine > 0 ? GAP : 0), 1)} rx="4" fill="var(--chart-a)" />}
               {total === 0 && <rect x={x} y={T + ph - 2} width={bw} height="2" fill="var(--border)" />}
               <text x={x + bw / 2} y={H - 7} textAnchor="middle" className={label} fill={on ? "var(--fg)" : "var(--muted)"} fontWeight={on ? 700 : 400}>{b.key.length === 7 ? b.label.slice(0, 3) : b.label}</text>
             </g>
@@ -62,8 +62,8 @@ export function EarningsChart({ bars, selected, caption }: { bars: Bar[]; select
         })}
       </svg></div>
       <ul className="flex gap-4 text-xs text-muted list-none p-0 m-0" aria-label="Legend">
-        <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: "var(--chart-a)" }} /> My jobs</li>
-        <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: "var(--chart-b)" }} /> Freelance</li>
+        <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: "var(--chart-b)" }} /> My jobs</li>
+        <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: "var(--chart-a)" }} /> Freelance</li>
       </ul>
     </figure>
   );

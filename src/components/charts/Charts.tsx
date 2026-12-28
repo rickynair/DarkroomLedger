@@ -12,8 +12,11 @@ function niceMax(v: number) {
 // Needs an `@container` around the svg.
 const LABEL = "text-[13px] @[26rem]:text-[10px] @[32rem]:text-[8px]";
 
-export const OWN = "var(--chart-a)";
-export const FREE = "var(--chart-b)";
+/** Same pair as Home: Freelance = chart-a, Own = chart-b. */
+export const OWN = "var(--chart-b)";
+export const FREE = "var(--chart-a)";
+/** Charts with a single series. */
+const MAIN = "var(--chart-a)";
 
 /** Two lines over 12 months: this year (solid) and last year (dashed). `thisYear` stops at the current month. */
 export function TrendLines({ thisYear, lastYear, labels, yearLabel, lastLabel }: { thisYear: (number | null)[]; lastYear: number[]; labels: string[]; yearLabel: string; lastLabel: string }) {
@@ -36,11 +39,11 @@ export function TrendLines({ thisYear, lastYear, labels, yearLabel, lastLabel }:
         ))}
         {labels.map((m, i) => i % 2 === 0 && <text key={m} x={x(i)} y={H - 7} textAnchor={i === 0 ? "start" : "middle"} className={LABEL} fill="var(--muted)">{m}</text>)}
         <polyline points={line(lastYear)} fill="none" stroke="var(--muted)" strokeWidth="2" strokeDasharray="4 3" strokeLinejoin="round" strokeLinecap="round" />
-        <polyline points={line(thisYear)} fill="none" stroke={OWN} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-        {last >= 0 && thisYear[last] != null && <circle cx={x(last)} cy={y(thisYear[last]!)} r="4" fill={OWN} stroke="var(--surface)" strokeWidth="2" />}
+        <polyline points={line(thisYear)} fill="none" stroke={MAIN} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        {last >= 0 && thisYear[last] != null && <circle cx={x(last)} cy={y(thisYear[last]!)} r="4" fill={MAIN} stroke="var(--surface)" strokeWidth="2" />}
       </svg>
       <ul className="flex gap-4 text-xs text-muted list-none p-0 m-0" aria-label="Legend">
-        <li className="flex items-center gap-1.5"><span className="inline-block w-4 border-t-2" style={{ borderColor: OWN }} /> {yearLabel}</li>
+        <li className="flex items-center gap-1.5"><span className="inline-block w-4 border-t-2" style={{ borderColor: MAIN }} /> {yearLabel}</li>
         <li className="flex items-center gap-1.5"><span className="inline-block w-4 border-t-2 border-dashed border-muted" /> {lastLabel}</li>
       </ul>
     </figure>
@@ -77,7 +80,7 @@ export function HBars({ rows, testid, ariaLabel }: { rows: HRow[]; testid: strin
         <li key={r.label} className="grid gap-1">
           <div className="flex justify-between gap-3 text-sm"><span className="min-w-0 truncate">{r.label}</span><span className="font-semibold shrink-0">{r.text}</span></div>
           {r.sub && <div className="text-xs text-muted -mt-0.5">{r.sub}</div>}
-          <div className="h-2.5 rounded-full bg-surface2 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${Math.max((r.value / max) * 100, r.value > 0 ? 2 : 0)}%`, background: r.color ?? OWN }} /></div>
+          <div className="h-2.5 rounded-full bg-surface2 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${Math.max((r.value / max) * 100, r.value > 0 ? 2 : 0)}%`, background: r.color ?? MAIN }} /></div>
         </li>
       ))}
     </ul>
@@ -135,7 +138,7 @@ export function MiniMonths({ months, labels }: { months: { ym: string; total: nu
         const x = slot * i + (slot - bw) / 2;
         return (
           <g key={m.ym}>
-            {m.total > 0 ? <rect x={x} y={H - B - h} width={bw} height={Math.max(h, 2)} rx="3" fill={OWN} /> : <rect x={x} y={H - B - 2} width={bw} height="2" fill="var(--border)" />}
+            {m.total > 0 ? <rect x={x} y={H - B - h} width={bw} height={Math.max(h, 2)} rx="3" fill={MAIN} /> : <rect x={x} y={H - B - 2} width={bw} height="2" fill="var(--border)" />}
             <text x={x + bw / 2} y={H - 4} textAnchor="middle" className="text-[15px] @[26rem]:text-[10px] @[32rem]:text-[8px]" fill="var(--muted)">{labels[Number(m.ym.slice(5)) - 1].slice(0, 1)}</text>
           </g>
         );

@@ -6,7 +6,7 @@ import {
 } from "@/lib/earnings";
 import { EarningsChart } from "../earnings/EarningsChart";
 import { ProfitSection } from "../earnings/ProfitSection";
-import { HBars, SplitBar, TrendLines, FREE } from "@/components/charts/Charts";
+import { HBars, SplitBar, TrendLines, OWN } from "@/components/charts/Charts";
 
 const Trend = ({ now, before, vs, partial }: { now: number; before: number; vs: string; partial?: boolean }) => {
   if (partial) return <span className="text-xs text-muted" data-testid="earnings-trend">Month in progress · {rm(before)} in {vs}</span>;
@@ -173,7 +173,7 @@ export async function EarningsView({ sp }: { sp: EarningsSP }) {
       {profit && spend.length > 0 && (
         <section className="card grid gap-3" aria-label="Spend by category" data-testid="earnings-spend">
           <h2 className="font-semibold">Where the money went</h2>
-          <HBars testid="earnings-spend-bars" ariaLabel={`Expenses per category in ${y}`} rows={spend.map((c) => ({ label: c.name, value: c.total, text: rm(c.total), color: FREE }))} />
+          <HBars testid="earnings-spend-bars" ariaLabel={`Expenses per category in ${y}`} rows={spend.map((c) => ({ label: c.name, value: c.total, text: rm(c.total), color: OWN }))} />
         </section>
       )}
       {top.length > 0 && (
@@ -184,7 +184,7 @@ export async function EarningsView({ sp }: { sp: EarningsSP }) {
               <li key={s.name} className="grid gap-1">
                 <div className="flex justify-between gap-3 text-sm"><span>{s.name}</span><span className="font-semibold">{rm(s.total)}</span></div>
                 {s.jobs > 0 && <div className="text-xs text-muted -mt-0.5">{s.jobs} job{s.jobs === 1 ? "" : "s"} · avg {rm(Math.round(s.total / s.jobs))}</div>}
-                <div className="h-2 rounded-full bg-surface2 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${(s.total / maxSrc) * 100}%`, background: s.name === "Freelance" ? "var(--chart-b)" : "var(--chart-a)" }} /></div>
+                <div className="h-2 rounded-full bg-surface2 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${(s.total / maxSrc) * 100}%`, background: s.name === "Freelance" ? "var(--chart-a)" : "var(--chart-b)" }} /></div>
               </li>
             ))}
           </ul>

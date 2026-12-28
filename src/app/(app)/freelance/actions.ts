@@ -47,7 +47,7 @@ export async function setPhotos(id: number, on: boolean): Promise<{ error?: stri
 
 type PaidResult = { error?: string; prev?: { paid: boolean; paidDate: string | null }; payment?: { docId: number; paymentId: number; number: string } };
 
-/** Without a sent invoice this is the job's own paid flag (the markGigPaidAction rule). With one, the money is
+/** Without a sent invoice this is the job's own paid flag. With one, the money is
  *  recorded as a payment on the invoice, and the job follows it; it can't be un-ticked from here.
  *  `date` = the paid date to keep (changing the date, or Undo). */
 export async function setPaid(id: number, paid: boolean, date?: string | null): Promise<PaidResult> {

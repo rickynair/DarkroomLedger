@@ -8,7 +8,6 @@ import { todayKL } from "@/lib/dates";
 import { DocError } from "@/lib/documents";
 import { ampmOf } from "@/lib/google/events";
 import { forgetLinks, linkImported, removeCalendarEntries, syncGig } from "@/lib/google/sync";
-import { GIG_HAS_LIVE_INVOICE } from "@/lib/gigs";
 import { addExpensesToGigInvoice, createInvoiceForGig, ensureFreelanceClient, liveInvoiceNumberForGig } from "@/lib/gigInvoice";
 import { defaultJobName } from "@/lib/freelance";
 
@@ -183,15 +182,6 @@ export async function addExpensesToInvoiceAction(formData: FormData) {
   }
   revalidatePath("/freelance"); revalidatePath("/invoices"); revalidatePath("/earnings", "layout");
   redirect(`/invoices/${r.id}`);
-}
-
-/** One tap from the list: the client has paid this job, as of today. Jobs with a sent invoice are paid through the invoice instead. */
-export async function markGigPaidAction(id: number): Promise<{ error?: string; ok?: string } | null> {
-  await requireSession();
-  const r = await query(`update freelance_gigs g set paid = true, paid_date = coalesce(paid_date, $2), updated_at = now() where id = $1 and not paid and not ${GIG_HAS_LIVE_INVOICE} returning id`, [id, todayKL()]);
-  if (!r.length) return { error: "This job is already paid or is paid through its invoice." };
-  revalidatePath("/freelance"); revalidatePath("/"); revalidatePath("/earnings");
-  return { ok: "Marked as paid." };
 }
 
 /** Tidy-up screen: change a job's role and photo status without opening the whole form. */

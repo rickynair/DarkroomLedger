@@ -19,7 +19,7 @@ export type NextStep = {
  * `invoices` = this job's invoices. Pure (the origin and share-path builder are passed in) so it can be unit-tested.
  */
 export function jobNextStep(
-  job: Pick<JobRow, "kind" | "id" | "status">, invoices: DocumentListRow[],
+  job: JobRow, invoices: DocumentListRow[],
   ctx: { biz: MsgBiz; link: (docId: number) => string; today: string },
 ): NextStep | null {
   if (job.status === "Cancelled" || job.status === "Paid") return null;
