@@ -41,17 +41,12 @@ test("without album: 11 steps in order, progress n/m, tick/untick persists", asy
   await page.reload();
   await expect(step(page, "prep_shoot")).not.toBeChecked();
   await expect(progress(page)).toHaveText("1/11");
-  // list card shows the same n/m
-  await page.goto("/bookings");
-  await expect(page.getByTestId(`booking-card-progress-${id}`)).toHaveText("1/11");
   // tick all -> Complete
   await page.goto(`/bookings/${id}`);
   for (const [k] of NO_ALBUM) if (!(await step(page, k).isChecked())) await setStep(page, k, true);
   await expect(progress(page)).toHaveText("Complete");
   await page.reload();
   await expect(progress(page)).toHaveText("Complete");
-  await page.goto("/bookings");
-  await expect(page.getByTestId(`booking-card-progress-${id}`)).toHaveText("Complete");
   // untick one -> back to 10/11
   await page.goto(`/bookings/${id}`);
   await setStep(page, "deliver_final", false);

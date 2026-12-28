@@ -21,7 +21,7 @@ test("Earnings year view shows trend, split, best clients", async ({ page }) => 
 });
 
 test("Bookings shows shoots per month and the pipeline funnel", async ({ page }) => {
-  await page.goto("/bookings");
+  await page.goto("/bookings/board");
   await page.getByTestId("bookings-charts").locator("summary").click();
   await expect(page.getByTestId("shoot-chart")).toBeVisible();
   await expect(page.getByTestId("pipeline-funnel")).toContainText("Confirmed");
@@ -31,7 +31,7 @@ test("One-tap Mark paid on a freelance job", async ({ page }) => {
   const name = uid("Qp");
   await createGig(page, { name, owner: "Quick Co", date: kl(-1), amount: "120" });
   const id = await gigId(page, name);
-  await page.goto("/bookings?tab=freelance");
+  await page.goto("/jobs?kind=freelance");
   await page.getByTestId(`gig-quickpaid-${id}`).click();
   await expect(page.getByTestId(`gig-quickpaid-${id}`)).toHaveCount(0);
   await expect(page.getByTestId(`gig-card-${id}`)).toContainText(/Paid/);

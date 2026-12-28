@@ -37,7 +37,7 @@ const file = (name: string, body: string | Buffer) => ({ name, mimeType: "applic
 const withCounts = (b: Backup): Backup => ({ ...b, counts: Object.fromEntries(Object.entries(b.tables).map(([t, r]) => [t, r.length])) });
 
 async function openRestore(page: Page) {
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   if (!(await page.getByTestId("restore-file").isVisible())) await page.getByTestId("restore-toggle").click();
 }
 async function pick(page: Page, name: string, body: string | Buffer) {
@@ -107,7 +107,7 @@ test("setup + download: the backup has every table in FK order, counts, version,
 });
 
 test("Last backup in Settings: never = amber nudge, fresh = calm, 40 days old = amber again", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   const line = page.getByTestId("backup-last");
   await expect(line).toHaveAttribute("data-stale", "0"); // the download above just stamped it
   await expect(line).toContainText("Last backup:");
@@ -196,7 +196,7 @@ test("restore an almost-empty backup: dry run first, must type RESTORE, logins u
   expect(s.users).toBe(users);
   expect((await sql<{ name: string }>("select name from business_profile where id = 1"))[0].name).toBe(`${TAG} Empty Studio`);
   // still signed in, and the owner can still log in (their row was never touched)
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await expect(page.getByTestId("settings-account-email")).toBeVisible();
 });
 

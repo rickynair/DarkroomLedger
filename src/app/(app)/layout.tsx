@@ -26,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Link href="/settings" aria-label="Settings" data-testid="settings-gear" className="min-h-11 min-w-11 grid place-items-center rounded-lg text-muted hover:text-fg hover:bg-surface2"><Icon d={ICON.settings} /></Link>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl px-4 py-5 pb-32 md:pb-8 flex-1">{children}</main>
+      <main className="mx-auto w-full max-w-5xl px-4 py-5 pb-44 md:pb-8 flex-1">{children}</main>
       <Nav variant="bottom" />
       <QuickAdd />
       <AssistantLauncher enabled={assistantConfigured()} />

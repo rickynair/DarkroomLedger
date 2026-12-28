@@ -10,7 +10,7 @@ export default async function VendorsPage() {
   return (
     <div className="grid gap-4 min-w-0">
       <div>
-        <Link href="/bookings" className="text-sm text-muted underline min-h-11 inline-flex items-center">Back to bookings</Link>
+        <Link href="/jobs" className="text-sm text-muted underline min-h-11 inline-flex items-center">Back to jobs</Link>
         <h1 className="page-title">People I pay</h1>
         <p className="text-sm text-muted">Freelancers, editors and vendors. Pick them by name when you add a cost to a booking.</p>
       </div>

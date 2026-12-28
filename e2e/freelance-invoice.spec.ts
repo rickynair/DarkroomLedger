@@ -143,7 +143,7 @@ test("a second create is prevented while the first is live; gig and bookings tab
   await expect(page.getByTestId("gig-view-invoice")).toHaveText(`View invoice ${invNo}`);
   await expect(page.getByTestId("gig-expense-billed")).toContainText(invNo);
   await expect(page.getByTestId("gig-paid")).toBeDisabled();
-  await page.goto("/bookings?tab=freelance");
+  await page.goto("/jobs?kind=freelance");
   const card = page.locator("li", { has: page.getByTestId(`gig-card-${gigId}`) });
   await expect(card.getByTestId("gig-view-invoice")).toContainText(invNo);
   await expect(card.getByTestId("gig-create-invoice")).toHaveCount(0);
@@ -306,7 +306,7 @@ test("a job with no client asks for one first", async ({ page }) => {
   await page.goto(`/gigs/${g.id}/edit`);
   await expect(page.getByTestId("gig-invoice-needs-client")).toContainText("choose a freelance client");
   await expect(page.getByTestId("gig-create-invoice")).toHaveCount(0);
-  await page.goto("/bookings?tab=freelance");
+  await page.goto("/jobs?kind=freelance");
   await expect(page.getByTestId("gig-invoice-needs-client").first()).toBeVisible();
 });
 
@@ -323,7 +323,7 @@ test("390px: invoice and expense controls fit and are tappable", async ({ page }
   expect((await page.locator("label", { has: page.getByTestId("gig-expense-reimbursable") }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await tall("gig-expense-save");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.goto("/bookings?tab=freelance");
+  await page.goto("/jobs?kind=freelance");
   const card = page.locator("li", { has: page.getByTestId(`gig-card-${g.id}`) });
   expect((await card.getByTestId("gig-create-invoice").boundingBox())!.height).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

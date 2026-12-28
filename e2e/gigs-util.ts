@@ -6,7 +6,7 @@ export type G = {
   paid?: boolean; paidDate?: string; handover?: string; next?: string; due?: string; dueTime?: string; notes?: string;
 };
 
-export const FREELANCE = "/bookings?tab=freelance";
+export const FREELANCE = "/jobs?kind=freelance";
 
 /** The secondary fields live in a collapsed <details>; open it before touching them. */
 export async function openMore(page: Page) {
@@ -56,7 +56,7 @@ export async function createGig(page: Page, g: G) {
   await openNewGig(page);
   await fillGig(page, g);
   await saveGigForm(page);
-  await expect(page).toHaveURL(/\/bookings\?tab=freelance&saved=1/);
+  await expect(page).toHaveURL(/\/jobs\?kind=freelance&saved=1/);
   await expect(page.getByTestId("gigs-saved")).toBeVisible();
 }
 
@@ -70,7 +70,7 @@ export async function gigId(page: Page, name: string, qs = "") {
 export async function deleteGig(page: Page, id: number) {
   await page.goto(`/gigs/${id}/edit`);
   await page.getByTestId("gig-delete").click();
-  await expect(page).toHaveURL(/\/bookings\?tab=freelance&deleted=1/);
+  await expect(page).toHaveURL(/\/jobs\?kind=freelance&deleted=1/);
 }
 
 export async function gigStats(page: Page, qs = "") {

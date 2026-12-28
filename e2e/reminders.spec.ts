@@ -239,20 +239,17 @@ test("client page has WhatsApp and call links", async ({ page }) => {
   await expect(page.getByTestId("client-contact")).toHaveCount(0);
 });
 
-test("home: 'Needs a nudge' card with a badge, and a link from Invoices; no new bottom-nav tab", async ({ page }) => {
-  await page.goto("/");
-  const card = page.getByTestId("home-nudge");
-  await expect(card).toHaveAttribute("href", "/reminders");
-  const badge = Number(await page.getByTestId("home-nudge-badge").innerText());
+test("reminders: reachable from More and from Invoices; no new bottom-nav tab", async ({ page }) => {
+  await page.goto("/more");
+  await expect(page.getByTestId("more-reminders")).toHaveAttribute("href", "/reminders");
   await page.goto("/reminders");
   const rows = await page.locator("[data-testid^=reminder-row-]").count();
-  expect(badge).toBe(rows);
   expect(rows).toBeGreaterThanOrEqual(4);
-  await page.goto("/invoices");
+  await page.goto("/money?tab=invoices");
   await expect(page.getByTestId("doc-reminders-link")).toHaveAttribute("href", "/reminders");
   await page.getByTestId("doc-reminders-link").click();
   await expect(page).toHaveURL(/\/reminders$/);
-  // the bottom nav keeps its existing tabs
+  // the bottom nav keeps its five tabs
   const nav = page.getByRole("navigation").filter({ hasText: "Home" }).last();
   await expect(nav.getByRole("link", { name: /reminders/i })).toHaveCount(0);
 });
@@ -269,6 +266,4 @@ test("settled and drafted items drop off; empty state reads 'You're all caught u
   // the shared database may hold rows from other specs; when it is empty the friendly message shows
   const empty = page.getByTestId("reminders-empty");
   if (await empty.count()) await expect(empty).toContainText("You're all caught up");
-  await page.goto("/");
-  if (!(await page.getByTestId("home-nudge-badge").count())) await expect(page.getByTestId("home-nudge")).toContainText("You're all caught up");
 });

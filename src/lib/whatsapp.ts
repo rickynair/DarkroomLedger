@@ -119,6 +119,16 @@ export function overdueMessage(a: Base & { outstanding: number; dueDate: string;
   );
 }
 
+/** First message when sending an invoice: what it is for, the amount, the due date, a link to the PDF and how to pay. */
+export function sendInvoiceMessage(a: Base & { total: number; dueDate: string | null; link?: string | null }): string {
+  return compose(
+    `Hi ${firstName(a.clientName)}, here is invoice ${a.number} for ${rm(a.total)}${a.dueDate ? `, due ${msgDate(a.dueDate)}` : ""}.`,
+    a.link ? `You can view it here: ${a.link}` : "",
+    payBlock(a.biz, a.number),
+    signOff(a.biz),
+  );
+}
+
 /** A payment stage (deposit / balance ...) that is due soon or overdue. `dueDate` may be null (stage without a date). */
 export function stageMessage(a: Base & { stageLabel: string; amount: number; dueDate: string | null; today?: string }): string {
   const what = `your ${a.stageLabel.trim().toLowerCase()} of ${rm(a.amount)} for invoice ${a.number}`;

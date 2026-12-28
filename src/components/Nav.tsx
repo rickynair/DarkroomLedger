@@ -6,22 +6,16 @@ import { ICON, Icon } from "./icons";
 type Item = { href: string; label: string; icon: string; match?: string[] };
 
 
-// Mobile bottom bar: the five everyday places. Quotations and Services open from Home tiles.
-// "Invoices" also stays active on /quotes (they share one tab, switched with Invoices | Quotes).
+// Four everyday tabs plus More. Jobs = own + freelance; Money = earnings + invoices + quotes.
+// Services, Settings and rarely used tools live under More. The old list URLs redirect to these tabs.
 const BAR: Item[] = [
   { href: "/", label: "Home", icon: ICON.home },
-  { href: "/bookings", label: "Bookings", icon: ICON.bookings, match: ["/gigs"] },
-  { href: "/earnings", label: "Earnings", icon: ICON.earnings },
-  { href: "/invoices", label: "Invoices", icon: ICON.invoices, match: ["/quotes"] },
+  { href: "/jobs", label: "Jobs", icon: ICON.bookings, match: ["/bookings", "/gigs"] },
+  { href: "/money", label: "Money", icon: ICON.money, match: ["/earnings", "/invoices", "/quotes"] },
   { href: "/clients", label: "Clients", icon: ICON.clients },
+  { href: "/more", label: "More", icon: ICON.more, match: ["/catalog", "/settings", "/tasks", "/reminders", "/calendar"] },
 ];
-// Desktop top bar also lists Quotes and Services directly (there is room).
-const TOP: Item[] = [
-  BAR[0], BAR[1], BAR[2], { href: "/invoices", label: "Invoices", icon: ICON.invoices }, { href: "/quotes", label: "Quotes", icon: ICON.quotes },
-  BAR[4], { href: "/catalog", label: "Services", icon: ICON.services },
-];
-
-
+const TOP = BAR;
 
 export function Nav({ variant }: { variant: "top" | "bottom" }) {
   const path = usePathname();
@@ -31,8 +25,8 @@ export function Nav({ variant }: { variant: "top" | "bottom" }) {
     return (
       <nav className="hidden lg:flex gap-1" aria-label="Main">
         {TOP.map((n) => (
-          <Link key={n.href} href={n.href} aria-current={active({ ...n, match: undefined }) ? "page" : undefined}
-            className={`px-3 py-2 rounded-lg text-sm ${active({ ...n, match: undefined }) ? "bg-surface2 text-amber" : "text-muted hover:text-fg"}`}>
+          <Link key={n.href} href={n.href} aria-current={active(n) ? "page" : undefined}
+            className={`px-3 py-2 rounded-lg text-sm ${active(n) ? "bg-surface2 text-amber" : "text-muted hover:text-fg"}`}>
             {n.label}
           </Link>
         ))}

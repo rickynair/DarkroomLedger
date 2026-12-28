@@ -136,6 +136,6 @@ test("draft invoice can be deleted via confirm dialog; dismiss keeps it", async 
   await expect(page).toHaveURL(new RegExp(`/invoices/${inv.id}$`));
   page.once("dialog", (d) => d.accept());
   await page.getByTestId("doc-delete").click();
-  await expect(page).toHaveURL(/\/invoices$/);
+  await expect(page).toHaveURL(/\/money\?tab=invoices$/);
   expect((await page.goto(`/invoices/${inv.id}`))?.status()).toBe(404);
 });

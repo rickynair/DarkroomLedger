@@ -45,5 +45,5 @@ export async function deleteBooking(page: Page, id: number) {
   if (!(await btn.count())) return;
   page.once("dialog", (d) => d.accept());
   await btn.click();
-  await expect(page).toHaveURL(/\/bookings$/);
+  await expect(page).toHaveURL(/\/jobs\?kind=own$/);
 }

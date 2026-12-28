@@ -138,7 +138,7 @@ export async function deleteDoc(page: Page, type: "invoice" | "quote", id: numbe
   if (!(await btn.count())) return;
   page.once("dialog", (d) => d.accept());
   await btn.click();
-  await expect(page).toHaveURL(new RegExp(`/${type}s$`));
+  await expect(page).toHaveURL(new RegExp(`/money\\?tab=${type}s$`));
 }
 
 export async function recordPay(page: Page, amount: number | string, o: { stage?: string; method?: string; date?: string } = {}) {

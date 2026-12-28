@@ -16,8 +16,8 @@ import { AccountantCard } from "./AccountantCard";
 import { GoogleCalendarCard } from "./GoogleCalendarCard";
 import { EnquiryLinkCard } from "./EnquiryLinkCard";
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ gcal?: string }> }) {
-  const { gcal } = await searchParams;
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ gcal?: string; advanced?: string }> }) {
+  const { gcal, advanced } = await searchParams;
   const session = await requireSession();
   const theme = await currentTheme();
   const deposit = await getDepositDefaults();
@@ -36,11 +36,24 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     <div className="grid gap-4 max-w-2xl">
       <h1 className="page-title">Settings</h1>
 
+      <SettingsForm profile={profile} />
+
+      <GoogleCalendarCard flash={gcal} />
+
+      <section className="card grid gap-3" aria-labelledby="set-more">
+        <h2 id="set-more" className="font-semibold">Backups</h2>
+        <a href="/settings/backup" className="btn btn-ghost justify-start" data-testid="settings-backup" download>Download my data (backup)</a>
+        <p className="text-xs text-muted">The backup is a JSON file with all your business data: clients, documents, payments, bookings, costs, expenses and freelance jobs. It does not include passwords.</p>
+        <BackupExtras />
+      </section>
+
+      <details className="grid gap-4" open={!!advanced} data-testid="settings-advanced">
+        <summary className="card cursor-pointer min-h-11 flex items-center font-semibold">Advanced</summary>
+        <div className="grid gap-4 mt-4">
       <section className="card grid gap-3" aria-labelledby="set-theme">
         <h2 id="set-theme" className="font-semibold">Theme</h2>
         <ThemePicker initial={theme} />
       </section>
-
       <section className="card grid gap-3" aria-labelledby="set-account">
         <h2 id="set-account" className="font-semibold">Account</h2>
         <p className="text-sm text-muted">Signed in as <span className="text-fg" data-testid="settings-account-email">{session.email}</span></p>
@@ -53,33 +66,24 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </form>
         <LogoutAllButton />
       </section>
-
       <section className="card grid gap-3" aria-labelledby="set-deposit">
         <h2 id="set-deposit" className="font-semibold">Defaults</h2>
         <DepositDefaultsForm percent={deposit.percent} termsDays={deposit.termsDays} />
       </section>
-
       <section className="card grid gap-3" aria-labelledby="set-num">
         <h2 id="set-num" className="font-semibold">Invoice &amp; quote numbers</h2>
         <NumberingForm nextInvoice={next("invoice")} nextQuote={next("quote")} />
       </section>
-
       <EnquiryLinkCard />
 
-      <GoogleCalendarCard flash={gcal} />
-
-      <SettingsForm profile={profile} />
-
-      <section className="card grid gap-3" aria-labelledby="set-more">
-        <h2 id="set-more" className="font-semibold">Documents &amp; data</h2>
+      <section className="card grid gap-3" aria-labelledby="set-docs">
+        <h2 id="set-docs" className="font-semibold">Documents &amp; records</h2>
         <Link href="/catalog/terms" className="btn btn-ghost justify-start" data-testid="settings-terms">Edit terms &amp; conditions</Link>
         <Link href="/settings/activity" className="btn btn-ghost justify-start" data-testid="settings-activity">Activity log</Link>
-        <a href="/settings/backup" className="btn btn-ghost justify-start" data-testid="settings-backup" download>Download my data (backup)</a>
-        <p className="text-xs text-muted">The backup is a JSON file with all your business data: clients, documents, payments, bookings, costs, expenses and freelance jobs. It does not include passwords.</p>
-        <BackupExtras />
       </section>
-
       <AccountantCard />
+        </div>
+      </details>
     </div>
   );
 }

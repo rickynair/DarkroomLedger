@@ -5,7 +5,7 @@ import { createBooking, deleteBooking } from "./bk";
 
 test.describe.configure({ mode: "serial" });
 
-test("To-do: add, complete, reopen, delete; shows on Home", async ({ page }) => {
+test("To-do: add, complete, reopen, delete; reachable from More", async ({ page }) => {
   const title = uid("Todo");
   await page.goto("/tasks");
   await page.getByTestId("task-title").fill(title);
@@ -13,9 +13,10 @@ test("To-do: add, complete, reopen, delete; shows on Home", async ({ page }) => 
   await page.getByTestId("task-add").click();
   const row = page.getByTestId("tasks-open").locator("li", { hasText: title });
   await expect(row).toBeVisible();
-  await page.goto("/");
-  await expect(page.getByTestId("home-todo")).toContainText(title);
-  await page.goto("/tasks");
+  await page.goto("/more");
+  await page.getByTestId("more-todos").click();
+  await expect(page).toHaveURL(/\/tasks$/);
+  await expect(page.getByTestId("tasks-open")).toContainText(title);
   await row.getByRole("button", { name: /^Done:/ }).click();
   await expect(page.getByTestId("tasks-open")).not.toContainText(title);
   await page.getByText(/Recently done/).click();
@@ -32,6 +33,8 @@ test("Client page: tags, source, notes, dates, task and timeline; tag filter on 
   await page.getByTestId("client-search").fill(name);
   await page.getByTestId("client-search").press("Enter");
   await page.locator(`[data-testid^=client-card-]`, { hasText: name }).first().click();
+  await expect(page.getByTestId("client-crm")).toBeHidden(); // tucked under "More about this client"
+  await page.getByTestId("client-more").getByText(/More about this client/).click();
   await expect(page.getByTestId("client-crm")).toBeVisible();
   await expect(page.getByTestId("client-lifetime")).toContainText("RM");
 
@@ -83,6 +86,7 @@ test("Tidy-up screen changes a job's role and photo status", async ({ page }) =>
   await page.getByTestId(`fix-role-${id}`).selectOption("2nd Shooter");
   await page.getByTestId(`fix-handover-${id}`).selectOption("Complete");
   await page.getByTestId(`fix-save-${id}`).click();
+  await page.waitForLoadState("networkidle");
   await page.reload();
   await expect(page.getByTestId(`fix-role-${id}`)).toHaveValue("2nd Shooter");
   await expect(page.getByTestId(`fix-handover-${id}`)).toHaveValue("Complete");

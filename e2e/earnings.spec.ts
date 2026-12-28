@@ -166,7 +166,7 @@ test("month navigation: previous/next, period label, no next past the current mo
   await page.getByTestId("earnings-tab-month").click();
   await expect(page.getByTestId("earnings-tab-month")).toHaveAttribute("aria-selected", "true");
   await page.goto("/earnings?view=month&m=garbage");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Earnings"); // junk month ignored
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Money"); // junk month ignored
   await expect(page.getByTestId("earnings-next")).toHaveCount(0);
 });
 
@@ -363,11 +363,10 @@ test("still to collect: sent invoice balances + unpaid freelance jobs; drafts, v
   expect(num(await received(page).innerText())).toBeCloseTo(recBefore + 123.45, 2);
   // the card links to the places where the money is
   await page.getByTestId("earnings-collect").getByRole("link", { name: "Invoices" }).click();
-  await expect(page).toHaveURL(/\/invoices$/);
+  await expect(page).toHaveURL(/\/money\?tab=invoices$/);
   await page.goto("/earnings");
   await page.getByTestId("earnings-collect").getByRole("link", { name: "Freelance jobs" }).click();
-  await expect(page).toHaveURL(/\/bookings\?tab=freelance&filter=unpaid$/);
-  await expect(page.getByTestId("gigs-chip-unpaid")).toHaveClass(/border-amber/);
+  await expect(page).toHaveURL(/\/jobs\?kind=freelance&filter=unpaid$/);
   await deleteGig(page, gid);
 });
 

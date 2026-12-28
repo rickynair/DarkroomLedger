@@ -41,6 +41,11 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
         <span className="badge" data-testid="booking-status">{cap(b.status)}</span>
       </div>
 
+      {b.depositPercent && (
+        <p className="text-sm text-muted" data-testid="booking-plan-summary">
+          Payment plan: {b.depositPercent}% deposit{b.depositDue ? ` due ${fmtDate(b.depositDue)}` : ""}, balance{b.balanceDue ? ` due ${fmtDate(b.balanceDue)}` : " due before the shoot"}.
+        </p>
+      )}
       <div className="flex flex-wrap gap-2 items-start">
         <Link href={`/bookings/${b.id}/edit`} data-testid="booking-edit" className="btn btn-ghost">Edit</Link>
         <Link href={`/invoices/new?${q}`} data-testid="booking-new-invoice" className="btn">New invoice for this booking</Link>

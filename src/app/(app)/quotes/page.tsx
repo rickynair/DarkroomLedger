@@ -1,8 +1,10 @@
-import { requireSession } from "@/lib/auth";
-import { DocList } from "../invoices/DocList";
+import { redirect } from "next/navigation";
 
-export default async function QuotesPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
-  await requireSession();
+// Quotes now live in Money. Old links and bookmarks land there (search and status filters are kept).
+export default async function QuotesRedirect({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
   const sp = await searchParams;
-  return <DocList type="quote" q={sp.q?.trim() ?? ""} status={sp.status?.trim() ?? ""} />;
+  const p = new URLSearchParams({ tab: "quotes" });
+  if (sp.q) p.set("q", sp.q);
+  if (sp.status) p.set("status", sp.status);
+  redirect(`/money?${p}`);
 }

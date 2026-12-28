@@ -44,6 +44,7 @@ test.describe("auth", () => {
     await expect(page.locator("header").getByRole("button", { name: "Log out" })).toHaveCount(0); // header no longer has Log out
     await page.getByTestId("settings-gear").click();
     await expect(page).toHaveURL(/\/settings$/);
+    await page.goto("/settings?advanced=1");
     await page.getByTestId("settings-logout").click();
     await expect(page).toHaveURL(/\/login/);
     await page.goto("/clients");

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { rm } from "@/lib/money";
 import { marginPct, monthLabel, type ProfitMonth } from "@/lib/earnings";
 
-const compact = (n: number) => (Math.abs(n) >= 1000 ? `${Math.round((n / 1000) * 10) / 10}k` : String(Math.round(n)));
+const compact = (n: number) => (Math.abs(n) >= 1_000_000 ? `${Math.round((n / 1_000_000) * 10) / 10}M` : Math.abs(n) >= 1000 ? `${Math.round((n / 1000) * 10) / 10}k` : String(Math.round(n)));
 
 /** One bar per month for profit; blue above zero, orange below (the same two chart colours as the income chart). */
 function ProfitBars({ rows, selected, caption }: { rows: ProfitMonth[]; selected?: string; caption: string }) {

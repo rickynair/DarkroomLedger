@@ -154,7 +154,7 @@ test("profit view (year) and links to expenses and the accountant downloads", as
   await expect(page).toHaveURL(/\/earnings\/expenses$/);
   await page.goto("/earnings");
   await page.getByTestId("earnings-link-accountant").click();
-  await expect(page).toHaveURL(/\/settings#accountant/);
+  await expect(page).toHaveURL(/\/settings\?advanced=1#accountant/);
   await expect(page.getByTestId("acct-invoices")).toBeVisible();
 });
 
@@ -231,7 +231,7 @@ test("accountant CSVs ignore soft-deleted payments when payments.deleted_at exis
 });
 
 test("accountant card in Settings: year select drives the four download links; CSV routes need login", async ({ page, browser }) => {
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   await page.getByTestId("acct-year").selectOption("2013");
   for (const n of ["invoices", "payments", "expenses", "summary"])
     await expect(page.getByTestId(`acct-${n}`)).toHaveAttribute("href", `/settings/export/${n}.csv?year=2013`);
@@ -257,7 +257,7 @@ test("phone layout (390px): profit view, expenses and settings have no sideways 
     const box = await page.getByTestId(id).first().boundingBox();
     expect(box!.height, id).toBeGreaterThanOrEqual(43);
   }
-  await page.goto("/settings");
+  await page.goto("/settings?advanced=1");
   const box = await page.getByTestId("acct-invoices").boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(43);
 });

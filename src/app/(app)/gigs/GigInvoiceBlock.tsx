@@ -5,7 +5,7 @@ import { createGigInvoiceAction } from "./actions";
 /** Invoice status for one freelance job: link to its invoice, or a button to create it. `compact` = the row in the Bookings list. */
 export function GigInvoiceBlock({ gig, compact = false }: { gig: GigWithInvoice; compact?: boolean }) {
   const inv = gig.invoice;
-  const btn = `btn ${compact ? "btn-ghost " : ""}min-h-11 w-full sm:w-fit`;
+  const btn = compact ? "btn btn-ghost min-h-11 grow" : "btn min-h-11 w-full sm:w-fit";
   if (inv) {
     return (
       <div className="flex flex-wrap items-center gap-2" data-testid="gig-invoice">
@@ -24,7 +24,7 @@ export function GigInvoiceBlock({ gig, compact = false }: { gig: GigWithInvoice;
     );
   }
   return (
-    <form action={createGigInvoiceAction}>
+    <form action={createGigInvoiceAction} className={compact ? "grow flex" : undefined}>
       <input type="hidden" name="id" value={gig.id} />
       <button className={btn} data-testid="gig-create-invoice">Create invoice</button>
     </form>

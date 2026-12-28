@@ -5,6 +5,8 @@ import { headers } from "next/headers";
 import { query, queryOne } from "@/lib/db";
 import { todayKL } from "@/lib/dates";
 import { lockedMinutes, recordFailure } from "@/lib/throttle";
+import { sendEnquiryAlert } from "@/lib/notify";
+import { appOrigin } from "@/lib/google/config";
 
 export type EnquiryState = { ok?: true; error?: string; fieldErrors?: Record<string, string> } | null;
 
@@ -56,5 +58,9 @@ export async function submitEnquiry(_prev: EnquiryState, fd: FormData): Promise<
   if (d.date) await query("insert into booking_events (booking_id, position, label, event_date) values ($1,0,'Event',$2)", [b!.id, d.date]);
   await query("insert into tasks (title, due_date, client_id, booking_id) values ($1,$2,$3,$4)", [`Reply to ${d.name}`, today, clientId, b!.id]);
   revalidatePath("/"); revalidatePath("/bookings"); revalidatePath("/clients"); revalidatePath("/tasks");
+  if (process.env.RESEND_API_KEY) {
+    const to = (await queryOne<{ email: string }>("select email from business_profile where id = 1").catch(() => null))?.email ?? null;
+    await sendEnquiryAlert({ name: d.name, phone: d.phone, email: d.email, type: d.type, date: d.date, message: d.message, bookingId: b!.id }, await appOrigin(), to);
+  }
   return { ok: true };
 }
