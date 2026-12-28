@@ -15,6 +15,7 @@ Before UI work:
 While building:
 - Reuse components in src/components and the theme tokens; no raw hex, no new UI libraries.
 - Fewest taps: one primary action per screen, inline toggles instead of separate edit pages where the plan says so.
+- Follow the plan's "Design inspiration (21st.dev)" table for structure only; keep the app's own tokens. If the 21st `check` tool is available, run it on changed UI files and fix what applies.
 - Keep data-testid values working, or list each one you changed.
 - Run only the specs for your slice: `E2E_PORT=<free port> E2E_MODE=build npx playwright test e2e/<spec> --trace off --reporter=line`. Free ports with `fuser -k PORT/tcp`, never pkill.
 

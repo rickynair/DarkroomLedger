@@ -186,6 +186,30 @@ Optional "Add a deposit" toggle (off by default). Save → synced to Google Cale
 
 **Own jobs on desktop (wide):** same split as Freelance: list left, job page right. The job page's sections sit in two columns (When & where + Delivery on the left, Money + Notes on the right). "+ New" opens a slide-over. On phone the job page is one scroll, as above.
 
+## Design inspiration (21st.dev)
+
+References found with the 21st.dev connector. **We take structure and behaviour only**: layout, what sits where, how it reacts. Colours, fonts and radii stay the app's own theme tokens. Decorative picks (snow, 3D, liquid tab bars, gradient buttons) were rejected under the anti-slop rules.
+
+| Where | Reference | What we take |
+|---|---|---|
+| Home ring chart (**owner's pick**) | [Donut Chart](https://21st.dev/@ravikatiyar162/components/donut-chart) | Total in the centre; legend list below with a number on every row, so colour isn't the only signal |
+| Home ring chart (alt) | [Earnings Donut Chart](https://21st.dev/@shadcnspace/components/chart-02) | Legend rows with amount beside each segment (for a later "earned this month" variant) |
+| Home calendar (desktop) | [Calendar with Event Indicators](https://21st.dev/@cnippet-dev/components/v-calendar-10) | Month grid, dot under each shoot day, legend under the grid, ‹ › month arrows |
+| Home calendar (phone) | [Mini Calendar](https://21st.dev/@hardik0110/components/mini-calendar) | One-week strip that expands to the month on tap |
+| Freelance / Own tabs | [Run Inbox](https://21st.dev/@aadixc0de/components/run-inbox) | Segmented tabs with counts (Upcoming 4 · Waiting 2 · Completed 31); rows with a status mark, title, one-line detail |
+| Desktop list + detail | [Support Inbox](https://21st.dev/@infiniterraetincelle/components/support-inbox) | List left with filter chips and search, selected item's detail right, status pill in the detail header |
+| Desktop list + detail (alt) | [Email Application](https://21st.dev/@clevision/components/shadcn-studio-email-application-01) | Three-pane layout (sidebar, list, detail) at wide width |
+| Desktop sidebar | [Sidebar](https://21st.dev/@wensity/components/sidebar) | Plain icon + label rows, count badge on a row, business name at top, collapse button |
+| Desktop shell | [Dashboard Shell](https://21st.dev/@isaiahbjork/components/app-dashboard-shell) | Sidebar + page header + stat cards; sidebar spans full height, content capped |
+| Phone bottom bar | [Bottom Nav Bar](https://21st.dev/@arunachalam/components/bottom-nav-bar) | Active tab shows icon + label in a pill; others icon + small label (we keep labels on all five) |
+| Phone bottom bar (alt) | [Tab bar](https://21st.dev/@xevrion/components/xevrion-tab-bar) | Same idea in a dark theme, for the Lime/dark themes |
+| Add / edit forms | [Adaptive Drawer](https://21st.dev/@erictsai83/components/ericts-adaptive-drawer) | Bottom sheet on phone, side panel on desktop, same form inside |
+
+Rules for using them:
+- No new dependencies: rebuild the pattern with the app's existing Tailwind tokens and components (no recharts, no framer-motion).
+- `web-developer` may open a reference's preview for layout; copying code needs the owner's OK (it uses the 21st plan allowance).
+- After building a screen, `web-developer` passes the changed files to the 21st `check` tool and fixes what applies.
+
 ## Design rules (UI/UX Pro Max + anti-slop)
 
 **UI/UX Pro Max** (`ui-ux-pro-max:ui-ux-pro-max`) is loaded by `web-developer` before UI work. Step 0 saves the design system to `design-system/darkroom-ledger/MASTER.md`: page patterns, theme tokens (existing themes, no raw hex), type scale (16px base), spacing scale, motion level (subtle, respects reduced motion), dials: variance 3, motion 2, density 4.
