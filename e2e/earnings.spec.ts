@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createClient, fmt, kl, parseRm, quickInvoice, recordPay } from "./docs";
 import { sql } from "./dbx";
-import { createGig, deleteGig, gigId } from "./gigs-util";
+import { createGig, deleteGig, expectSaved, gigId } from "./gigs-util";
 
 // Earnings = invoice payments by paid date (void invoices excluded) + freelance jobs marked paid (paid date, else shoot date).
 // Maths are checked in long-past months (2015/2016) that no other spec touches, so the figures are exact. Everything is tagged "ERN"
@@ -309,7 +309,7 @@ test("freelance rules: by paid date, else shoot date; unpaid never counts as rec
   await page.getByTestId("gig-paid").check();
   await page.getByTestId("gig-paid-date").fill("2016-06-09");
   await page.getByTestId("gig-save").click();
-  await expect(page.getByTestId("gigs-saved")).toBeVisible();
+  await expectSaved(page);
   await page.goto(M("2016-06"));
   await expect(received(page)).toHaveText(fmt(700));
   await page.goto(M("2016-03"));
@@ -319,7 +319,7 @@ test("freelance rules: by paid date, else shoot date; unpaid never counts as rec
   await page.waitForFunction(() => Object.keys(document.querySelector("[data-testid=gig-name]")!).some((k) => k.startsWith("__reactProps")));
   await page.getByTestId("gig-paid").uncheck();
   await page.getByTestId("gig-save").click();
-  await expect(page.getByTestId("gigs-saved")).toBeVisible();
+  await expectSaved(page);
   await page.goto(M("2016-06"));
   await expect(received(page)).toHaveText(fmt(0));
 });
@@ -357,7 +357,7 @@ test("still to collect: sent invoice balances + unpaid freelance jobs; drafts, v
   await page.waitForFunction(() => Object.keys(document.querySelector("[data-testid=gig-name]")!).some((k) => k.startsWith("__reactProps")));
   await page.getByTestId("gig-paid").check();
   await page.getByTestId("gig-save").click();
-  await expect(page.getByTestId("gigs-saved")).toBeVisible();
+  await expectSaved(page);
   const g2 = await collect(page);
   expect(g2.freelance).toBeCloseTo(o.freelance, 2);
   expect(num(await received(page).innerText())).toBeCloseTo(recBefore + 123.45, 2);

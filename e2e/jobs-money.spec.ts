@@ -24,7 +24,7 @@ test.describe("Freelance and Own jobs sections", () => {
     await free.click();
     await expect(page).toHaveURL(/\/freelance$/);
     await page.getByTestId("job-new").click();
-    await expect(page).toHaveURL(/\/jobs\/new\?kind=freelance$/);
+    await expect(page).toHaveURL(/\/freelance\/new$/);
   });
 
   test("section tabs meet the 44px touch target and fit at 390px", async ({ page }) => {
@@ -60,14 +60,15 @@ test.describe("Freelance and Own jobs sections", () => {
     await page.goto(`/freelance?q=${q}`);
     expect(await titles()).toEqual(["gig soon", "gig between", "gig past"]);
     await expect(page.getByTestId(`job-status-g${gid}`)).toHaveText("Upcoming");
-    await expect(page.getByTestId(`job-status-g${gpast}`)).toHaveText("To invoice");
+    await expect(page.getByTestId(`job-status-g${gpast}`)).toHaveText("Waiting"); // past, unpaid
     await expect(page.getByTestId(`booking-card-${soon}`)).toHaveCount(0);
     for (const [path, shown, hidden] of [["own", `booking-card-${past}`, `booking-card-${soon}`], ["freelance", `gig-card-${gpast}`, `gig-card-${gid}`]]) {
       await page.goto(`/${path}?status=${encodeURIComponent("To invoice")}&q=${q}`);
       await expect(page.getByTestId(shown)).toBeVisible();
       await expect(page.getByTestId(hidden)).toHaveCount(0);
       await page.goto(`/${path}?status=bogus`);
-      await expect(page.getByTestId("jobs-status-all")).toHaveClass(/border-amber/);
+      if (path === "own") await expect(page.getByTestId("jobs-status-all")).toHaveClass(/border-amber/);
+      else await expect(page.getByTestId("freelance-tab-upcoming")).toHaveAttribute("aria-current", "page");
     }
     await page.goto(`/own?q=${q}`);
     await page.getByTestId(`booking-card-${soon}`).click();

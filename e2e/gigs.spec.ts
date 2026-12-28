@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { uid } from "./helpers";
 import { fmt, kl } from "./docs";
-import { createGig, deleteGig, fillGig, FREELANCE, gigId, gigNames, gigStats, hydratedGig, openMore, openNewGig, saveGigForm } from "./gigs-util";
+import { createGig, deleteGig, expectSaved, fillGig, findUrl, FREELANCE, gigId, gigNames, gigStats, hydratedGig, openMore, openNewGig, saveGigForm } from "./gigs-util";
 
 test("create, edit and delete a job with every field", async ({ page }) => {
   const name = uid("Gig Wedding");
@@ -14,10 +14,12 @@ test("create, edit and delete a job with every field", async ({ page }) => {
   await expect(card).toContainText("Mr Lim Studio");
     await expect(card).toContainText("RM 800.50");
   await expect(page.getByTestId(`job-status-g${id}`)).toHaveText("Upcoming");
-  await expect(card).toContainText("Photos to hand over");
+  await expect(page.getByTestId(`gig-photos-${id}`)).toHaveAttribute("aria-pressed", "false");
   await expect(card).toContainText("PM");
   // edit round-trip: every field (incl. the ones in "More details") persisted
-  await card.click();
+  await card.click(); // the job page, then the full form
+  await expect(page).toHaveURL(new RegExp(`/freelance/${id}(\\?.*)?$`));
+  await page.getByTestId("detail-edit").click();
   await expect(page).toHaveURL(new RegExp(`/gigs/${id}/edit$`));
   await hydratedGig(page);
   await expect(page.getByTestId("gig-name")).toHaveValue(name);
@@ -41,12 +43,12 @@ test("create, edit and delete a job with every field", async ({ page }) => {
   await page.getByTestId("gig-handover").selectOption("Complete");
   await page.getByTestId("gig-amount").fill("900");
   await saveGigForm(page);
-  await expect(page).toHaveURL(/\/freelance\?saved=1/);
-  await expect(page.getByTestId("gigs-saved")).toBeVisible();
+  await expectSaved(page);
+  await page.goto(findUrl(name));
   const card2 = page.getByTestId(`gig-card-${id}`);
   await expect(card2).toContainText(name + " v2");
   await expect(card2).toContainText("RM 900.00");
-  await expect(card2).not.toContainText("Photos to hand over"); // handover now Complete
+  await expect(page.getByTestId(`gig-photos-${id}`)).toHaveAttribute("aria-pressed", "true"); // handover now Complete
   await deleteGig(page, id);
   await expect(page.getByText(name + " v2")).toHaveCount(0);
   expect((await page.goto(`/gigs/${id}/edit`))?.status()).toBe(404);
@@ -66,7 +68,7 @@ test("new job form: short main card, secondary fields collapsed under More detai
   await fillGig(page, { name, amount: "10", notes: "kept while collapsed", location: "Penang" });
   await more.click(); // collapse again
   await saveGigForm(page);
-  await expect(page.getByTestId("gigs-saved")).toBeVisible();
+  await expectSaved(page);
   const id = await gigId(page, name);
   await page.goto(`/gigs/${id}/edit`);
   await hydratedGig(page);
@@ -99,7 +101,7 @@ test("stats: To collect, This month and job count follow the jobs (deltas)", asy
   await hydratedGig(page);
   await page.getByTestId("gig-paid").check();
   await saveGigForm(page);
-  await expect(page.getByTestId("gigs-saved")).toBeVisible();
+  await expectSaved(page);
   expect((await gigStats(page)).unpaid).toBeCloseTo(base.unpaid, 2);
   await deleteGig(page, id1);
   await deleteGig(page, await gigId(page, n2));
@@ -124,18 +126,20 @@ test("freelance filters: status chips, unpaid and photo filters, ym filter, date
     for (const k of Object.keys(ids) as (keyof typeof ids)[]) await expect(page.getByTestId(`gig-card-${ids[k]}`), k).toHaveCount(ks.includes(k) ? 1 : 0);
   };
 
-  // date order: soonest upcoming first, undated last
+  // date order: soonest upcoming first, undated last; none is shot yet, so the default Upcoming tab holds all five
   await page.goto(FREELANCE);
+  await expect(page.getByTestId("freelance-tab-upcoming")).toHaveAttribute("aria-current", "page");
   expect(await mine()).toEqual(["E", "A", "B", "C", "D"]);
   await has("A", "B", "C", "D", "E");
-  await expect(page.getByTestId("jobs-status-all")).toHaveClass(/border-amber/);
 
-  // status chips: B is Paid, the rest are Upcoming
-  await page.getByTestId("jobs-status-paid").click();
-  await expect(page).toHaveURL(/status=Paid/);
+  // old status links: Paid shows only B; Upcoming is every job not shot yet (B too: paid is not shot)
+  await page.goto(`${FREELANCE}?status=Paid`);
   await has("B");
-  await page.getByTestId("jobs-status-upcoming").click();
-  await has("A", "C", "D", "E");
+  await expect(page.getByTestId(`gig-paid-${ids.B}`)).toHaveAttribute("aria-pressed", "true");
+  await page.goto(`${FREELANCE}?status=Upcoming`);
+  await has("A", "B", "C", "D", "E");
+  await page.goto(findUrl(tag));
+  await has("A", "B", "C", "D", "E");
   await expect(page.getByTestId(`job-status-g${ids.A}`)).toHaveText("Upcoming");
 
   // unpaid filter (old links) hides the paid job; handover filter keeps only Incomplete (A, D)
@@ -176,9 +180,8 @@ test("ticking Paid reveals the paid date, defaults it to today (Malaysia), keeps
   await page.getByTestId("gig-paid").check();
   await expect(page.getByTestId("gig-paid-date")).toBeVisible();
   await saveGigForm(page);
-  await expect(page.getByTestId("gigs-saved")).toBeVisible();
-  await expect(page.getByTestId(`gig-card-${id}`)).toContainText("Paid");
-  await expect(page.getByTestId(`gig-card-${id}`)).not.toContainText("Unpaid");
+  await expectSaved(page);
+  await expect(page.getByTestId(`gig-paid-${id}`)).toHaveAttribute("aria-pressed", "true");
   await page.goto(`/gigs/${id}/edit`);
   await hydratedGig(page);
   await expect(page.getByTestId("gig-paid")).toBeChecked();
@@ -186,7 +189,7 @@ test("ticking Paid reveals the paid date, defaults it to today (Malaysia), keeps
   // a chosen date is kept
   await page.getByTestId("gig-paid-date").fill(kl(-5));
   await saveGigForm(page);
-  await expect(page.getByTestId("gigs-saved")).toBeVisible();
+  await expectSaved(page);
   await page.goto(`/gigs/${id}/edit`);
   await hydratedGig(page);
   await expect(page.getByTestId("gig-paid-date")).toHaveValue(kl(-5));
@@ -194,8 +197,9 @@ test("ticking Paid reveals the paid date, defaults it to today (Malaysia), keeps
   await page.getByTestId("gig-paid").uncheck();
   await expect(page.getByTestId("gig-paid-date")).toHaveCount(0);
   await saveGigForm(page);
-  await expect(page.getByTestId("gigs-saved")).toBeVisible();
-  await expect(page.getByTestId(`job-status-g${id}`)).not.toHaveText("Paid");
+  await expectSaved(page);
+  await page.goto(findUrl(name));
+  await expect(page.getByTestId(`gig-paid-${id}`)).toHaveAttribute("aria-pressed", "false");
   await page.goto(`/gigs/${id}/edit`);
   await hydratedGig(page);
   await expect(page.getByTestId("gig-paid")).not.toBeChecked();
@@ -237,7 +241,7 @@ test("validation errors keep everything the user typed", async ({ page }) => {
   await page.getByTestId("gig-name").fill(name);
   await page.getByTestId("gig-amount").fill("0");
   await saveGigForm(page);
-  await expect(page.getByTestId("gigs-saved")).toBeVisible();
+  await expectSaved(page);
   await deleteGig(page, await gigId(page, name));
 });
 
@@ -296,13 +300,14 @@ test("unpaid job can be saved with a plain click (new and edit)", async ({ page 
   await openNewGig(page);
   await fillGig(page, { name, amount: "250" });
   await page.getByTestId("gig-save").click(); // real click, no injected field
-  await expect(page.getByTestId("gigs-saved")).toBeVisible();
+  await expectSaved(page);
   const id = await gigId(page, name);
   await page.goto(`/gigs/${id}/edit`);
   await hydratedGig(page);
   await page.getByTestId("gig-amount").fill("260");
   await page.getByTestId("gig-save").click();
-  await expect(page.getByTestId("gigs-saved")).toBeVisible();
+  await expectSaved(page);
+  await page.goto(findUrl(name));
   await expect(page.getByTestId(`gig-card-${id}`)).toContainText("RM 260.00");
   await deleteGig(page, id);
 });

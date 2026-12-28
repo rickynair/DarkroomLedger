@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { uid } from "./helpers";
 import { sql } from "./dbx";
-import { hydratedGig } from "./gigs-util";
+import { expectSaved, hydratedGig } from "./gigs-util";
 
 const made: string[] = [];
 test.afterAll(async () => {
@@ -71,7 +71,7 @@ test("chooser -> freelance creates a freelance client and pre-fills the job", as
   await page.getByTestId("gig-date").fill("2026-11-01");
   await page.getByTestId("gig-amount").fill("800");
   await page.getByTestId("gig-save").click();
-  await expect(page).toHaveURL(/saved=1/);
+  await expectSaved(page);
   const [gig] = await sql<{ client_id: number; owner_name: string; owner_contact: string }>(
     "select client_id, owner_name, owner_contact from freelance_gigs where client_id = $1", [id]);
   expect(gig).toMatchObject({ client_id: id, owner_name: name, owner_contact: "Ms Tan · 0123456789" });
