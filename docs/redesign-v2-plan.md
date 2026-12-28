@@ -1,6 +1,6 @@
 # Darkroom Ledger redesign v2: Freelance and Own Jobs
 
-Status: **draft, waiting for the owner's approval.** Nothing here is built yet.
+Status: **approved by the owner on 28 Dec 2026.** Build on branch `claude/redesign-v2`.
 Start a build session with: "Build Step N from docs/redesign-v2-plan.md".
 
 Builds on what is live now (main `8039924`): Home "needs you" list, one Jobs list, Money, More, Add job with clash warning, WhatsApp send/chase, paste-from-WhatsApp, year-end pack.
@@ -252,7 +252,8 @@ Steps 3, 4 and 5 can run in parallel worktrees after step 2 (they touch differen
 - Reuse existing code: `GigInvoiceBlock`, `NextStepButton`, `ClashWarning`, `PasteBox`, bulk invoicing, Google sync. No new dependencies.
 - No AI calls inside the app (no running cost).
 
-## Open questions for the owner
+## Decisions (defaults the owner approved with the plan)
 
-1. Clients under More: OK, or keep Clients as a tab and put Money under More?
-2. Should **Done** be required before Photos/Paid, or can they be tapped in any order? (Plan: any order.)
+1. Clients sits under More; client pick/add stays inline in every job form.
+2. Done, Photos given and Paid can be tapped in any order.
+3. Anti-slop: VectorLab UI/UX Skills plugin is installed and used.
