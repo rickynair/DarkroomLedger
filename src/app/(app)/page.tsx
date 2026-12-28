@@ -55,6 +55,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
           <p className="font-bold text-lg truncate">{bizName}</p>
           <p className="text-xs text-muted" data-testid="home-date">{today}</p>
         </div>
+        {/* On top, so it is in reach without scrolling. From md up the sidebar holds Add job. Hidden by the wrapper: .btn sets its own display. */}
+        <div className="shrink-0 md:hidden"><AddJobLink testid="act-job" className="btn"><Icon d={ICON.plus} size={18} /> Add job</AddJobLink></div>
       </header>
 
       {h.googleDisconnected && (
@@ -125,8 +127,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
 
         <div className="grid justify-items-center gap-2 xl:col-start-1 xl:row-start-5">
           <Link href="/invoices/new" data-testid="new-invoice" className="min-h-11 px-3 inline-flex items-center text-sm text-amber underline">New invoice</Link>
-          {/* The sidebar holds Add job from md up. Hidden by the wrapper: .btn sets its own display. */}
-          <div className="grid w-full md:hidden"><AddJobLink testid="act-job" className="btn"><Icon d={ICON.plus} size={18} /> Add job</AddJobLink></div>
         </div>
       </div>
     </div>

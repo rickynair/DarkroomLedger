@@ -136,7 +136,7 @@ export function MiniMonths({ months, labels }: { months: { ym: string; total: nu
         return (
           <g key={m.ym}>
             {m.total > 0 ? <rect x={x} y={H - B - h} width={bw} height={Math.max(h, 2)} rx="3" fill={OWN} /> : <rect x={x} y={H - B - 2} width={bw} height="2" fill="var(--border)" />}
-            <text x={x + bw / 2} y={H - 4} textAnchor="middle" className={LABEL} fill="var(--muted)">{labels[Number(m.ym.slice(5)) - 1].slice(0, 1)}</text>
+            <text x={x + bw / 2} y={H - 4} textAnchor="middle" className="text-[15px] @[26rem]:text-[10px] @[32rem]:text-[8px]" fill="var(--muted)">{labels[Number(m.ym.slice(5)) - 1].slice(0, 1)}</text>
           </g>
         );
       })}
