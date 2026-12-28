@@ -8,6 +8,30 @@ const unbilledReimbursable = (gigId: number) => query<ExRow>(
   "select id, spent_date, amount, vendor, category from expenses where gig_id = $1 and reimbursable and billed_document_id is null order by spent_date, id", [gigId]);
 const expenseLine = (e: ExRow) => ({ description: `${e.vendor || e.category} - ${when(e.spent_date).replace(/ \d{4}$/, "")}`, qty: 1, rate: Number(e.amount) });
 
+/** The lines a job's invoice starts with: the shoot, then its unbilled reimbursable expenses. */
+function invoiceLines(g: { name: string; shoot_date: string | null; shooter_role: string; payment_amount: number }, ex: ExRow[]) {
+  const role = g.shooter_role === "Main" ? "Main shooter" : "2nd shooter";
+  const bits = [g.shoot_date ? when(g.shoot_date) : null, role].filter(Boolean).join(", ");
+  return [{ description: `Photography services — ${g.name} (${bits})`, qty: 1, rate: Number(g.payment_amount) }, ...ex.map(expenseLine)];
+}
+
+/** What Create invoice would put on each job's invoice (for the preview), without writing anything. */
+export async function previewGigInvoiceLines(gigs: { id: number; name: string; shoot_date: string | null; shooter_role: string; payment_amount: number }[]) {
+  const ex = await query<ExRow & { gig_id: number }>(
+    "select id, gig_id, spent_date, amount, vendor, category from expenses where gig_id is not null and reimbursable and billed_document_id is null order by spent_date, id");
+  return new Map(gigs.map((g) => [g.id, invoiceLines(g, ex.filter((e) => e.gig_id === g.id)).map((l) => ({ description: l.description, amount: l.rate }))]));
+}
+
+/** The freelance client with this name (any capitals), or a new one. */
+export async function ensureFreelanceClient(rawName: string): Promise<number> {
+  const name = rawName.trim().slice(0, 200);
+  const hit = await queryOne<{ id: number }>(
+    `select id from clients where kind = 'freelance' and (lower(btrim(name)) = lower($1) or lower(btrim(coalesce(company, ''))) = lower($1))
+     order by (lower(btrim(name)) = lower($1)) desc, id limit 1`, [name]);
+  if (hit) return hit.id;
+  return (await queryOne<{ id: number }>("insert into clients (name, kind) values ($1, 'freelance') returning id", [name]))!.id;
+}
+
 /** Create a DRAFT invoice (normal INV number, no deposit stages) for a freelance job and link it. */
 export async function createInvoiceForGig(gigId: number): Promise<number> {
   const g = await queryOne<{
@@ -23,13 +47,11 @@ export async function createInvoiceForGig(gigId: number): Promise<number> {
   if (existing) throw new DocError(`This job already has invoice ${existing.number}. Void it first to create another.`);
   const terms = (await queryOne<{ t: number | null }>("select default_payment_terms_days t from business_profile where id = 1"))?.t ?? 7;
   const today = todayStr();
-  const role = g.shooter_role === "Main" ? "Main shooter" : "2nd shooter";
-  const bits = [g.shoot_date ? when(g.shoot_date) : null, role].filter(Boolean).join(", ");
   const ex = await unbilledReimbursable(gigId);
   const saved = await saveDocument("invoice", null, {
     clientId: g.client_id, categoryId: null, bookingId: null, issueDate: today, dueDate: addDaysStr(today, terms),
     events: [],
-    items: [{ description: `Photography services — ${g.name} (${bits})`, qty: 1, rate: Number(g.payment_amount) }, ...ex.map(expenseLine)],
+    items: invoiceLines({ ...g, payment_amount: Number(g.payment_amount) }, ex),
     discountType: "percent", discountValue: 0, taxEnabled: false, taxRate: 0,
     notes: g.location ? `Location: ${g.location}` : "", termsText: "", stages: [],
   }, { gigId, billExpenseIds: ex.map((e) => e.id) });
