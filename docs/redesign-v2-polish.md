@@ -39,3 +39,10 @@ Still off limits: a combined multi-job invoice, a package column, any schema cha
 - **Speed**: less JavaScript than before the round on Home, Freelance, Own and Money; heavy parts (assistant, PDF viewer, search) load on demand; no layout shift from motion.
 
 ## Progress
+
+- All 16 fixes, the PDFs, the motion and the speed pass were built on 29 Dec 2026. Nothing is deployed.
+- No schema change in this round: prod still needs only `db/migrations/2026-12-v2.2-freelance-done.sql` before the merge.
+- Release review: 7 findings, all fixed (send message named the full total on the deposit's date; a client could accept a quote edited after they opened it; a prefilled contact could follow a job to another client; and four smaller ones).
+- Page transitions: the `::view-transition` box is 0x0 here because the root isn't captured, so clip it in viewport units, never with `inset()`. A pixel test in `polish-motion.spec.ts` guards this.
+- Speed: a page shares repeated reads through React `cache()` and runs independent reads side by side. With a 20 ms database delay: Money 281 to 107 ms, Own jobs 274 to 170, invoice 233 to 166, Home 128 to 109, Freelance 187 to 169. JavaScript per page is unchanged at about 150 KB compressed; most of it is the framework.
+- Not tested: real WhatsApp, real Google Calendar, a physical phone.
