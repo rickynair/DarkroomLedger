@@ -83,7 +83,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
                   <li key={i.id} className="grid gap-1">
                     <Link href={i.href} data-testid={`need-${i.id}`} className="card !py-3 flex items-center gap-3 min-h-14 hover:bg-surface2">
                       <span aria-hidden="true" className={`w-2.5 h-2.5 rounded-full shrink-0 ${TONE[i.tone]}`} />
-                      <span className="grid min-w-0 grow"><span className="font-semibold truncate xl:whitespace-normal">{i.label}</span><span className="text-xs text-muted truncate xl:whitespace-normal">{i.detail}</span></span>
+                      <span className="grid min-w-0 grow"><span className="font-semibold">{i.label}</span><span className="text-xs text-muted truncate xl:whitespace-normal">{i.detail}</span></span>
                       <span className="text-muted shrink-0" aria-hidden="true">&rsaquo;</span>
                     </Link>
                     {i.chase && <HomeChase chase={i.chase} />}

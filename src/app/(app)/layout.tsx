@@ -20,11 +20,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="flex-1 flex">
         <Sidebar name={biz?.name?.trim() || APP_NAME} />
         <div className="flex-1 min-w-0 flex flex-col">
-          <header className="sticky top-0 z-30 bg-bg border-b border-line">
+          <header className="group/top sticky top-0 z-30 bg-bg border-b border-line">
             <div className="px-4 h-14 flex items-center justify-end gap-2 md:gap-4">
-              <Link href="/" className="flex items-center gap-2 min-w-0 min-h-11 mr-auto md:hidden">
+              <Link href="/" aria-label={APP_NAME} className="flex items-center gap-2 min-w-0 min-h-11 mr-auto md:hidden">
                 <Logo />
-                <span className="font-bold text-sm truncate">{APP_NAME}</span>
+                <span className="font-bold text-sm truncate max-[430px]:group-has-[[data-testid=quick-add]]/top:hidden">{APP_NAME}</span>
               </Link>
               <SearchButton />
               <AssistantHeaderButton />
