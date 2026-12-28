@@ -56,7 +56,7 @@ test("count = freelance jobs + distinct own job-days; enquiry and cancelled excl
   await expect(page.getByTestId("home-count-freelance")).toHaveText("Freelance5");
   await expect(page.getByTestId("home-count-own")).toHaveText("Own4");
   await expect(page.getByTestId("home-ring").getByRole("img", { name: "9 shoots" })).toBeVisible();
-  await expect(page.getByTestId("home-ring").locator("svg circle")).toHaveCount(2);
+  await expect(page.getByTestId("home-ring").locator("svg g circle")).toHaveCount(2);
   for (const [n, text] of [[5, "5 shoots"], [10, "1 shoot"], [12, "1 shoot"], [13, "1 shoot"], [20, "no shoots"], [21, "no shoots"], [25, "1 shoot"]] as const)
     await expect(day(page, n), `day ${n}`).toHaveAttribute("aria-label", new RegExp(`, ${text}$`));
 });

@@ -20,7 +20,8 @@ test.afterAll(cleanup);
 
 async function addCost(page: Page, o: { payee: string; kind?: string; role?: string; amount: string; due?: string; paid?: string }) {
   const form = page.getByTestId("cost-add-form");
-  if (!(await form.isVisible())) await page.getByTestId("cost-add-toggle").click();
+  // The attribute, not visibility: the fold is still on screen for a moment while it eases shut.
+  if ((await page.locator("details", { has: form }).last().getAttribute("open")) === null) await page.getByTestId("cost-add-toggle").click();
   await hydrated(page, "cost-add-form");
   await form.getByTestId("cost-payee").fill(o.payee);
   if (o.kind) await form.getByTestId("cost-kind").selectOption(o.kind);

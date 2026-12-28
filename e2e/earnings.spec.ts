@@ -369,7 +369,7 @@ test("still to collect: sent invoice balances + unpaid freelance jobs; drafts, v
   await expect(page).toHaveURL(/\/money\?tab=invoices$/);
   await page.goto("/earnings");
   await page.getByTestId("earnings-collect").getByRole("link", { name: "Freelance jobs" }).click();
-  await expect(page).toHaveURL(/\/freelance\?filter=unpaid$/);
+  await expect(page).toHaveURL(/\/freelance\?tab=waiting$/);
   await deleteGig(page, gid);
 });
 
