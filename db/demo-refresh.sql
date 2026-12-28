@@ -1,5 +1,5 @@
 -- Demo Studio full refresh. FICTIONAL data only (example.com emails, clearly fake +60 12-xxx numbers).
--- Run AFTER the schema is current (schema.sql up to v1.11). Re-runnable: it wipes the demo's operational data first.
+-- Run AFTER the schema is current (schema.sql up to v2.2). Re-runnable: it wipes the demo's operational data first.
 -- KEEPS: users, business_profile (identity, logo, theme), categories, catalog_items (+ extras add-ons), terms.
 -- Every statement is self-contained: run them one at a time, in order. The big DO $$ ... $$ block is ONE statement.
 -- All dates are relative to today (Malaysia time) so the demo always looks current.
@@ -224,16 +224,18 @@ begin
     (d, 0, 'Group Performance', 1, 1400, '["2 hours coverage", "1 photographer", "100 edited photos", "Online gallery"]');
 
   ------------------------------------------------------------------ freelance jobs (before invoices: some invoices link to them)
+  -- Upcoming: g6, g7 (not done). Waiting: g3 (photos + payment), g5 (payment). Completed: g2, g4, and g1.
+  -- g1 is the legacy case: photos Complete and paid but never ticked Done (still counts as Completed).
   insert into freelance_gigs (name, owner_name, owner_contact, client_id, shoot_date, shoot_time, location, shooter_role, payment_amount, paid, paid_date, photos_handover, next_action, notes) values
     ('Lim & Co Wedding (2nd shooter)', 'Studio Lumina', '+60 12-302 2001', f_lumina, t - 150, 'PM', 'Shah Alam', '2nd Shooter', 450, true, t - 140, 'Complete', '', '') returning id into g1;
-  insert into freelance_gigs (name, owner_name, owner_contact, client_id, shoot_date, shoot_time, location, shooter_role, payment_amount, paid, paid_date, photos_handover, next_action, notes) values
-    ('Chen Wedding (2nd shooter)', 'Studio Lumina', '+60 12-302 2001', f_lumina, t - 95, 'PM', 'Subang Jaya', '2nd Shooter', 500, true, t - 85, 'Complete', '', '') returning id into g2;
-  insert into freelance_gigs (name, owner_name, owner_contact, client_id, shoot_date, shoot_time, location, shooter_role, payment_amount, paid, paid_date, photos_handover, next_action, due_date, due_time, notes) values
-    ('Product launch event', 'BrandHaus Agency', '+60 12-302 2002', f_brand, t - 6, 'AM', 'Mont Kiara', 'Main', 800, false, null, 'Incomplete', 'Send selects by Friday', t + 2, 'PM', 'Client wants 60 edited photos for social media.') returning id into g3;
-  insert into freelance_gigs (name, owner_name, owner_contact, client_id, shoot_date, shoot_time, location, shooter_role, payment_amount, paid, paid_date, photos_handover, next_action, notes) values
-    ('Convocation portraits', 'Campus Events', '+60 12-302 2003', f_campus, t - 40, 'AM', 'UM Campus', 'Main', 1200, true, t - 12, 'Complete', '', 'Invoiced in two payments.') returning id into g4;
-  insert into freelance_gigs (name, owner_name, owner_contact, client_id, shoot_date, shoot_time, location, shooter_role, payment_amount, paid, paid_date, photos_handover, next_action, notes) values
-    ('Corporate dinner (2nd shooter)', 'BrandHaus Agency', '+60 12-302 2002', f_brand, t - 30, 'PM', 'Bangsar South', '2nd Shooter', 700, false, null, 'Complete', 'Chase payment', 'Agency pays 30 days after the event.') returning id into g5;
+  insert into freelance_gigs (name, owner_name, owner_contact, client_id, shoot_date, shoot_time, location, shooter_role, payment_amount, paid, paid_date, photos_handover, next_action, notes, done, done_at) values
+    ('Chen Wedding (2nd shooter)', 'Studio Lumina', '+60 12-302 2001', f_lumina, t - 95, 'PM', 'Subang Jaya', '2nd Shooter', 500, true, t - 85, 'Complete', '', '', true, t - 95) returning id into g2;
+  insert into freelance_gigs (name, owner_name, owner_contact, client_id, shoot_date, shoot_time, location, shooter_role, payment_amount, paid, paid_date, photos_handover, next_action, due_date, due_time, notes, done, done_at) values
+    ('Product launch event', 'BrandHaus Agency', '+60 12-302 2002', f_brand, t - 6, 'AM', 'Mont Kiara', 'Main', 800, false, null, 'Incomplete', 'Send selects by Friday', t + 2, 'PM', 'Client wants 60 edited photos for social media.', true, t - 6) returning id into g3;
+  insert into freelance_gigs (name, owner_name, owner_contact, client_id, shoot_date, shoot_time, location, shooter_role, payment_amount, paid, paid_date, photos_handover, next_action, notes, done, done_at) values
+    ('Convocation portraits', 'Campus Events', '+60 12-302 2003', f_campus, t - 40, 'AM', 'UM Campus', 'Main', 1200, true, t - 12, 'Complete', '', 'Invoiced in two payments.', true, t - 40) returning id into g4;
+  insert into freelance_gigs (name, owner_name, owner_contact, client_id, shoot_date, shoot_time, location, shooter_role, payment_amount, paid, paid_date, photos_handover, next_action, notes, done, done_at) values
+    ('Corporate dinner (2nd shooter)', 'BrandHaus Agency', '+60 12-302 2002', f_brand, t - 30, 'PM', 'Bangsar South', '2nd Shooter', 700, false, null, 'Complete', 'Chase payment', 'Agency pays 30 days after the event.', true, t - 30) returning id into g5;
   insert into freelance_gigs (name, owner_name, owner_contact, client_id, shoot_date, shoot_time, location, shooter_role, payment_amount, paid, paid_date, photos_handover, next_action, notes) values
     ('Graduation portraits', 'Campus Events', '+60 12-302 2003', f_campus, t + 12, 'AM', 'UM Campus', 'Main', 600, false, null, 'Incomplete', '', '') returning id into g6;
   insert into freelance_gigs (name, owner_name, owner_contact, client_id, shoot_date, shoot_time, location, shooter_role, payment_amount, paid, paid_date, photos_handover, next_action, notes) values

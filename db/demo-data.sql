@@ -144,10 +144,12 @@ begin
     on conflict (key) do update set value = excluded.value;
 end $$;
 
-insert into freelance_gigs (name, owner_name, owner_contact, shoot_date, shoot_time, location, shooter_role, payment_amount, paid, paid_date, photos_handover, next_action) values
-  ('Lim & Co Wedding (2nd shooter)', 'Studio Lumina', '012-700 1100', current_date - 20, 'PM', 'Shah Alam', '2nd Shooter', 450, true, current_date - 10, 'Complete', ''),
-  ('Product launch event', 'BrandHaus Agency', '012-700 2200', current_date - 6, 'AM', 'Mont Kiara', 'Main', 800, false, null, 'Incomplete', 'Send selects by Friday'),
-  ('Graduation portraits', 'Campus Events', '012-700 3300', current_date + 12, 'AM', 'UM Campus', 'Main', 600, false, null, 'Incomplete', ''),
-  ('Wedding (2nd shooter)', 'Studio Lumina', '012-700 1100', current_date + 25, 'PM', 'Petaling Jaya', '2nd Shooter', 500, false, null, 'Incomplete', '');
+-- Chen Wedding is the legacy case: photos Complete and paid but never ticked Done (still counts as Completed)
+insert into freelance_gigs (name, owner_name, owner_contact, shoot_date, shoot_time, location, shooter_role, payment_amount, paid, paid_date, photos_handover, next_action, done, done_at) values
+  ('Chen Wedding (2nd shooter)', 'Studio Lumina', '012-700 1100', current_date - 95, 'PM', 'Subang Jaya', '2nd Shooter', 500, true, current_date - 85, 'Complete', '', false, null),
+  ('Lim & Co Wedding (2nd shooter)', 'Studio Lumina', '012-700 1100', current_date - 20, 'PM', 'Shah Alam', '2nd Shooter', 450, true, current_date - 10, 'Complete', '', true, current_date - 20),
+  ('Product launch event', 'BrandHaus Agency', '012-700 2200', current_date - 6, 'AM', 'Mont Kiara', 'Main', 800, false, null, 'Incomplete', 'Send selects by Friday', true, current_date - 6),
+  ('Graduation portraits', 'Campus Events', '012-700 3300', current_date + 12, 'AM', 'UM Campus', 'Main', 600, false, null, 'Incomplete', '', false, null),
+  ('Wedding (2nd shooter)', 'Studio Lumina', '012-700 1100', current_date + 25, 'PM', 'Petaling Jaya', '2nd Shooter', 500, false, null, 'Incomplete', '', false, null);
 
 commit;
