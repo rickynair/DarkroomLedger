@@ -22,7 +22,7 @@ import { StatusBadge, fmtDate } from "../../invoices/ui";
 import { NextStepButton } from "../../jobs/NextStepButton";
 import { AlbumStepper, CopyLink, FollowUpDate } from "./controls";
 import { getJob } from "./data";
-import { DeliveredButton, DeliveredToggle } from "./DeliveredToggle";
+import { DeliveredToggle } from "./DeliveredToggle";
 import { DeliveryForm, MoneyForm, NotesForm, WhenForm } from "./forms";
 import { JobMenu } from "./JobMenu";
 import { EditableSection, Sections } from "./Sections";
@@ -108,15 +108,14 @@ export async function JobDetail({ id, preview = false, cal, saved }: { id: numbe
             </div>
           )}
           {!b.depositPercent && fin.balance > 0 && invoiceDue && <p className="text-sm">{rm(fin.balance)} due {fmtDate(invoiceDue)}{lineBadge(invoiceDue < today)}</p>}
-          <dl className="grid grid-cols-3 gap-2 text-sm m-0">
+          <dl className="flex flex-wrap gap-x-5 gap-y-2 text-sm m-0">
             <Stat k="Invoiced" v={rm(fin.invoiced)} testid="booking-invoiced" />
             <Stat k="Paid" v={rm(fin.paid)} testid="booking-paid" />
             <Stat k="Balance" v={rm(fin.balance)} testid="booking-balance" />
           </dl>
           <div className="grid gap-2">
-            {step && step.kind !== "create" && step.kind !== "quote" && (step.kind === "delivered"
-              ? <DeliveredButton id={b.id} className="btn w-full" testid={`next-job-b${b.id}`} />
-              : <NextStepButton step={step} jobKey={`job-b${b.id}`} />)}
+            {/* "Mark delivered" is the toggle in Delivery, so it isn't repeated here. */}
+            {step && step.kind !== "create" && step.kind !== "quote" && step.kind !== "delivered" && <NextStepButton step={step} jobKey={`job-b${b.id}`} />}
             <div className="flex flex-wrap gap-2">
               <Link href={`/invoices/new?${q}`} data-testid="booking-new-invoice" className={`btn grow ${step?.kind === "create" ? "" : "btn-ghost"}`}>{step?.kind === "create" ? "Create invoice" : "New invoice"}</Link>
               <Link href={`/quotes/new?${q}`} data-testid="booking-new-quote" className="btn btn-ghost grow">New quote</Link>
@@ -207,9 +206,12 @@ export async function JobDetail({ id, preview = false, cal, saved }: { id: numbe
       {cal && cal !== "created" && cal !== "failed" && calNotice(cal) && <p role="status" className="text-ok text-sm" data-testid="calendar-notice">{calNotice(cal)}</p>}
 
       <Sections key={b.id}>
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2 items-start" data-testid="booking-summary">
-          <div className="grid gap-3 min-w-0">{when}{delivery}</div>
-          <div className="grid gap-3 min-w-0">{money}{notes}</div>
+        {/* Same order on screen and for the keyboard: when, money, delivery, notes. Wide: when + delivery | money + notes. */}
+        <div className="grid grid-cols-1 gap-3 items-start xl:grid-cols-2 xl:grid-rows-[auto_auto_1fr]" data-testid="booking-summary">
+          <div className="min-w-0 xl:col-start-1 xl:row-start-1">{when}</div>
+          <div className="min-w-0 xl:col-start-2 xl:row-start-1 xl:row-span-2">{money}</div>
+          {delivery && <div className="min-w-0 xl:col-start-1 xl:row-start-2 xl:row-span-2">{delivery}</div>}
+          <div className="min-w-0 xl:col-start-2 xl:row-start-3">{notes}</div>
         </div>
       </Sections>
 
