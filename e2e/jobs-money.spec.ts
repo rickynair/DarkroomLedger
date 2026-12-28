@@ -4,81 +4,90 @@ import { kl } from "./docs";
 import { createBooking, deleteBooking } from "./bk";
 import { createGig, deleteGig, gigId } from "./gigs-util";
 
-test.describe("Jobs: All | Own | Freelance", () => {
-  test("switch between the kinds; one list, button and URL follow", async ({ page }) => {
-    await page.goto("/jobs");
-    const all = page.getByTestId("jobs-kind-all"), own = page.getByTestId("jobs-kind-own"), free = page.getByTestId("jobs-kind-freelance");
-    await expect(page.getByRole("tablist", { name: "Job type" })).toBeVisible();
-    await expect(all).toHaveText("All");
-    await expect(own).toHaveText("Own");
-    await expect(free).toHaveText("Freelance");
-    await expect(all).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Jobs");
-    await expect(page.getByTestId("gigs-unpaid-total")).toHaveCount(0);
-    await free.click();
-    await expect(page).toHaveURL(/\/jobs\?kind=freelance$/);
-    await expect(free).toHaveAttribute("aria-selected", "true");
+test.describe("Freelance and Own jobs sections", () => {
+  test("switch between the sections; list, button and URL follow", async ({ page }) => {
+    await page.goto("/freelance");
+    const nav = page.getByTestId("nav-sidebar");
+    const own = nav.getByRole("link", { name: "Own jobs" }), free = nav.getByRole("link", { name: "Freelance" });
+    await expect(free).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Freelance");
     for (const t of ["gigs-unpaid-total", "gigs-month-total", "gigs-count"]) await expect(page.getByTestId(t), t).toBeVisible();
     await own.click();
-    await expect(page).toHaveURL(/\/jobs\?kind=own$/);
-    await expect(own).toHaveAttribute("aria-selected", "true");
+    await expect(page).toHaveURL(/\/own$/);
+    await expect(own).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Own jobs");
+    await expect(page.getByTestId("gigs-unpaid-total")).toHaveCount(0);
+    await expect(page.getByTestId("job-new")).toHaveText("New job");
     await page.getByTestId("job-new").click();
-    await expect(page).toHaveURL(/\/jobs\/new$/);
+    await expect(page).toHaveURL(/\/jobs\/new\?kind=own$/);
+    await page.goto("/own");
+    await free.click();
+    await expect(page).toHaveURL(/\/freelance$/);
+    await page.getByTestId("job-new").click();
+    await expect(page).toHaveURL(/\/jobs\/new\?kind=freelance$/);
   });
 
-  test("tabs meet the 44px touch target and fit at 390px", async ({ page }) => {
+  test("section tabs meet the 44px touch target and fit at 390px", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/jobs");
-    for (const id of ["jobs-kind-all", "jobs-kind-own", "jobs-kind-freelance"]) {
-      const b = (await page.getByTestId(id).boundingBox())!;
-      expect(b.height).toBeGreaterThanOrEqual(44);
-      expect(b.x + b.width).toBeLessThanOrEqual(390.5);
+    for (const path of ["/freelance", "/own"]) {
+      await page.goto(path);
+      for (const name of ["Freelance", "Own jobs"]) {
+        const b = (await page.getByTestId("nav-bottom").getByRole("link", { name }).boundingBox())!;
+        expect(b.height).toBeGreaterThanOrEqual(44);
+        expect(b.x + b.width).toBeLessThanOrEqual(390.5);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 
-  test("own and freelance jobs share one list in date order with one status label each", async ({ page }) => {
+  test("each section lists its own jobs in date order with one status label each", async ({ page }) => {
     const tag = uid("Mix");
     const soon = await createBooking(page, { title: `${tag} own soon`, status: "confirmed", events: [{ date: kl(3) }] });
     const later = await createBooking(page, { title: `${tag} own later`, status: "confirmed", events: [{ date: kl(9) }] });
     await createGig(page, { name: `${tag} gig between`, amount: "100", date: kl(6) });
+    await createGig(page, { name: `${tag} gig past`, amount: "100", date: kl(-4) });
+    await createGig(page, { name: `${tag} gig soon`, amount: "100", date: kl(2) });
     const gid = await gigId(page, `${tag} gig between`);
+    const gpast = await gigId(page, `${tag} gig past`);
+    const gsoon = await gigId(page, `${tag} gig soon`);
     const past = await createBooking(page, { title: `${tag} own past`, status: "delivered", events: [{ date: kl(-4) }] });
-    await page.goto(`/jobs?q=${encodeURIComponent(tag)}`);
-    const titles = (await page.locator('[data-testid="job-list"] li .font-semibold.break-words').allInnerTexts()).map((t) => t.replace(tag + " ", ""));
-    expect(titles).toEqual(["own soon", "gig between", "own later", "own past"]); // upcoming soonest first, then past
+    const titles = async () => (await page.locator('[data-testid="job-list"] li .font-semibold.break-words').allInnerTexts()).map((t) => t.replace(tag + " ", ""));
+    const q = encodeURIComponent(tag);
+    await page.goto(`/own?q=${q}`);
+    expect(await titles()).toEqual(["own soon", "own later", "own past"]); // upcoming soonest first, then past
     await expect(page.getByTestId(`job-status-b${soon}`)).toHaveText("Upcoming");
-    await expect(page.getByTestId(`job-status-g${gid}`)).toHaveText("Upcoming");
     await expect(page.getByTestId(`job-status-b${past}`)).toHaveText("To invoice"); // shot, delivered, nothing invoiced
-    await expect(page.getByTestId(`job-kind-g${gid}`)).toHaveText("Freelance");
-    await expect(page.getByTestId(`job-kind-b${soon}`)).toHaveText("Own");
-    await page.goto(`/jobs?kind=freelance&q=${encodeURIComponent(tag)}`);
-    await expect(page.getByTestId(`gig-card-${gid}`)).toBeVisible();
+    await page.goto(`/freelance?q=${q}`);
+    expect(await titles()).toEqual(["gig soon", "gig between", "gig past"]);
+    await expect(page.getByTestId(`job-status-g${gid}`)).toHaveText("Upcoming");
+    await expect(page.getByTestId(`job-status-g${gpast}`)).toHaveText("To invoice");
     await expect(page.getByTestId(`booking-card-${soon}`)).toHaveCount(0);
-    await page.goto(`/jobs?status=${encodeURIComponent("To invoice")}&q=${encodeURIComponent(tag)}`);
-    await expect(page.getByTestId(`booking-card-${past}`)).toBeVisible();
-    await expect(page.getByTestId(`booking-card-${soon}`)).toHaveCount(0);
-    await page.goto("/jobs?status=bogus");
-    await expect(page.getByTestId("jobs-status-all")).toHaveClass(/border-amber/);
-    await page.goto(`/jobs?q=${encodeURIComponent(tag)}`);
+    for (const [path, shown, hidden] of [["own", `booking-card-${past}`, `booking-card-${soon}`], ["freelance", `gig-card-${gpast}`, `gig-card-${gid}`]]) {
+      await page.goto(`/${path}?status=${encodeURIComponent("To invoice")}&q=${q}`);
+      await expect(page.getByTestId(shown)).toBeVisible();
+      await expect(page.getByTestId(hidden)).toHaveCount(0);
+      await page.goto(`/${path}?status=bogus`);
+      await expect(page.getByTestId("jobs-status-all")).toHaveClass(/border-amber/);
+    }
+    await page.goto(`/own?q=${q}`);
     await page.getByTestId(`booking-card-${soon}`).click();
     await expect(page).toHaveURL(new RegExp(`/bookings/${soon}$`));
     for (const id of [soon, later, past]) await deleteBooking(page, id);
-    await deleteGig(page, gid);
+    for (const id of [gid, gpast, gsoon]) await deleteGig(page, id);
   });
 });
 
 test.describe("old list URLs redirect", () => {
-  test("/bookings, /gigs, /earnings, /invoices, /quotes land on Jobs and Money", async ({ page }) => {
+  test("/bookings, /gigs, /earnings, /invoices, /quotes land on the sections and Money", async ({ page }) => {
     await page.goto("/bookings");
-    await expect(page).toHaveURL(/\/jobs\?kind=own$/);
+    await expect(page).toHaveURL(/\/own$/);
     await page.goto("/bookings?tab=freelance");
-    await expect(page).toHaveURL(/\/jobs\?kind=freelance$/);
+    await expect(page).toHaveURL(/\/freelance$/);
     await page.goto("/bookings?view=board");
     await expect(page).toHaveURL(/\/bookings\/board$/);
     await expect(page.getByTestId("booking-board")).toBeVisible();
     await page.goto("/gigs");
-    await expect(page).toHaveURL(/\/jobs\?kind=freelance$/);
+    await expect(page).toHaveURL(/\/freelance$/);
     await page.goto("/earnings?view=year");
     await expect(page).toHaveURL(/\/money\?tab=earnings&view=year$/);
     await page.goto("/invoices?status=Paid&q=zzz");
@@ -93,7 +102,7 @@ test.describe("old list URLs redirect", () => {
     await createGig(page, { name: `${tag} in`, amount: "10", date: `${y}-03-09` });
     await createGig(page, { name: `${tag} out`, amount: "20", date: `${y}-04-09` });
     await page.goto(`/gigs?month=3&year=${y}`);
-    await expect(page).toHaveURL(new RegExp(`/jobs\\?kind=freelance&ym=${y}-03$`));
+    await expect(page).toHaveURL(new RegExp(`/freelance\\?ym=${y}-03$`));
     await expect(page.getByTestId("gigs-ym")).toContainText(`March ${y}`);
     await expect(page.locator('[data-testid^="gig-card-"]').filter({ hasText: `${tag} in` })).toHaveCount(1);
     await expect(page.locator('[data-testid^="gig-card-"]').filter({ hasText: `${tag} out` })).toHaveCount(0);
@@ -103,7 +112,7 @@ test.describe("old list URLs redirect", () => {
   test("junk month/year are dropped, not turned into a broken filter", async ({ page }) => {
     for (const qs of ["month=3", "year=2031", "month=13&year=2031", "month=abc&year=2031", "month=3&year=99999"]) {
       await page.goto(`/gigs?${qs}`);
-      await expect(page, qs).toHaveURL(/\/jobs\?kind=freelance$/);
+      await expect(page, qs).toHaveURL(/\/freelance$/);
       await expect(page.getByTestId("gigs-ym")).toHaveCount(0);
     }
   });

@@ -20,7 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="flex-1 min-w-0 flex flex-col">
           <header className="sticky top-0 z-20 bg-bg border-b border-line">
             <div className="px-4 h-14 flex items-center justify-end gap-4">
-              <Link href="/" className="flex items-center gap-2 min-w-0 mr-auto md:hidden">
+              <Link href="/" className="flex items-center gap-2 min-w-0 min-h-11 mr-auto md:hidden">
                 <Logo />
                 <span className="leading-tight min-w-0">
                   <span className="block font-bold text-sm truncate">{APP_NAME}</span>

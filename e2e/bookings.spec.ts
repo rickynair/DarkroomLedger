@@ -68,7 +68,7 @@ test("create booking with events; detail, list card, edit, status, delete confir
   await expect(page).toHaveURL(new RegExp(`/bookings/${id}$`));
   page.once("dialog", (d) => d.accept());
   await page.getByTestId("booking-delete").click();
-  await expect(page).toHaveURL(/\/jobs\?kind=own$/);
+  await expect(page).toHaveURL(/\/own$/);
   expect((await page.goto(`/bookings/${id}`))?.status()).toBe(404);
 });
 
@@ -114,7 +114,7 @@ test("booking list: search, status and category filters, empty state", async ({ 
   const b = await createClient(page, { name: uid("FiltB"), name2: "Second" });
   const id1 = await createBooking(page, { title: `${tag} alpha`, client: a.label, category: "Wedding Photography", status: "enquiry" });
   const id2 = await createBooking(page, { title: `${tag} beta`, client: b.label, category: "Corporate Events", status: "shot" });
-  await page.goto("/jobs?kind=own");
+  await page.goto("/own");
   await page.getByTestId("job-search").fill(tag);
   await page.getByRole("button", { name: "Search" }).click();
   await expect(page.getByTestId(`booking-card-${id1}`)).toBeVisible();
@@ -128,7 +128,7 @@ test("booking list: search, status and category filters, empty state", async ({ 
   await page.goto(`/bookings?q=${encodeURIComponent(a.company!)}`);
   await expect(page.getByTestId(`booking-card-${id1}`)).toBeVisible();
   // status chip through the UI: both are upcoming (the enquiry is not invoiceable yet; the shot job is still ahead)
-  await page.goto(`/jobs?kind=own&q=${encodeURIComponent(tag)}`);
+  await page.goto(`/own?q=${encodeURIComponent(tag)}`);
   await page.getByTestId("jobs-status-upcoming").click();
   await expect(page.getByTestId(`booking-card-${id1}`)).toBeVisible();
   await expect(page.getByTestId("jobs-status-upcoming")).toHaveClass(/border-amber/);
@@ -136,7 +136,7 @@ test("booking list: search, status and category filters, empty state", async ({ 
   await expect(page.getByTestId("jobs-empty")).toContainText("No jobs match");
   // Clear filters resets everything
   await page.getByTestId("jobs-clear").click();
-  await expect(page).toHaveURL(/\/jobs\?kind=own$/);
+  await expect(page).toHaveURL(/\/own$/);
   await expect(page.getByTestId("job-search")).toHaveValue("");
   // wildcard characters are literal
   await page.goto("/bookings?q=%25_%25");
@@ -188,7 +188,7 @@ test("booking -> new invoice prefilled; financials n/m follow draft, sent, paid;
   await expect(page.getByTestId("booking-paid")).toHaveText(fmt(400));
   await expect(page.getByTestId("booking-balance")).toHaveText(fmt(600));
   // Jobs list row shows the invoiced amount (invoiced / paid / balance are on the booking page, checked above)
-  await page.goto(`/jobs?q=${encodeURIComponent(title)}`);
+  await page.goto(`/own?q=${encodeURIComponent(title)}`);
   await expect(page.getByTestId(`booking-card-${id}`)).toContainText(fmt(1000));
 
   // quote for the booking: prefilled too, and never counted
@@ -324,5 +324,5 @@ test("quote convert: creates a booking when none, keeps the existing one otherwi
 test("booking: unknown id 404; filter by unknown status ignored", async ({ page }) => {
   expect((await page.goto("/bookings/99999999"))?.status()).toBe(404);
   await page.goto("/bookings?status=bogus");
-  await expect(page.getByRole("heading", { name: "Jobs" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Own jobs" })).toBeVisible();
 });

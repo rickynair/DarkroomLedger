@@ -41,7 +41,7 @@ test("create, edit and delete a job with every field", async ({ page }) => {
   await page.getByTestId("gig-handover").selectOption("Complete");
   await page.getByTestId("gig-amount").fill("900");
   await saveGigForm(page);
-  await expect(page).toHaveURL(/\/jobs\?kind=freelance&saved=1/);
+  await expect(page).toHaveURL(/\/freelance\?saved=1/);
   await expect(page.getByTestId("gigs-saved")).toBeVisible();
   const card2 = page.getByTestId(`gig-card-${id}`);
   await expect(card2).toContainText(name + " v2");
@@ -78,8 +78,8 @@ test("new job form: short main card, secondary fields collapsed under More detai
 test("Cancel on the job form returns to the Freelance tab", async ({ page }) => {
   await openNewGig(page);
   await page.getByRole("link", { name: "Cancel" }).click();
-  await expect(page).toHaveURL(/\/jobs\?kind=freelance$/);
-  await expect(page.getByTestId("jobs-kind-freelance")).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/\/freelance$/);
+  await expect(page.getByTestId("nav-sidebar").getByRole("link", { name: "Freelance" })).toHaveAttribute("aria-current", "page");
 });
 
 test("stats: To collect, This month and job count follow the jobs (deltas)", async ({ page }) => {
@@ -139,28 +139,28 @@ test("freelance filters: status chips, unpaid and photo filters, ym filter, date
   await expect(page.getByTestId(`job-status-g${ids.A}`)).toHaveText("Upcoming");
 
   // unpaid filter (old links) hides the paid job; handover filter keeps only Incomplete (A, D)
-  await page.goto(`${FREELANCE}&filter=unpaid`);
+  await page.goto(`${FREELANCE}?filter=unpaid`);
   await has("A", "C", "D", "E");
-  await page.goto(`${FREELANCE}&filter=handover`);
+  await page.goto(`${FREELANCE}?filter=handover`);
   await has("A", "D");
 
   // ym narrows by shoot month and combines with the unpaid filter
-  await page.goto(`${FREELANCE}&ym=${y}-03`);
+  await page.goto(`${FREELANCE}?ym=${y}-03`);
   await has("A");
   await expect(page.getByTestId("gigs-ym")).toContainText(`March ${y}`);
-  await page.goto(`${FREELANCE}&ym=${y}-04`);
+  await page.goto(`${FREELANCE}?ym=${y}-04`);
   await has("B");
-  await page.goto(`${FREELANCE}&ym=${y}-04&filter=unpaid`);
+  await page.goto(`${FREELANCE}?ym=${y}-04&filter=unpaid`);
   await has(); // B is paid
   await expect(page.getByTestId("jobs-empty")).toContainText("No jobs match your filters");
-  await page.goto(`${FREELANCE}&ym=${y}-03`);
+  await page.goto(`${FREELANCE}?ym=${y}-03`);
   await page.getByTestId("gigs-ym").getByRole("link", { name: "Clear" }).click();
   await expect(page).not.toHaveURL(/ym=/);
 
   // junk ym ignored (page renders everything)
-  await page.goto(`${FREELANCE}&ym=2031-13`);
+  await page.goto(`${FREELANCE}?ym=2031-13`);
   await has("A", "B", "C", "D", "E");
-  await page.goto(`${FREELANCE}&ym=${y + 20}-07`);
+  await page.goto(`${FREELANCE}?ym=${y + 20}-07`);
   await expect(page.getByTestId("jobs-empty")).toContainText("No jobs match your filters");
 
   for (const k of Object.values(ids)) await deleteGig(page, k);

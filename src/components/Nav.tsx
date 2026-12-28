@@ -80,7 +80,7 @@ export function NavEffects() {
 
   useEffect(() => {
     // Not on forms, where leaving would lose what was typed.
-    if (!section || /\/(new|edit)$/.test(path)) return;
+    if (!section || /\/(new|edit|fix)$/.test(path)) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== "n" || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;

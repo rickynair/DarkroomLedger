@@ -65,7 +65,7 @@ test("setup: known payments and freelance jobs in 2015/2016", async ({ page }) =
   await createGig(page, { name: `${TAG} unpaid mar`, amount: "700", date: "2016-03-20" });
   await createGig(page, { name: `${TAG} legacy apr`, amount: "80", date: "2016-04-02", paid: true, paidDate: "2016-04-02" });
   await createGig(page, { name: `${TAG} late pay`, amount: "60", date: "2016-03-25", paid: true, paidDate: "2016-05-02" }); // shot in Mar, paid in May
-  for (const k of ["paid mar", "unpaid mar", "legacy apr", "late pay"]) ids[k] = await gigId(page, `${TAG} ${k}`, "&ym=" + (k === "late pay" || k === "paid mar" || k === "unpaid mar" ? "2016-03" : "2016-04"));
+  for (const k of ["paid mar", "unpaid mar", "legacy apr", "late pay"]) ids[k] = await gigId(page, `${TAG} ${k}`, "?ym=" + (k === "late pay" || k === "paid mar" || k === "unpaid mar" ? "2016-03" : "2016-04"));
   // an older job that was marked paid before paid dates existed: no paid_date, so it counts in its shoot month
   await sql("update freelance_gigs set paid_date = null where id = $1", [ids["legacy apr"]]);
 });
@@ -366,7 +366,7 @@ test("still to collect: sent invoice balances + unpaid freelance jobs; drafts, v
   await expect(page).toHaveURL(/\/money\?tab=invoices$/);
   await page.goto("/earnings");
   await page.getByTestId("earnings-collect").getByRole("link", { name: "Freelance jobs" }).click();
-  await expect(page).toHaveURL(/\/jobs\?kind=freelance&filter=unpaid$/);
+  await expect(page).toHaveURL(/\/freelance\?filter=unpaid$/);
   await deleteGig(page, gid);
 });
 

@@ -33,7 +33,7 @@ async function newGig(page: Page, g: Parameters<typeof fillGig>[1] & { start?: s
   }
   made.gigs.push(g.name);
   await page.getByTestId("gig-save").click();
-  await expect(page).toHaveURL(/\/jobs\?kind=freelance&saved=1/);
+  await expect(page).toHaveURL(/\/freelance\?saved=1/);
 }
 const gigRow = async (name: string) => (await sql<any>("select *, shoot_date::text as shoot_date, start_time::text as start_time from freelance_gigs where name = $1 order by id desc limit 1", [name]))[0];
 
@@ -58,7 +58,7 @@ test("not connected: card, inbox, Home and the fallback template link", async ({
   // The job page offers a plain Google Calendar template link (no sign-in, no colour).
   const name = uid("Template Job");
   await newGig(page, { name, owner: "Acme", date: D(20), time: "PM", amount: "500", location: "KLCC" });
-  await page.goto("/jobs?kind=freelance");
+  await page.goto("/freelance");
   await page.locator('[data-testid^="gig-card-"]').filter({ hasText: name }).click();
   const href = await page.getByTestId("calendar-template-0").getAttribute("href");
   expect(href).toContain("https://calendar.google.com/calendar/render?action=TEMPLATE");
@@ -181,8 +181,10 @@ test("inbox: only mapped colours, suggested client, Home badge, Wrong type", asy
   // Home shows the badge once the count has been saved by the inbox.
   await page.goto("/");
   await expect(page.getByTestId("home-calendar-badge")).toHaveText("5");
-  await page.goto("/bookings");
-  await expect(page.getByTestId("bookings-calendar-link")).toContainText("5 to add");
+  for (const section of ["/own", "/freelance"]) {
+    await page.goto(section);
+    await expect(page.getByTestId("bookings-calendar-link")).toContainText("5 to add");
+  }
 });
 
 test("Add (freelance) is prefilled, links the entry and leaves the inbox without a second Google entry", async ({ page }) => {
@@ -457,7 +459,7 @@ test("changed in Google: explicit choices, never silent", async ({ page }) => {
 test("no token ever reaches a page, a response, a backup or a CSV", async ({ page, request }) => {
   const secrets = [REFRESH_SECRET, "fake-access-token", "fake-client-secret"];
   const bodies: string[] = [];
-  for (const url of ["/settings", "/calendar", "/", "/bookings", "/jobs?kind=freelance", "/api/google/pending", "/settings/backup",
+  for (const url of ["/settings", "/calendar", "/", "/own", "/freelance", "/api/google/pending", "/settings/backup",
     "/settings/export/summary.csv?year=2026", "/settings/export/invoices.csv?year=2026", "/settings/export/payments.csv?year=2026", "/settings/export/expenses.csv?year=2026"]) {
     const r = await request.get(url);
     bodies.push(await r.text());

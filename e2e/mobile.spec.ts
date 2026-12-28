@@ -4,7 +4,7 @@ import { createClient, deleteDoc, fillItem, hydrated, kl, openNewDoc, quickInvoi
 import { createBooking, deleteBooking } from "./bk";
 import { sql } from "./dbx";
 
-const PAGES = ["/", "/clients", "/clients/new", "/clients/new?kind=freelance", "/clients?kind=freelance", "/catalog", "/catalog/terms", "/settings", "/earnings", "/earnings?view=year", "/bookings", "/jobs?kind=freelance", "/gigs/new"];
+const PAGES = ["/", "/clients", "/clients/new", "/clients/new?kind=freelance", "/clients?kind=freelance", "/catalog", "/catalog/terms", "/settings", "/earnings", "/earnings?view=year", "/own", "/freelance", "/gigs/new", "/more", "/money"];
 
 test.describe("mobile 390px", () => {
   test.use({ viewport: { width: 390, height: 844 } });
@@ -36,21 +36,24 @@ test.describe("mobile 390px", () => {
     expect(o).toBeLessThanOrEqual(0);
   });
 
-  test("bottom nav visible, top nav hidden, nav links work", async ({ page }) => {
+  test("bottom nav visible, sidebar hidden, nav links work", async ({ page }) => {
     await page.goto("/clients");
-    const bottom = page.getByRole("navigation", { name: "Main" }).and(page.locator("nav.fixed"));
+    const bottom = page.getByTestId("nav-bottom");
     await expect(bottom).toBeVisible();
-    await expect(page.locator("nav.hidden")).toBeHidden();
-    for (const [label, url] of [["Jobs", /\/jobs/], ["Money", /\/money/], ["Clients", /\/clients/]] as const) {
+    await expect(page.getByTestId("nav-sidebar")).toBeHidden();
+    for (const [label, url] of [["Freelance", /\/freelance$/], ["Own jobs", /\/own$/], ["Money", /\/money$/], ["More", /\/more$/]] as const) {
       await bottom.getByRole("link", { name: label }).click();
       await expect(page).toHaveURL(url);
       await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
     }
-    // nav items are tappable (>= 40px high) and within viewport
+    // Clients now sits under More
+    await page.getByTestId("more-clients").click();
+    await expect(page).toHaveURL(/\/clients$/);
+    // nav items are tappable (>= 44px high) and within viewport
     for (const a of await bottom.getByRole("link").all()) {
       const b = await a.boundingBox();
-      expect(b!.height).toBeGreaterThanOrEqual(40);
-      expect(b!.x + b!.width).toBeLessThanOrEqual(393.5);
+      expect(b!.height).toBeGreaterThanOrEqual(44);
+      expect(b!.x + b!.width).toBeLessThanOrEqual(390.5);
     }
   });
 
@@ -58,7 +61,7 @@ test.describe("mobile 390px", () => {
     await page.goto("/settings?advanced=1");
     await page.getByTestId("settings-save").scrollIntoViewIfNeeded();
     const save = await page.getByTestId("settings-save").boundingBox();
-    const nav = await page.locator("nav.fixed").boundingBox();
+    const nav = await page.getByTestId("nav-bottom").boundingBox();
     expect(save!.y + save!.height).toBeLessThanOrEqual(nav!.y + 1);
     await page.getByTestId("settings-logout").scrollIntoViewIfNeeded();
     await expect(page.getByRole("button", { name: "Log out", exact: true })).toBeVisible();
@@ -92,10 +95,10 @@ test.describe("mobile 390px", () => {
 
 test.describe("desktop-layout nav at 1280", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
-  test("top nav visible, bottom nav hidden", async ({ page }) => {
+  test("sidebar visible, bottom nav hidden", async ({ page }) => {
     await page.goto("/clients");
-    await expect(page.locator("nav.hidden.lg\\:flex")).toBeVisible();
-    await expect(page.locator("nav.fixed")).toBeHidden();
+    await expect(page.getByTestId("nav-sidebar")).toBeVisible();
+    await expect(page.getByTestId("nav-bottom")).toBeHidden();
   });
 });
 
@@ -144,7 +147,7 @@ test.describe("mobile 390px core flows", () => {
     const bar = page.locator(".action-bar");
     await expect(bar).toBeVisible();
     // 1) bar sits above the bottom nav, not under it
-    const nav = (await page.locator("nav.fixed").boundingBox())!;
+    const nav = (await page.getByTestId("nav-bottom").boundingBox())!;
     const b0 = (await bar.boundingBox())!;
     expect(b0.y + b0.height).toBeLessThanOrEqual(nav.y + 1);
     // 2) a field focused by keyboard/programmatically from the top is not left under the bar
@@ -166,22 +169,25 @@ test.describe("mobile 390px core flows", () => {
     await expect(page.getByTestId("doc-save")).toBeInViewport();
   });
 
-  test("nav labels: Home instead of Dashboard, 5 tabs (Home, Jobs, Money, Clients, More), all destinations reachable", async ({ page }) => {
+  test("nav labels: Home instead of Dashboard, 5 tabs (Home, Freelance, Own jobs, Money, More), all destinations reachable", async ({ page }) => {
     await page.goto("/money?tab=invoices");
     const hideDev = () => page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
     await hideDev();
-    const bottom = page.locator("nav.fixed");
+    const bottom = page.getByTestId("nav-bottom");
     await expect(bottom.getByText("Home", { exact: true })).toBeVisible();
     await expect(bottom.getByText("Dashboard", { exact: true })).toHaveCount(0);
     await expect(bottom.locator("svg")).toHaveCount(5);
-    await expect(bottom.getByRole("link")).toHaveText(["Home", "Jobs", "Money", "Clients", "More"]);
-    for (const [label, url] of [["Jobs", /\/jobs$/], ["Money", /\/money$/], ["Clients", /\/clients$/], ["More", /\/more$/], ["Home", new RegExp(`localhost:${process.env.E2E_PORT ?? 3100}/$`)]] as const) {
+    await expect(bottom.getByRole("link")).toHaveText(["Home", "Freelance", "Own jobs", "Money", "More"]);
+    for (const [label, url] of [["Freelance", /\/freelance$/], ["Own jobs", /\/own$/], ["Money", /\/money$/], ["More", /\/more$/], ["Home", new RegExp(`localhost:${process.env.E2E_PORT ?? 3100}/$`)]] as const) {
       await bottom.getByRole("link", { name: label }).click();
       await expect(page).toHaveURL(url);
       await hideDev();
       await expect(bottom.getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
     }
-    // Services are under More, Settings on the header gear
+    // Clients and Services are under More, Settings on the header gear
+    await page.goto("/more");
+    await page.getByTestId("more-clients").click();
+    await expect(page).toHaveURL(/\/clients$/);
     await page.goto("/more");
     await page.getByTestId("more-services").click();
     await expect(page).toHaveURL(/\/catalog$/);
@@ -195,7 +201,7 @@ test.describe("mobile 390px core flows", () => {
     for (const id of ["payment-amount", "payment-save"]) {
       await page.getByTestId(id).scrollIntoViewIfNeeded();
       const b = (await page.getByTestId(id).boundingBox())!;
-      const nav = (await page.locator("nav.fixed").boundingBox())!;
+      const nav = (await page.getByTestId("nav-bottom").boundingBox())!;
       expect(b.y + b.height).toBeLessThanOrEqual(nav.y + 1);
     }
   });
@@ -231,7 +237,7 @@ test.describe("mobile home", () => {
     }
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     const btn = (await page.getByTestId("new-invoice").boundingBox())!;
-    const nav = (await page.locator("nav.fixed").boundingBox())!;
+    const nav = (await page.getByTestId("nav-bottom").boundingBox())!;
     expect(btn.y + btn.height).toBeLessThanOrEqual(nav.y + 1);
     await deleteBooking(page, bk);
     await sql("delete from documents where id = $1", [inv.id]); // sent invoices cannot be deleted in the UI; keep shared data tidy

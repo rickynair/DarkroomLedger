@@ -2,14 +2,14 @@ import { test, expect, type Page } from "@playwright/test";
 
 const hideDevOverlay = (p: Page) => p.addStyleTag({ content: "nextjs-portal{display:none!important}" });
 const overflow = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-const bottom = (p: Page) => p.locator("nav.fixed");
-const top = (p: Page) => p.locator("header nav");
+const bottom = (p: Page) => p.getByTestId("nav-bottom");
+const side = (p: Page) => p.getByTestId("nav-sidebar");
 const gear = (p: Page) => p.getByTestId("settings-gear");
 const ask = (p: Page) => p.getByTestId("assistant-open");
 
-const TABS = ["Home", "Jobs", "Money", "Clients", "More"];
-const TAB_URLS = [new RegExp(`localhost:${process.env.E2E_PORT ?? 3100}/$`), /\/jobs$/, /\/money$/, /\/clients$/, /\/more$/];
-const APP_PAGES = ["/", "/jobs", "/jobs?kind=freelance", "/jobs/new", "/bookings/new", "/money", "/money?tab=invoices", "/money?tab=quotes", "/clients", "/more", "/catalog", "/gigs/new", "/settings"];
+const TABS = ["Home", "Freelance", "Own jobs", "Money", "More"];
+const TAB_URLS = [new RegExp(`localhost:${process.env.E2E_PORT ?? 3100}/$`), /\/freelance$/, /\/own$/, /\/money$/, /\/more$/];
+const APP_PAGES = ["/", "/freelance", "/own", "/jobs/new", "/bookings/new", "/money", "/money?tab=invoices", "/money?tab=quotes", "/clients", "/more", "/catalog", "/gigs/new", "/settings"];
 
 test.describe("mobile bottom bar (390px)", () => {
   test.use({ viewport: { width: 390, height: 844 } });
@@ -19,9 +19,9 @@ test.describe("mobile bottom bar (390px)", () => {
     await hideDevOverlay(page);
   });
 
-  test("5 tabs Home/Jobs/Money/Clients/More, top bar hidden", async ({ page }) => {
+  test("5 tabs Home/Freelance/Own jobs/Money/More, sidebar hidden", async ({ page }) => {
     await expect(bottom(page)).toBeVisible();
-    await expect(top(page)).toBeHidden();
+    await expect(side(page)).toBeHidden();
     await expect(bottom(page).getByRole("link")).toHaveText(TABS);
     await expect(bottom(page).locator("svg")).toHaveCount(5);
     await expect(bottom(page).getByRole("button")).toHaveCount(0); // More is a page, not a sheet
@@ -55,9 +55,11 @@ test.describe("mobile bottom bar (390px)", () => {
     expect(await cur("/quotes")).toEqual(["Money"]); // Earnings | Invoices | Quotes share one tab
     expect(await cur("/quotes/new")).toEqual(["Money"]);
     expect(await cur("/invoices/new")).toEqual(["Money"]);
-    expect(await cur("/jobs?kind=freelance")).toEqual(["Jobs"]);
-    expect(await cur("/gigs/new")).toEqual(["Jobs"]); // freelance job form belongs to Jobs
-    expect(await cur("/bookings/new")).toEqual(["Jobs"]);
+    expect(await cur("/freelance")).toEqual(["Freelance"]);
+    expect(await cur("/gigs/new")).toEqual(["Freelance"]); // the freelance job form belongs to Freelance
+    expect(await cur("/own")).toEqual(["Own jobs"]);
+    expect(await cur("/bookings/new")).toEqual(["Own jobs"]);
+    expect(await cur("/clients")).toEqual(["More"]);
     expect(await cur("/earnings?view=year")).toEqual(["Money"]);
     expect(await cur("/catalog")).toEqual(["More"]);
     expect(await cur("/settings")).toEqual(["More"]);
@@ -71,7 +73,7 @@ test.describe("mobile bottom bar (390px)", () => {
       await expect(ask(page), path).toBeVisible();
       await expect(gear(page), path).toBeVisible();
       await expect(ask(page)).toHaveAccessibleName("Ask Darkroom");
-      await expect(ask(page).getByText("Ask", { exact: true })).toBeHidden(); // label hidden below lg: icon only
+      await expect(ask(page).getByText("Ask", { exact: true })).toBeHidden(); // label hidden below md: icon only
       await expect(gear(page)).toHaveAccessibleName("Settings");
       await expect(gear(page)).toHaveAttribute("href", "/settings");
       for (const el of [ask(page), gear(page)]) {
@@ -106,7 +108,7 @@ test.describe("mobile bottom bar (390px)", () => {
   test("Services and the rarely used tools are reached from More; Quotes from Money", async ({ page }) => {
     await page.goto("/more");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("More");
-    for (const id of ["services", "settings", "todos", "expenses", "board", "vendors", "reminders", "calendar", "activity"]) await expect(page.getByTestId(`more-${id}`), id).toBeVisible();
+    for (const id of ["clients", "services", "settings", "todos", "expenses", "board", "vendors", "reminders", "calendar", "activity"]) await expect(page.getByTestId(`more-${id}`), id).toBeVisible();
     await page.getByTestId("more-services").click();
     await expect(page).toHaveURL(/\/catalog$/);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(/Services/);
@@ -135,23 +137,26 @@ test.describe("mobile bottom bar (390px)", () => {
 });
 
 test.describe("breakpoints", () => {
-  test("1280px: top bar with 5 links (Home, Jobs, Money, Clients, More), no bottom bar", async ({ page }) => {
+  test("1280px: sidebar with 5 links (Home, Freelance, Own jobs, Money, More), no bottom bar", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/money");
-    await expect(top(page)).toBeVisible();
-    await expect(top(page).getByRole("link")).toHaveText(TABS);
-    await expect(top(page).getByRole("link", { name: "Money" })).toHaveAttribute("aria-current", "page");
-    await expect(top(page).getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current", "page");
+    await expect(side(page)).toBeVisible();
+    await expect(side(page).getByRole("link")).toHaveText(TABS);
+    await expect(side(page).getByRole("link", { name: "Money" })).toHaveAttribute("aria-current", "page");
+    await expect(side(page).getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current", "page");
+    await expect(page.locator("header nav")).toHaveCount(0); // no top nav any more
     await expect(bottom(page)).toBeHidden();
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     // desktop shows the Ask label next to its icon; the gear sits on the right
     await expect(ask(page).getByText("Ask", { exact: true })).toBeVisible();
     await expect(gear(page)).toBeVisible();
-    await top(page).getByRole("link", { name: "Jobs" }).click();
-    await expect(page).toHaveURL(/\/jobs$/);
-    await expect(top(page).getByRole("link", { name: "Jobs" })).toHaveAttribute("aria-current", "page");
+    for (const [i, label] of TABS.entries()) {
+      await side(page).getByRole("link", { name: label }).click();
+      await expect(page).toHaveURL(TAB_URLS[i]);
+      await expect(side(page).getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
+      await expect(side(page).locator("a[aria-current=page]")).toHaveCount(1);
+    }
     await page.goto("/");
-    await expect(top(page).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("button", { name: "Log out" })).toHaveCount(0); // moved to Settings
   });
 
@@ -159,61 +164,68 @@ test.describe("breakpoints", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     for (const path of ["/money?tab=quotes", "/money?tab=invoices", "/quotes/new"]) {
       await page.goto(path);
-      await expect(top(page).getByRole("link", { name: "Money" }), path).toHaveAttribute("aria-current", "page");
-      await expect(top(page).getByRole("link", { name: "Jobs" })).not.toHaveAttribute("aria-current", "page");
+      await expect(side(page).getByRole("link", { name: "Money" }), path).toHaveAttribute("aria-current", "page");
+      for (const other of ["Freelance", "Own jobs"]) await expect(side(page).getByRole("link", { name: other })).not.toHaveAttribute("aria-current", "page");
     }
     await page.goto("/catalog");
-    await expect(top(page).getByRole("link", { name: "More" })).toHaveAttribute("aria-current", "page");
+    await expect(side(page).getByRole("link", { name: "More" })).toHaveAttribute("aria-current", "page");
   });
 
-  test("1024px (lg): top bar already shows with Ask + gear, no overflow in the header", async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 768 });
+  test("768px (md): sidebar already shows with Ask + gear, no overflow in the header", async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
     await page.goto("/");
-    await expect(top(page)).toBeVisible();
+    await expect(side(page)).toBeVisible();
     await expect(bottom(page)).toBeHidden();
     expect(await overflow(page)).toBeLessThanOrEqual(0);
-    const links = await top(page).getByRole("link").all();
+    const links = await side(page).getByRole("link").all();
     expect(links).toHaveLength(5);
-    for (const l of links) { const b = (await l.boundingBox())!; expect(b.x + b.width).toBeLessThanOrEqual(1024); }
+    for (const l of links) { const b = (await l.boundingBox())!; expect(b.x + b.width).toBeLessThanOrEqual(768); }
     await expect(ask(page)).toBeInViewport({ ratio: 1 });
     await expect(gear(page)).toBeInViewport({ ratio: 1 });
-    // the nav must not run into the Ask button
-    const lastLink = (await links[links.length - 1].boundingBox())!;
-    const askBox = (await ask(page).boundingBox())!;
-    expect(lastLink.x + lastLink.width).toBeLessThanOrEqual(askBox.x);
+    // the sidebar must not run into the Ask button or the content
+    const nav = (await side(page).boundingBox())!;
+    expect(nav.x + nav.width).toBeLessThanOrEqual((await ask(page).boundingBox())!.x);
+    expect(nav.x + nav.width).toBeLessThanOrEqual((await page.locator("main").boundingBox())!.x);
   });
 
-  test("1023px: bottom bar", async ({ page }) => {
-    await page.setViewportSize({ width: 1023, height: 768 });
+  test("767px: bottom bar", async ({ page }) => {
+    await page.setViewportSize({ width: 767, height: 768 });
     await page.goto("/");
     await expect(bottom(page)).toBeVisible();
-    await expect(top(page)).toBeHidden();
+    await expect(side(page)).toBeHidden();
     await expect(bottom(page).getByRole("link")).toHaveCount(5);
     await expect(ask(page).getByText("Ask", { exact: true })).toBeHidden();
   });
 
-  test("800px (tablet): bottom bar, top bar hidden, content not covered", async ({ page }) => {
-    await page.setViewportSize({ width: 800, height: 900 });
-    await page.goto("/gigs/new");
-    await hideDevOverlay(page);
-    await expect(bottom(page)).toBeVisible();
-    await expect(top(page)).toBeHidden();
-    await expect(bottom(page).getByRole("link")).toHaveText(TABS);
-    expect(await overflow(page)).toBeLessThanOrEqual(0);
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    const save = (await page.getByTestId("gig-save").boundingBox())!;
-    const nav = (await bottom(page).boundingBox())!;
-    expect(save.y + save.height).toBeLessThanOrEqual(nav.y + 1);
-    await gear(page).click();
-    await expect(page).toHaveURL(/\/settings$/);
-  });
+  for (const [width, phone] of [[767, true], [800, false]] as const) {
+    test(`${width}px: ${phone ? "bottom bar" : "sidebar (tablet)"}, content not covered`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/gigs/new");
+      await hideDevOverlay(page);
+      await expect(bottom(page)).toBeVisible({ visible: phone });
+      await expect(side(page)).toBeVisible({ visible: !phone });
+      await expect((phone ? bottom(page) : side(page)).getByRole("link")).toHaveText(TABS);
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      const save = (await page.getByTestId("gig-save").boundingBox())!;
+      if (phone) expect(save.y + save.height).toBeLessThanOrEqual((await bottom(page).boundingBox())!.y + 1);
+      else {
+        const nav = (await side(page).boundingBox())!;
+        expect(save.x).toBeGreaterThanOrEqual(nav.x + nav.width);
+        await expect(page.getByTestId("gig-save")).toBeInViewport({ ratio: 1 });
+      }
+      await gear(page).click();
+      await expect(page).toHaveURL(/\/settings$/);
+    });
+  }
 
-  test("resizing from phone to desktop swaps the bottom bar for the top bar", async ({ page }) => {
+  test("resizing from phone to desktop swaps the bottom bar for the sidebar", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/clients");
     await expect(bottom(page)).toBeVisible();
+    await expect(side(page)).toBeHidden();
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(bottom(page)).toBeHidden();
-    await expect(top(page)).toBeVisible();
+    await expect(side(page)).toBeVisible();
   });
 });

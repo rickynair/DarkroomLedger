@@ -144,12 +144,14 @@ test("yearly goal now lives in Money > Earnings", async ({ page }) => {
   await sql("update business_profile set yearly_target = null where id = 1");
 });
 
-test("Quick-add button opens the add menu on Jobs and is hidden on forms", async ({ page }) => {
-  await page.goto("/jobs");
-  await page.getByTestId("quick-add-btn").click();
-  await page.getByTestId("quick-jobs").click();
-  await expect(page).toHaveURL(/\/jobs\/new/);
-  await expect(page.getByTestId("quick-add")).toHaveCount(0);
+test("Quick-add button opens the add menu on each section and is hidden on forms", async ({ page }) => {
+  for (const kind of ["freelance", "own"]) {
+    await page.goto(`/${kind}`);
+    await page.getByTestId("quick-add-btn").click();
+    await page.getByTestId("quick-jobs").click();
+    await expect(page).toHaveURL(new RegExp(`/jobs/new\\?kind=${kind}$`));
+    await expect(page.getByTestId("quick-add")).toHaveCount(0);
+  }
 });
 
 test("Add job: short form, Own and Freelance toggle, clash warning, More details", async ({ page }) => {
@@ -163,7 +165,7 @@ test("Add job: short form, Own and Freelance toggle, clash warning, More details
   for (const t of ["booking-category", "booking-status", "booking-notes"]) await expect(page.getByTestId(t), t).toBeHidden();
   await expect(page.getByTestId("clash-warning")).toHaveCount(0);
   await page.getByTestId("booking-event-date-0").fill(d);
-  await expect(page.getByTestId("clash-warning")).toContainText(/already have \d* ?jobs?/);
+  await expect(page.getByTestId("clash-warning")).toContainText(/already have (a job|\d+ jobs)/);
   await expect(page.getByTestId("clash-warning")).toContainText(t1);
   await page.getByTestId("booking-event-date-0").fill(kl(41));
   await expect(page.getByTestId("clash-warning")).toHaveCount(0);

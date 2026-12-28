@@ -48,7 +48,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         <label htmlFor="client-search" className="sr-only">Search clients</label>
         <input id="client-search" name="q" type="search" defaultValue={q} data-testid="client-search"
           placeholder="Search name, company or email" className="input" />
-        <button type="submit" className="btn btn-ghost">Search</button>
+        <button type="submit" className="btn btn-ghost shrink-0">Search</button>
       </form>
       {tags.length > 0 && (
         <div className="flex gap-2 overflow-x-auto" aria-label="Filter by tag" data-testid="client-tag-filter">

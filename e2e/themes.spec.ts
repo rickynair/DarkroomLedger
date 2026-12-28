@@ -62,7 +62,7 @@ test("picking Paper persists server-side: survives reload and a new page load on
   await expect(html(page)).toHaveAttribute("data-theme", "paper");
   await expect(page.getByTestId("theme-paper")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("theme-darkroom")).toHaveAttribute("aria-pressed", "false");
-  for (const path of ["/", "/bookings", "/earnings", "/invoices", "/clients"]) {
+  for (const path of ["/", "/own", "/freelance", "/earnings", "/invoices", "/clients"]) {
     await page.goto(path);
     await expect(html(page), path).toHaveAttribute("data-theme", "paper");
   }
@@ -88,7 +88,7 @@ test("cross-device: a brand new browser context signing in as the owner gets the
 test("no flash: the server-rendered HTML already carries data-theme and the theme-color", async ({ page }) => {
   await settings(page);
   await pick(page, "midnight");
-  for (const path of ["/", "/settings", "/earnings", "/bookings"]) {
+  for (const path of ["/", "/settings", "/earnings", "/own", "/freelance"]) {
     const res = await page.request.get(path); // raw HTML, no JavaScript involved
     expect(res.status()).toBe(200);
     const body = await res.text();
@@ -174,13 +174,13 @@ test("contrast check script (scripts/check-themes.mjs) passes for all 11 themes"
   expect(out).not.toContain("FAIL");
 });
 
-test("all 11 themes: Home, Bookings, Earnings, Invoices, Settings at 390px have no horizontal overflow and readable text", async ({ page }) => {
+test("all 11 themes: Home, Freelance, Own jobs, Money, Invoices, Settings at 390px have no horizontal overflow and readable text", async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await settings(page);
   for (const t of THEMES) {
     await pick(page, t.id);
-    for (const path of ["/", "/jobs", "/money", "/money?tab=invoices", "/settings?advanced=1"]) {
+    for (const path of ["/", "/freelance", "/own", "/money", "/money?tab=invoices", "/settings?advanced=1"]) {
       await page.goto(path);
       await expect(html(page), `${t.id} ${path}`).toHaveAttribute("data-theme", t.id);
       await expect(page.locator("main")).toBeVisible();

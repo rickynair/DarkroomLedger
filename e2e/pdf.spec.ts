@@ -81,7 +81,7 @@ test.describe("in-app PDF viewer (phone, home-screen style)", () => {
     await expect(page.getByTestId("pdf-title")).toContainText(inv.number);
     await expect(page.getByTestId("pdf-pages").locator("canvas").first()).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId("pdf-error")).toHaveCount(0);
-    await expect(page.locator("nav.fixed")).toBeVisible();
+    await expect(page.getByTestId("nav-bottom")).toBeVisible();
     const back = page.getByTestId("pdf-back");
     expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
