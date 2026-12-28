@@ -18,15 +18,15 @@ export async function DocList({ type, q, status }: { type: DocType; q: string; s
     `min-h-11 min-w-11 px-3 inline-flex items-center justify-center rounded-full border text-sm ${active ? "border-amber text-amber bg-surface2" : "border-line text-muted"}`;
   return (
     <div className="grid gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="font-bold text-lg">{type === "invoice" ? "Invoices" : "Quotes"}</h2>
-        <Link href={`${base}/new`} data-testid="doc-new" className="btn">New {type}</Link>
-      </div>
       {type === "invoice" && (
         <Link href="/reminders" data-testid="doc-reminders-link" className="text-sm text-amber underline min-h-11 inline-flex items-center justify-self-start">
           WhatsApp reminders &rsaquo;
         </Link>
       )}
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-bold text-lg">{type === "invoice" ? "Invoices" : "Quotes"}</h2>
+        <Link href={`${base}/new`} data-testid="doc-new" className="btn">New {type}</Link>
+      </div>
       <form role="search" className="flex gap-2">
         <input type="hidden" name="tab" value={type === "invoice" ? "invoices" : "quotes"} />
         {status && <input type="hidden" name="status" value={status} />}

@@ -48,7 +48,7 @@ export async function EarningsView({ sp }: { sp: EarningsSP }) {
     expenses: r.reduce((s, m) => s + m.expenses, 0), profit: r.reduce((s, m) => s + m.profit, 0),
   });
   const modes = (
-    <div role="tablist" aria-label="What to show" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface2 border border-line">
+    <div role="tablist" aria-label="What to show" className="grid grid-cols-2 gap-1 p-1 min-w-0 rounded-xl bg-surface2 border border-line">
       {([["received", "Received"], ["profit", "Profit"]] as const).map(([k, label]) => (
         <Link key={k} role="tab" aria-selected={(k === "profit") === profit} href={`/money?tab=earnings&view=${view}${sp.m && view === "month" ? `&m=${sp.m}` : ""}${sp.y && view === "year" ? `&y=${sp.y}` : ""}${k === "profit" ? "&mode=profit" : ""}`}
           data-testid={`earnings-mode-${k}`}
@@ -66,7 +66,7 @@ export async function EarningsView({ sp }: { sp: EarningsSP }) {
   );
 
   const tabs = (
-    <div role="tablist" aria-label="Period" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface2 border border-line">
+    <div role="tablist" aria-label="Period" className="grid grid-cols-2 gap-1 p-1 min-w-0 rounded-xl bg-surface2 border border-line">
       {(["month", "year"] as const).map((v) => (
         <Link key={v} role="tab" aria-selected={view === v} href={`/money?tab=earnings&view=${v}${mq}`} data-testid={`earnings-tab-${v}`}
           className={`min-h-11 grid place-items-center rounded-lg text-sm font-semibold ${view === v ? "bg-accent-solid text-[color:var(--on-accent)]" : "text-muted"}`}>
@@ -76,8 +76,10 @@ export async function EarningsView({ sp }: { sp: EarningsSP }) {
     </div>
   );
 
+  const controls = <div className="grid grid-cols-2 gap-2" data-testid="earnings-controls">{tabs}{modes}</div>;
+
   const toCollect = (
-    <section className="card grid gap-2" aria-label="Still to collect" data-testid="earnings-collect">
+    <section id="collect" className="card grid gap-2 scroll-mt-20" aria-label="Still to collect" data-testid="earnings-collect">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="font-semibold">Still to collect</h2>
         <span className="font-bold text-amber" data-testid="earnings-collect-total">{rm(collect.total)}</span>
@@ -98,20 +100,20 @@ export async function EarningsView({ sp }: { sp: EarningsSP }) {
     const nextYm = addMonths(ym, 1);
     return (
       <div className="grid gap-4 min-w-0">
-        <h2 className="font-bold text-lg">Earnings</h2>
-        {tabs}
-        {modes}
+        <h2 className="sr-only">Earnings</h2>
+        {controls}
         <div className="flex items-center justify-between gap-2">
           <Link href={`/money?tab=earnings&view=month&m=${prevYm}${mq}`} aria-label="Previous month" className="btn btn-ghost min-w-11 !px-3" data-testid="earnings-prev">‹</Link>
           <h2 className="font-semibold" data-testid="earnings-period">{monthLabel(ym, true)}</h2>
           {ym < nowYm ? <Link href={`/money?tab=earnings&view=month&m=${nextYm}${mq}`} aria-label="Next month" className="btn btn-ghost min-w-11 !px-3" data-testid="earnings-next">›</Link> : <span className="min-w-11" />}
         </div>
-        <section className="card grid gap-1" aria-label="Received">
-          <div className="label !mb-0">Received</div>
-          <div className="text-2xl font-bold" data-testid="earnings-received">{rm(cur.total)}</div>
-          <Trend now={cur.total} before={prev.total} vs={monthLabel(prevYm)} partial={ym === nowYm} />
-        </section>
-        <section className="card"><EarningsChart key={ym} caption={`Money received, last 7 months to ${monthLabel(ym)}`} selected={ym}
+        <section id="received" className="card grid gap-3 scroll-mt-20" aria-label="Received">
+          <div className="grid gap-1">
+            <div className="label !mb-0">Received</div>
+            <div className="text-2xl font-bold" data-testid="earnings-received">{rm(cur.total)}</div>
+            <Trend now={cur.total} before={prev.total} vs={monthLabel(prevYm)} partial={ym === nowYm} />
+          </div>
+          <EarningsChart key={ym} caption={`Money received, last 7 months to ${monthLabel(ym)}`} selected={ym}
           bars={rows.map((r) => ({ key: r.ym, label: monthLabel(r.ym), mine: r.mine, freelance: r.freelance }))} /></section>
         {profit && <ProfitSection rows={pRows} totals={sumOf(pRows.slice(-1))} selected={ym} periodLabel={monthLabel(ym, true)} caption={`Profit, last 7 months to ${monthLabel(ym)}`} toPay={toPay} />}
         {ym === nowYm && toCollect}
@@ -136,20 +138,20 @@ export async function EarningsView({ sp }: { sp: EarningsSP }) {
   const vs = y === thisYear ? `${MONTHS_SHORT[0]}–${MONTHS_SHORT[cutoff - 1]} ${y - 1}` : String(y - 1);
   return (
     <div className="grid gap-4 min-w-0">
-      <h2 className="font-bold text-lg">Earnings</h2>
-      {tabs}
-      {modes}
+      <h2 className="sr-only">Earnings</h2>
+      {controls}
       <div className="flex items-center justify-between gap-2">
         <Link href={`/money?tab=earnings&view=year&y=${y - 1}${mq}`} aria-label="Previous year" className="btn btn-ghost min-w-11 !px-3" data-testid="earnings-prev">‹</Link>
         <h2 className="font-semibold" data-testid="earnings-period">{y}</h2>
         {y < thisYear ? <Link href={`/money?tab=earnings&view=year&y=${y + 1}${mq}`} aria-label="Next year" className="btn btn-ghost min-w-11 !px-3" data-testid="earnings-next">›</Link> : <span className="min-w-11" />}
       </div>
-      <section className="card grid gap-1" aria-label="Received">
-        <div className="label !mb-0">Received in {y}</div>
-        <div className="text-2xl font-bold" data-testid="earnings-received">{rm(yearTotal)}</div>
-        <Trend now={sum(rows)} before={sum(lastYr)} vs={vs} />
-      </section>
-      <section className="card"><EarningsChart key={y} caption={`Money received each month of ${y}`} selected={rows.findLast((r) => r.total > 0)?.ym ?? rows[0].ym}
+      <section className="card grid gap-3" aria-label="Received">
+        <div className="grid gap-1">
+          <div className="label !mb-0">Received in {y}</div>
+          <div className="text-2xl font-bold" data-testid="earnings-received">{rm(yearTotal)}</div>
+          <Trend now={sum(rows)} before={sum(lastYr)} vs={vs} />
+        </div>
+        <EarningsChart key={y} caption={`Money received each month of ${y}`} selected={rows.findLast((r) => r.total > 0)?.ym ?? rows[0].ym}
         bars={rows.map((r) => ({ key: r.ym, label: monthLabel(r.ym), mine: r.mine, freelance: r.freelance }))} /></section>
       {profit && <ProfitSection rows={pRows} totals={sumOf(pRows)} periodLabel={String(y)} caption={`Profit each month of ${y}`} toPay={toPay} />}
       <section className="card grid gap-3" aria-label="Trend" data-testid="earnings-trend-card">

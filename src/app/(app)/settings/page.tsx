@@ -80,6 +80,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <h2 id="set-docs" className="font-semibold">Documents &amp; records</h2>
         <Link href="/catalog/terms" className="btn btn-ghost justify-start" data-testid="settings-terms">Edit terms &amp; conditions</Link>
         <Link href="/settings/activity" className="btn btn-ghost justify-start" data-testid="settings-activity">Activity log</Link>
+        <Link href="/gigs/fix" className="btn btn-ghost justify-start" data-testid="settings-gigs-fix">Tidy up freelance roles &amp; photo status</Link>
       </section>
       <AccountantCard />
         </div>

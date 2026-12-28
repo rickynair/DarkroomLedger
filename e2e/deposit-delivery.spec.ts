@@ -203,7 +203,7 @@ test("awaiting delivery counts on Home (due within 7 days) and an overdue follow
     "select count(*)::text n from bookings where status in ('shot','editing') and due_date <= (current_date + 7)",
   );
   await page.goto("/own?tab=progress");
-  await expect(page.getByTestId(`booking-card-delivery-${soon}`)).toContainText("Due");
+  await expect(page.getByTestId(`booking-card-delivery-${soon}`)).toHaveText(/^Photos due \d{1,2} \w{3,4} \d{4}$/);
   await expect(page.getByTestId(`booking-card-delivery-${far}`)).toHaveCount(0);
   await page.goto("/");
   void base; // the Home tile with this count is gone; the delivery chips on the Jobs list are the check

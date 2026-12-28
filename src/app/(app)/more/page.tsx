@@ -18,24 +18,18 @@ const GROUPS: { title: string; items: { href: string; id: string; label: string;
       { href: "/tasks", id: "todos", label: "To-do list", hint: "Tasks and client special dates", icon: ICON.todo },
       { href: "/earnings/expenses", id: "expenses", label: "Expenses", hint: "Gear, travel, software", icon: ICON.expense },
       { href: "/bookings/board", id: "board", label: "Board view", hint: "Own jobs by stage, busy months", icon: ICON.bookings },
-      { href: "/freelance?filter=handover", id: "handover", label: "Photos to hand over", hint: "Freelance jobs waiting on photos", icon: ICON.freelance },
-      { href: "/gigs/fix", id: "gigs-fix", label: "Tidy up freelance roles & photo status", hint: "Bulk-fix older freelance jobs", icon: ICON.freelance },
       { href: "/bookings/vendors", id: "vendors", label: "People I pay", hint: "Second shooters, editors, vendors", icon: ICON.clients },
-      { href: "/reminders", id: "reminders", label: "WhatsApp reminders", hint: "Nudges for unpaid invoices and quotes", icon: ICON.bell },
-      { href: "/calendar", id: "calendar", label: "Calendar inbox", hint: "Google Calendar entries to turn into jobs", icon: ICON.bookings },
-      { href: "/quotes/new", id: "new-quote", label: "New quote", hint: "Quotes also live under Money", icon: ICON.quotes },
     ],
   },
   {
-    title: "Records",
+    title: "Documents",
     items: [
-      { href: "/settings/activity", id: "activity", label: "Activity log", hint: "What changed and when", icon: ICON.invoices },
       { href: "/catalog/terms", id: "terms", label: "Terms & conditions", hint: "Printed on quotes and invoices", icon: ICON.invoices },
     ],
   },
 ];
 
-/** Rarely used screens. Nothing is removed from the product; it all lives here. */
+/** Rarely used screens. Tools not listed here sit where they are used (Money, Freelance, Home, Settings > Advanced). */
 export default async function MorePage() {
   await requireSession();
   return (

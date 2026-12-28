@@ -239,9 +239,9 @@ test("client page has WhatsApp and call links", async ({ page }) => {
   await expect(page.getByTestId("client-contact")).toHaveCount(0);
 });
 
-test("reminders: reachable from More and from Invoices; no new bottom-nav tab", async ({ page }) => {
+test("reminders: reachable from Invoices; no new bottom-nav tab", async ({ page }) => {
   await page.goto("/more");
-  await expect(page.getByTestId("more-reminders")).toHaveAttribute("href", "/reminders");
+  await expect(page.getByTestId("more-reminders")).toHaveCount(0); // lives at the top of Money > Invoices
   await page.goto("/reminders");
   const rows = await page.locator("[data-testid^=reminder-row-]").count();
   expect(rows).toBeGreaterThanOrEqual(4);

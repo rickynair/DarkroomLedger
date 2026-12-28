@@ -101,7 +101,7 @@ export function OwnList({ model, selectedId, heading: H = "h1" }: { model: OwnLi
                     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm mt-1.5">
                       {amount > 0 && <span className="tabular-nums"><span className="font-semibold">{rm(amount)}</span>{r.balance > 0 && <span className="text-amber"> · {rm(r.balance)} due</span>}</span>}
                       {r.deliveryOverdue ? <span className="badge badge-overdue" data-testid={`booking-card-delivery-${r.id}`}>Delivery overdue</span>
-                        : r.awaitingDelivery && <span className="badge badge-sent" data-testid={`booking-card-delivery-${r.id}`}>Due {fmtDate(r.dueDate)}</span>}
+                        : r.awaitingDelivery && <span className="badge badge-sent" data-testid={`booking-card-delivery-${r.id}`}>Photos due {fmtDate(r.dueDate)}</span>}
                       {r.followUpDue && <span className="badge badge-overdue" data-testid={`booking-card-followup-${r.id}`}>Follow up</span>}
                     </span>
                   )}

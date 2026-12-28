@@ -108,7 +108,8 @@ test.describe("mobile bottom bar (390px)", () => {
   test("Services and the rarely used tools are reached from More; Quotes from Money", async ({ page }) => {
     await page.goto("/more");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("More");
-    for (const id of ["clients", "services", "settings", "todos", "expenses", "board", "vendors", "reminders", "calendar", "activity"]) await expect(page.getByTestId(`more-${id}`), id).toBeVisible();
+    for (const id of ["clients", "services", "settings", "todos", "expenses", "board", "vendors", "terms"]) await expect(page.getByTestId(`more-${id}`), id).toBeVisible();
+    await expect(page.locator('[data-testid^="more-"]:not([data-testid="more-logout"])')).toHaveCount(8);
     await page.getByTestId("more-services").click();
     await expect(page).toHaveURL(/\/catalog$/);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(/Services/);

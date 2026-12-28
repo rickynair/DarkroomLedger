@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getConnection } from "@/lib/google/client";
 import { googleConfigured } from "@/lib/google/config";
 import { listCalendars, type CalendarInfo } from "@/lib/google/calendar";
@@ -39,6 +40,7 @@ export async function GoogleCalendarCard({ flash }: { flash?: string }) {
           colourMap={conn.colourMap} pushEnabled={conn.pushEnabled} lookbackDays={conn.lookbackDays}
         />
       )}
+      {conn && <Link href="/calendar" className="btn btn-ghost justify-start" data-testid="gcal-inbox">Open calendar inbox</Link>}
     </section>
   );
 }
