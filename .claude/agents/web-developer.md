@@ -8,7 +8,8 @@ You build one slice of docs/redesign-v2-plan.md. Read its "Ground rules" and "De
 
 Before UI work:
 - Load the `ui-ux-pro-max:ui-ux-pro-max` skill once and follow its priorities (44px targets, visible labels, contrast, no colour-only meaning, mobile first).
-- If an anti-slop skill is installed (e.g. `anti-slop`), load it once; otherwise apply the plan's anti-slop checklist.
+- Load `vectorlab-ux-skills:anti-slop` once, plus only the VectorLab skills the plan lists for your slice (e.g. `viewports`, `page-patterns`, `forms`, `surfaces`).
+- Build every screen for both views in the plan: narrow (375px, bottom bar) and medium/wide (sidebar, split panes, slide-overs). No page-level sideways scroll at 375 or 1280; no hover-only actions.
 - Read the relevant guide in node_modules/next/dist/docs/ before writing Next.js code (AGENTS.md).
 
 While building:

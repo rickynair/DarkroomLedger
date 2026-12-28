@@ -14,6 +14,7 @@ Builds on what is live now (main `8039924`): Home "needs you" list, one Jobs lis
 5. Freelance: create an invoice for a freelance shoot.
 6. Own Jobs: easier navigation, creating and editing.
 7. Use an anti-slop skill. 8. Use UI/UX Pro Max. 9. Keep token use low.
+10. Works well in both the web (desktop browser) view and the mobile view.
 
 ## Ground rules
 
@@ -31,6 +32,37 @@ Builds on what is live now (main `8039924`): Home "needs you" list, one Jobs lis
 - Clients moves under More (it's reachable from every job form anyway: pick or add a client inline).
 - Quotes live inside Own jobs (a quote belongs to a job). Money keeps income, owed, charts, year-end pack.
 - `/jobs?kind=freelance` → `/freelance`, `/jobs?kind=own` → `/own`, `/jobs` → `/own` if the last section used was Own, else `/freelance`.
+
+## Mobile and web views
+
+Every screen is designed for both, using three widths only (VectorLab `viewports`):
+
+| Token | Width | Who | Layout |
+|---|---|---|---|
+| narrow | 375–767px | phone | One column. Bottom tab bar (5 tabs). Forms open as a full-screen sheet. |
+| medium | 768–1279px | tablet, small laptop | Left sidebar replaces the bottom bar. Lists show two columns of cards. Forms open as a slide-over from the right. |
+| wide | 1280px+ | desktop browser | Sidebar + list + detail side by side. Page content capped at 1280px and centred; sidebar and header span the full width. |
+
+Rules for both views:
+- No sideways page scroll at 375px or 1280px (qa checks `scrollWidth <= clientWidth` at both).
+- Every action works without hover. On desktop, hover can only add extras (e.g. a row highlight), never hide a button.
+- Tap targets 44x44px on both; text never below 12px to make things fit.
+- Same destinations everywhere: the bottom bar on phone and the sidebar on desktop hold the same 5 items, plus "+ Add job".
+- Deep links work in both: `/freelance/48` opens the list with that job's detail pane on desktop, and the job page on phone.
+- Keyboard on desktop: Tab order follows the screen, visible focus rings, Esc closes slide-overs, `N` opens "+ New" in the current section.
+
+**Desktop sidebar (medium and wide):**
+```
+┌────────────┬──────────────────────────────────────────┐
+│ ImageGNation│                                          │
+│ [+ Add job] │            (page content)                │
+│ ▸ Home      │                                          │
+│ ▸ Freelance │                                          │
+│ ▸ Own jobs  │                                          │
+│ ▸ Money     │                                          │
+│ ▸ More      │                                          │
+└────────────┴──────────────────────────────────────────┘
+```
 
 ## Home: this month at a glance
 
@@ -57,6 +89,16 @@ Builds on what is live now (main `8039924`): Home "needs you" list, one Jobs lis
 - "Needs you" collapses to one row with a count; tap opens the list (kept from today's Home).
 - "+ Add job" asks one question: Freelance or Own? Then opens that section's form.
 - Built with SVG, no chart library (small bundle, no layout shift). Design can be changed later.
+
+**Home on desktop (wide):** ring chart and a full month calendar side by side; "Needs you" shown open as a column on the right instead of collapsed.
+```
+┌───────────────┬───────────────────────────┬──────────────┐
+│  ring: 9      │  full month calendar      │ Needs you    │
+│  Freelance 5  │  (job titles on each day, │ • INV-0125 … │
+│  Own 4        │   click a job to open it) │ • Invoice …  │
+│  Next: 13 Mar │                           │              │
+└───────────────┴───────────────────────────┴──────────────┘
+```
 
 ## Freelance section
 
@@ -88,6 +130,17 @@ Save → job created → synced to Google Calendar in the Freelance colour (Bana
 - Tabs: **Upcoming** (not done), **Waiting** (done but photos or payment outstanding), **Completed** (all three).
 
 **Invoice:** "Invoice" on the card → invoice pre-filled from the job (agency, date, venue, amount) → one tap to create → Send via WhatsApp. If an agency has several unpaid jobs: "Invoice all 3 for Sai Foto" (uses the existing bulk invoicing).
+
+**Freelance on desktop (wide):** list on the left, the selected job's detail on the right; Done / Photos / Paid / Invoice are buttons in the detail pane and also on each row. "+ New" opens a slide-over so the list stays visible. A compact table view ("Rows") is offered for scanning many jobs, scrolling inside its own area, never the page.
+```
+┌──────────────────────────┬──────────────────────────────┐
+│ (Upcoming)(Waiting)(Done)│ Sai Foto Wedding  · RM 700   │
+│ 13 Mar Sai Foto  RM700 ● │ Sat 13 Mar · 18:00–23:00     │
+│ 14 Mar Sai Foto  RM600   │ Loon Sing Hall, Nilai        │
+│ 9 May  Sai Foto  RM600   │ [Done] [Photos given] [Paid] │
+│ …                        │ [Invoice]   Open in Calendar │
+└──────────────────────────┴──────────────────────────────┘
+```
 
 **Data change (migration-author):** `freelance_gigs.done boolean not null default false`, `done_at date`. Additive; existing rows untouched. A past job with photos Complete and paid counts as Completed even if `done` is false, so nothing old needs editing.
 
@@ -129,14 +182,16 @@ Optional "Add a deposit" toggle (off by default). Save → synced to Google Cale
 ```
 - "Edit" opens only that section inline; Save/Cancel right there. No more full-page form for a small change.
 - Quote, invoices and receipts for the job sit in the Money section of the page.
-- The ⋯ menu holds rare actions: duplicate, cancel job, delete.
+- The ⋯ menu holds rare actions: duplicate, cancel job, delete (delete asks for confirmation naming the job).
+
+**Own jobs on desktop (wide):** same split as Freelance: list left, job page right. The job page's sections sit in two columns (When & where + Delivery on the left, Money + Notes on the right). "+ New" opens a slide-over. On phone the job page is one scroll, as above.
 
 ## Design rules (UI/UX Pro Max + anti-slop)
 
 **UI/UX Pro Max** (`ui-ux-pro-max:ui-ux-pro-max`) is loaded by `web-developer` before UI work. Step 0 saves the design system to `design-system/darkroom-ledger/MASTER.md`: page patterns, theme tokens (existing themes, no raw hex), type scale (16px base), spacing scale, motion level (subtle, respects reduced motion), dials: variance 3, motion 2, density 4.
 Non-negotiables: 44px tap targets, visible labels, errors next to fields, contrast 4.5:1, bottom nav ≤ 5, no colour-only meaning, empty/loading/error states on every new screen.
 
-**Anti-slop:** no AI-slop skill is installed in this project yet. Recommended: the **VectorLab UI/UX Skills** plugin (its `anti-slop` skill). Once installed, `web-developer` loads it and `release-reviewer` checks against it. Until then, this checklist applies:
+**VectorLab UI/UX Skills** (installed): `web-developer` loads only the ones its slice needs: `anti-slop` always; `viewports` and `page-patterns` for new screens; `forms`, `labels`, `defaults` for forms; `surfaces` for slide-overs and inline edit; `empty-states`, `loaders`, `errors`, `verbs` for states and copy. `release-reviewer` runs `ux-audit` once per step group. Plus this project checklist:
 - No decorative gradients, glows, glassmorphism or blob backgrounds.
 - No emoji as icons (wireframe emoji above are placeholders; real UI uses the SVG icon set).
 - Copy is plain and specific: "Saved and added to your calendar", not "Your job has been successfully created!". No "Welcome back", no filler headings, no exclamation marks.
@@ -156,9 +211,9 @@ Main session (orchestrator, Opus) plans, talks to the owner, merges, deploys to 
 | 3 | Home: ring chart, month strip, Add job chooser | web-developer | Sonnet |
 | 4 | Freelance list, 4-field form, Done/Photos/Paid toggles, invoice | web-developer | Sonnet |
 | 5 | Own jobs list, 4-field sheet, sectioned job page | web-developer | Sonnet |
-| 6 | Specs for steps 2–5, phone screenshots | qa | Sonnet |
+| 6 | Specs for steps 2–5, screenshots at 375px and 1280px | qa | Sonnet |
 | 7 | Repeat full-suite runs after fixes | test-runner | Haiku |
-| 8 | Review: bugs, data loss, redirects, anti-slop, UI/UX Pro Max | release-reviewer | Opus |
+| 8 | Review: bugs, data loss, redirects, `ux-audit`, anti-slop, UI/UX Pro Max | release-reviewer | Opus |
 | 9 | Demo deploy, owner tests | orchestrator | — |
 | 10 | After approval: backup branch → migration → merge to main (prod) | orchestrator | — |
 
@@ -177,4 +232,3 @@ Steps 3, 4 and 5 can run in parallel worktrees after step 2 (they touch differen
 
 1. Clients under More: OK, or keep Clients as a tab and put Money under More?
 2. Should **Done** be required before Photos/Paid, or can they be tapped in any order? (Plan: any order.)
-3. Install the VectorLab anti-slop plugin, or skip and use the checklist above?
