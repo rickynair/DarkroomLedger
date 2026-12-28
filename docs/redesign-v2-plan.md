@@ -257,3 +257,10 @@ Steps 3, 4 and 5 can run in parallel worktrees after step 2 (they touch differen
 1. Clients sits under More; client pick/add stays inline in every job form.
 2. Done, Photos given and Paid can be tapped in any order.
 3. Anti-slop: VectorLab UI/UX Skills plugin is installed and used.
+4. Demo data: at Step 9, run `db/demo-refresh.sql` on the **demo** database only (project `silent-morning-07747644`, branch `br-winter-leaf-b3mz77qb`). The owner approved this on 28 Dec 2026, knowing it deletes the demo's current jobs, clients, quotes, invoices, payments and expenses first. Never run it on prod.
+
+## Progress
+
+- Steps 0-2 done on 28 Dec 2026 (`f83e384`). The `done` / `done_at` migration is on the demo database, not on prod.
+- For Step 4: past freelance jobs that are unpaid or still owe photos have `done = false`. They must not show under Upcoming; cover this with a spec.
+- For Steps 3-5: "Add job" repeats on some desktop screens; the floating + can cover "Mark paid" on phones; Money chart labels are 9px (minimum is 12px).
