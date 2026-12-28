@@ -104,12 +104,12 @@ export async function saveGig(_prev: GigFormState, formData: FormData): Promise<
     const r = await syncGig(savedId);
     cal = r.skipped ? "" : r.ok ? (r.created ? "created" : "updated") : "failed";
   }
-  revalidatePath("/bookings");
+  revalidatePath("/freelance");
   revalidatePath("/calendar");
   revalidatePath("/");
   revalidatePath("/earnings");
   revalidatePath("/clients");
-  redirect(`/jobs?kind=freelance&saved=1${cal ? `&cal=${cal}&gig=${savedId}` : ""}`);
+  redirect(`/freelance?saved=1${cal ? `&cal=${cal}&gig=${savedId}` : ""}`);
 }
 
 export async function deleteGig(formData: FormData) {
@@ -122,10 +122,10 @@ export async function deleteGig(formData: FormData) {
     await forgetLinks("gig", id);
     await query("delete from freelance_gigs where id=$1", [id]);
   }
-  revalidatePath("/bookings");
+  revalidatePath("/freelance");
   revalidatePath("/calendar");
   revalidatePath("/");
-  redirect(`/jobs?kind=freelance&deleted=1${cal}`);
+  redirect(`/freelance?deleted=1${cal}`);
 }
 
 export async function createGigInvoiceAction(formData: FormData) {
@@ -136,7 +136,7 @@ export async function createGigInvoiceAction(formData: FormData) {
     if (e instanceof DocError) redirect(`/gigs/${id}/edit?invoiceError=${encodeURIComponent(e.message)}`);
     throw e;
   }
-  revalidatePath("/bookings");
+  revalidatePath("/freelance");
   revalidatePath("/invoices");
   redirect(`/invoices/${invId}`);
 }
@@ -149,7 +149,7 @@ export async function addExpensesToInvoiceAction(formData: FormData) {
     if (e instanceof DocError) redirect(`/gigs/${id}/edit?invoiceError=${encodeURIComponent(e.message)}`);
     throw e;
   }
-  revalidatePath("/bookings"); revalidatePath("/invoices"); revalidatePath("/earnings", "layout");
+  revalidatePath("/freelance"); revalidatePath("/invoices"); revalidatePath("/earnings", "layout");
   redirect(`/invoices/${r.id}`);
 }
 
@@ -158,7 +158,7 @@ export async function markGigPaidAction(id: number): Promise<{ error?: string; o
   await requireSession();
   const r = await query(`update freelance_gigs g set paid = true, paid_date = coalesce(paid_date, $2), updated_at = now() where id = $1 and not paid and not ${GIG_HAS_LIVE_INVOICE} returning id`, [id, todayKL()]);
   if (!r.length) return { error: "This job is already paid or is paid through its invoice." };
-  revalidatePath("/bookings"); revalidatePath("/"); revalidatePath("/earnings");
+  revalidatePath("/freelance"); revalidatePath("/"); revalidatePath("/earnings");
   return { ok: "Marked as paid." };
 }
 
@@ -170,5 +170,5 @@ export async function quickFixGigAction(formData: FormData) {
   const ho = String(formData.get("photos_handover"));
   if (!Number.isInteger(id) || !["Main", "2nd Shooter"].includes(role) || !["Incomplete", "Complete"].includes(ho)) return;
   await query("update freelance_gigs set shooter_role = $2, photos_handover = $3, updated_at = now() where id = $1", [id, role, ho]);
-  revalidatePath("/gigs/fix"); revalidatePath("/bookings"); revalidatePath("/");
+  revalidatePath("/gigs/fix"); revalidatePath("/freelance"); revalidatePath("/");
 }

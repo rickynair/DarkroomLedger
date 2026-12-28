@@ -256,7 +256,7 @@ export function BookingForm({
       )}
 
       <div className="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end">
-        <Link href={id ? `/bookings/${id}` : "/jobs"} className="btn btn-ghost">Cancel</Link>
+        <Link href={id ? `/bookings/${id}` : "/own"} className="btn btn-ghost">Cancel</Link>
         <button type="submit" disabled={pending} data-testid="booking-save" className="btn">{pending ? "Saving…" : id ? "Save changes" : simple ? "Add job" : "Create booking"}</button>
       </div>
     </form>

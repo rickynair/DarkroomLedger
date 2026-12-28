@@ -57,7 +57,7 @@ export async function submitEnquiry(_prev: EnquiryState, fd: FormData): Promise<
     [clientId, cat?.id ?? null, `${d.name} - ${d.type || "Enquiry"}`.slice(0, 200), notes, addDays(today, 2)]);
   if (d.date) await query("insert into booking_events (booking_id, position, label, event_date) values ($1,0,'Event',$2)", [b!.id, d.date]);
   await query("insert into tasks (title, due_date, client_id, booking_id) values ($1,$2,$3,$4)", [`Reply to ${d.name}`, today, clientId, b!.id]);
-  revalidatePath("/"); revalidatePath("/bookings"); revalidatePath("/clients"); revalidatePath("/tasks");
+  revalidatePath("/"); revalidatePath("/own"); revalidatePath("/clients"); revalidatePath("/tasks");
   if (process.env.RESEND_API_KEY) {
     const to = (await queryOne<{ email: string }>("select email from business_profile where id = 1").catch(() => null))?.email ?? null;
     await sendEnquiryAlert({ name: d.name, phone: d.phone, email: d.email, type: d.type, date: d.date, message: d.message, bookingId: b!.id }, await appOrigin(), to);

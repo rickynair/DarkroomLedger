@@ -70,16 +70,19 @@ export async function homeData(): Promise<HomeData> {
     needs.push({ id: "inv-more", label: `${overdue.length - MAX_ROWS} more overdue invoices`, detail: `${rmFmt(overdueTotal)} overdue in total`, href: "/money?tab=invoices&status=Overdue", tone: "bad" });
 
   const toInvoice = [
-    ...ownDone.map((r) => ({ id: r.id, key: `own-${r.id}`, title: r.title, who: r.client ?? "", href: `/bookings/${r.id}`, date: r.last_date })),
-    ...gigDone.map((r) => ({ id: r.id, key: `gig-${r.id}`, title: r.name, who: r.owner_name, href: `/gigs/${r.id}/edit`, date: r.shoot_date })),
+    ...ownDone.map((r) => ({ kind: "own" as const, id: r.id, key: `own-${r.id}`, title: r.title, who: r.client ?? "", href: `/bookings/${r.id}`, date: r.last_date })),
+    ...gigDone.map((r) => ({ kind: "freelance" as const, id: r.id, key: `gig-${r.id}`, title: r.name, who: r.owner_name, href: `/gigs/${r.id}/edit`, date: r.shoot_date })),
   ].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
   for (const j of toInvoice.slice(0, MAX_ROWS))
     needs.push({ id: `todo-${j.key}`, label: `Invoice ${j.title}`, detail: `${j.who ? `${j.who} · ` : ""}shoot finished, no invoice yet`, href: j.href, tone: "warn" });
-  if (toInvoice.length > MAX_ROWS)
-    needs.push({ id: "todo-more", label: `${toInvoice.length - MAX_ROWS} more finished jobs to invoice`, detail: "See all in Jobs", href: "/jobs?status=To+invoice", tone: "warn" });
+  // One overflow row per section, so no job is hidden now that there is no combined list.
+  for (const [kind, section] of [["freelance", "Freelance"], ["own", "Own jobs"]] as const) {
+    const n = toInvoice.slice(MAX_ROWS).filter((j) => j.kind === kind).length;
+    if (n) needs.push({ id: `todo-more-${kind}`, label: `${n} more finished ${kind === "own" ? "own" : "freelance"} job${n === 1 ? "" : "s"} to invoice`, detail: `See all in ${section}`, href: `/${kind}?status=To+invoice`, tone: "warn" });
+  }
 
   const lateN = Number(late[0]?.n ?? 0);
-  if (lateN) needs.push({ id: "deliveries", label: `${plural(lateN, "delivery")} overdue`.replace("deliverys", "deliveries"), detail: "Photos promised to clients are late", href: "/jobs?kind=own", tone: "bad" });
+  if (lateN) needs.push({ id: "deliveries", label: `${plural(lateN, "delivery")} overdue`.replace("deliverys", "deliveries"), detail: "Photos promised to clients are late", href: "/own", tone: "bad" });
 
   if (enquiries.length) {
     const due = enquiries.filter((e) => e.follow_up_date && e.follow_up_date <= today).length;

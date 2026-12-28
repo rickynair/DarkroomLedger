@@ -28,7 +28,7 @@ const Spark = () => (
 export function AssistantHeaderButton() {
   return (
     <button type="button" data-testid="assistant-open" aria-label="Ask Darkroom" onClick={() => window.dispatchEvent(new Event(EVENT))}
-      className="min-h-11 min-w-11 px-2 inline-flex items-center justify-center gap-1.5 rounded-lg text-sm text-muted hover:text-fg hover:bg-surface2"><Spark /><span className="hidden lg:inline">Ask</span></button>
+      className="min-h-11 min-w-11 px-2 inline-flex items-center justify-center gap-1.5 rounded-lg text-sm text-muted hover:text-fg hover:bg-surface2"><Spark /><span className="hidden md:inline">Ask</span></button>
   );
 }
 

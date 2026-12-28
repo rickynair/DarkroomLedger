@@ -1,51 +1,96 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect } from "react";
+import type { JobKind } from "@/lib/jobs";
+import { SECTION_COOKIE, newJobHref } from "@/lib/section";
 import { ICON, Icon } from "./icons";
+import { Logo } from "./Logo";
 
-type Item = { href: string; label: string; icon: string; match?: string[] };
+type Tab = "home" | "freelance" | "own" | "money" | "more";
 
-
-// Four everyday tabs plus More. Jobs = own + freelance; Money = earnings + invoices + quotes.
-// Services, Settings and rarely used tools live under More. The old list URLs redirect to these tabs.
-const BAR: Item[] = [
-  { href: "/", label: "Home", icon: ICON.home },
-  { href: "/jobs", label: "Jobs", icon: ICON.bookings, match: ["/bookings", "/gigs"] },
-  { href: "/money", label: "Money", icon: ICON.money, match: ["/earnings", "/invoices", "/quotes"] },
-  { href: "/clients", label: "Clients", icon: ICON.clients },
-  { href: "/more", label: "More", icon: ICON.more, match: ["/catalog", "/settings", "/tasks", "/reminders", "/calendar"] },
+// Same five destinations on the phone bar and the desktop sidebar. Own jobs = own bookings (incl. board and vendors).
+const ITEMS: { tab: Tab; href: string; label: string; icon: string; match: string[] }[] = [
+  { tab: "home", href: "/", label: "Home", icon: ICON.home, match: [] },
+  { tab: "freelance", href: "/freelance", label: "Freelance", icon: ICON.freelance, match: ["/freelance", "/gigs"] },
+  { tab: "own", href: "/own", label: "Own jobs", icon: ICON.ownProject, match: ["/own", "/bookings"] },
+  { tab: "money", href: "/money", label: "Money", icon: ICON.money, match: ["/money", "/earnings", "/invoices", "/quotes", "/pdf"] },
+  { tab: "more", href: "/more", label: "More", icon: ICON.more, match: ["/more", "/clients", "/catalog", "/settings", "/tasks", "/reminders", "/calendar"] },
 ];
-const TOP = BAR;
 
-export function Nav({ variant }: { variant: "top" | "bottom" }) {
+/** Exactly one tab for every page; anything unlisted counts as More. */
+function useTab(): Tab {
   const path = usePathname();
-  const active = (n: Item) => (n.href === "/" ? path === "/" : [n.href, ...(n.match ?? [])].some((h) => path === h || path.startsWith(`${h}/`)));
+  const kind = useSearchParams().get("kind");
+  if (path === "/") return "home";
+  if (path === "/jobs/new") return kind === "freelance" ? "freelance" : "own";
+  return ITEMS.find((i) => i.match.some((h) => path === h || path.startsWith(`${h}/`)))?.tab ?? "more";
+}
 
-  if (variant === "top")
-    return (
-      <nav className="hidden lg:flex gap-1" aria-label="Main">
-        {TOP.map((n) => (
-          <Link key={n.href} href={n.href} aria-current={active(n) ? "page" : undefined}
-            className={`px-3 py-2 rounded-lg text-sm ${active(n) ? "bg-surface2 text-amber" : "text-muted hover:text-fg"}`}>
+const sectionOf = (t: Tab): JobKind | null => (t === "freelance" || t === "own" ? t : null);
+
+export function Sidebar({ name }: { name: string }) {
+  const tab = useTab();
+  const section = sectionOf(tab);
+  return (
+    <aside className="hidden md:flex flex-col gap-3 w-52 xl:w-56 shrink-0 sticky top-0 h-dvh overflow-y-auto bg-surface border-r border-line p-3">
+      <Link href="/" className="flex items-center gap-2 min-h-11">
+        <Logo />
+        <span className="font-bold text-sm leading-tight min-w-0 break-words" data-testid="nav-business">{name}</span>
+      </Link>
+      <Link href={section ? newJobHref(section) : "/jobs/new"} className="btn min-h-11" data-testid="nav-add-job"><Icon d={ICON.plus} size={18} /> Add job</Link>
+      <nav aria-label="Main" className="grid gap-1" data-testid="nav-sidebar">
+        {ITEMS.map((n) => (
+          <Link key={n.tab} href={n.href} aria-current={tab === n.tab ? "page" : undefined}
+            className={`min-h-11 px-3 flex items-center gap-3 rounded-lg text-sm transition-colors ${tab === n.tab ? "bg-accent-solid text-[color:var(--on-accent)] font-semibold" : "text-muted hover:text-fg hover:bg-surface2"}`}>
+            <Icon d={n.icon} size={20} />
             {n.label}
           </Link>
         ))}
       </nav>
-    );
-
-  const tab = "min-h-14 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[11px] leading-none min-w-0 transition-colors";
-  return (
-    <>
-      <nav aria-label="Main" className="lg:hidden fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] inset-x-2 mx-auto max-w-lg z-20 bg-surface border border-line rounded-[1.75rem] shadow-lg grid grid-cols-5 gap-0.5 p-1">
-        {BAR.map((n) => (
-          <Link key={n.href} href={n.href} aria-label={n.label} aria-current={active(n) ? "page" : undefined}
-            className={`${tab} ${active(n) ? "bg-accent-solid text-[color:var(--on-accent)] font-semibold" : "text-muted hover:text-fg"}`}>
-            <Icon d={n.icon} />
-            <span className="truncate max-w-full">{n.label}</span>
-          </Link>
-        ))}
-      </nav>
-      <div className="hidden md:block lg:hidden h-20" aria-hidden="true" />
-    </>
+    </aside>
   );
+}
+
+export function BottomBar() {
+  const tab = useTab();
+  return (
+    <nav aria-label="Main" data-testid="nav-bottom" className="md:hidden fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] inset-x-2 mx-auto max-w-lg z-20 bg-surface border border-line rounded-[1.75rem] shadow-lg grid grid-cols-5 gap-0.5 p-1">
+      {ITEMS.map((n) => (
+        <Link key={n.tab} href={n.href} aria-label={n.label} aria-current={tab === n.tab ? "page" : undefined}
+          className={`min-h-14 min-w-0 rounded-3xl flex flex-col items-center justify-center gap-1 text-xs leading-none whitespace-nowrap transition-colors ${tab === n.tab ? "bg-accent-solid text-[color:var(--on-accent)] font-semibold" : "text-muted hover:text-fg"}`}>
+          <Icon d={n.icon} />
+          <span>{n.label}</span>
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Remembers the section being visited, and `N` opens "New job" in it. Rendered once. */
+export function NavEffects() {
+  const path = usePathname();
+  const router = useRouter();
+  const section = sectionOf(useTab());
+
+  // Set here, not in proxy.ts: link prefetches would record sections nobody opened. /jobs/new is a form, not a visit.
+  useEffect(() => {
+    if (section && path !== "/jobs/new") document.cookie = `${SECTION_COOKIE}=${section}; path=/; max-age=31536000; samesite=lax`;
+  }, [path, section]);
+
+  useEffect(() => {
+    // Not on forms, where leaving would lose what was typed.
+    if (!section || /\/(new|edit)$/.test(path)) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "n" || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
+      if (document.querySelector("[role='dialog'], [role='alertdialog'], dialog[open]")) return;
+      e.preventDefault();
+      router.push(newJobHref(section));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [path, section, router]);
+
+  return null;
 }

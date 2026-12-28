@@ -20,6 +20,6 @@ export async function saveClientPhoneAction(clientId: number, phone: string): Pr
   const { query } = await import("@/lib/db");
   const { revalidatePath } = await import("next/cache");
   await query("update clients set phone = $2 where id = $1", [clientId, raw]);
-  revalidatePath("/jobs"); revalidatePath("/clients"); revalidatePath("/");
+  revalidatePath("/own"); revalidatePath("/freelance"); revalidatePath("/clients"); revalidatePath("/");
   return { ok: true };
 }

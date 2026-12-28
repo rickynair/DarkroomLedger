@@ -10,7 +10,7 @@ import { acceptGoogleState, applyGoogleToApp, removeCalendarEntries, syncItem, w
 export type CalState = { ok?: string; error?: string } | null;
 
 const refresh = (kind?: SyncKind, id?: number) => {
-  revalidatePath("/calendar"); revalidatePath("/"); revalidatePath("/bookings");
+  revalidatePath("/calendar"); revalidatePath("/"); revalidatePath("/own"); revalidatePath("/freelance");
   if (kind === "gig" && id) revalidatePath(`/gigs/${id}/edit`);
   if (kind === "booking" && id) revalidatePath(`/bookings/${id}`);
 };

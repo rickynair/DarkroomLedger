@@ -13,7 +13,7 @@ export async function askAction(history: HistoryTurn[], message: string): Promis
 }
 
 function refresh() {
-  for (const p of ["/", "/invoices", "/quotes", "/clients", "/bookings"]) revalidatePath(p);
+  for (const p of ["/", "/invoices", "/quotes", "/clients", "/own"]) revalidatePath(p);
 }
 
 /** Executes the stored proposal (saved as a draft for documents). The posted card is never trusted. */

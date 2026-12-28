@@ -10,7 +10,7 @@ const echo = (fd: FormData) => Object.fromEntries([...fd].filter(([, v]) => type
 
 function refresh(bookingId?: number) {
   if (bookingId) revalidatePath(`/bookings/${bookingId}`);
-  revalidatePath("/bookings");
+  revalidatePath("/own");
   revalidatePath("/earnings", "layout");
   revalidatePath("/");
 }
@@ -58,5 +58,6 @@ export async function saveVendorAction(prev: CostState, fd: FormData): Promise<C
   }
   revalidatePath("/bookings/vendors");
   revalidatePath("/bookings", "layout");
+  revalidatePath("/own");
   return { ok: true, stamp: Date.now() };
 }

@@ -74,7 +74,7 @@ export async function updateClient(id: number, _: ClientState, fd: FormData): Pr
     );
   }
   revalidatePath("/clients");
-  revalidatePath("/gigs");
+  revalidatePath("/freelance");
   redirect(cur.kind === "freelance" ? "/clients?kind=freelance" : "/clients");
 }
 

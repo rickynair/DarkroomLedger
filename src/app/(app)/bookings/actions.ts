@@ -29,7 +29,7 @@ export async function saveBookingAction(id: number | null, _prev: BookingActionS
     const r = await syncBooking(saved.id);
     cal = r.skipped ? "" : r.ok ? (r.created ? "created" : "updated") : "failed";
   }
-  revalidatePath("/bookings");
+  revalidatePath("/own");
   revalidatePath("/calendar");
   redirect(`/bookings/${saved.id}${cal ? `?cal=${cal}` : ""}`);
 }
@@ -38,7 +38,7 @@ export async function toggleStepAction(bookingId: number, key: string, value: bo
   await requireSession();
   try { await toggleChecklistStep(bookingId, key, value); } catch (e) { return fail(e); }
   revalidatePath(`/bookings/${bookingId}`);
-  revalidatePath("/bookings");
+  revalidatePath("/own");
   return null;
 }
 
@@ -52,21 +52,21 @@ export async function saveDeliveryAction(bookingId: number, _prev: BookingAction
       albumNotes: String(fd.get("albumNotes") ?? ""),
     });
   } catch (e) { return fail(e); }
-  revalidatePath(`/bookings/${bookingId}`); revalidatePath("/bookings");
+  revalidatePath(`/bookings/${bookingId}`); revalidatePath("/own");
   return { ok: "Saved." };
 }
 
 export async function setAlbumStatusAction(bookingId: number, status: string): Promise<BookingActionState> {
   await requireSession();
   try { await setAlbumStatus(bookingId, status); } catch (e) { return fail(e); }
-  revalidatePath(`/bookings/${bookingId}`); revalidatePath("/bookings");
+  revalidatePath(`/bookings/${bookingId}`); revalidatePath("/own");
   return null;
 }
 
 export async function markDeliveredAction(bookingId: number): Promise<BookingActionState> {
   await requireSession();
   try { await markDelivered(bookingId); } catch (e) { return fail(e); }
-  revalidatePath(`/bookings/${bookingId}`); revalidatePath("/bookings"); revalidatePath("/");
+  revalidatePath(`/bookings/${bookingId}`); revalidatePath("/own"); revalidatePath("/");
   return { ok: "Marked as delivered." };
 }
 
@@ -74,16 +74,16 @@ export async function deleteBookingAction(id: number): Promise<BookingActionStat
   await requireSession();
   await forgetLinks("booking", id); // the Google entries stay; removing them is a separate, explicit button on the booking page
   await deleteBooking(id);
-  revalidatePath("/bookings");
+  revalidatePath("/own");
   revalidatePath("/calendar");
-  redirect("/bookings");
+  redirect("/own");
 }
 
 export async function createBookingFromDocumentAction(docId: number): Promise<BookingActionState> {
   await requireSession();
   let bid: number;
   try { bid = await createBookingFromDocument(docId); } catch (e) { return fail(e); }
-  revalidatePath("/bookings"); revalidatePath(`/invoices/${docId}`); revalidatePath(`/quotes/${docId}`);
+  revalidatePath("/own"); revalidatePath(`/invoices/${docId}`); revalidatePath(`/quotes/${docId}`);
   redirect(`/bookings/${bid}`);
 }
 
@@ -93,5 +93,5 @@ export async function moveBookingAction(fd: FormData) {
   const id = Number(fd.get("id")); const to = String(fd.get("to"));
   if (!Number.isInteger(id) || !(BOOKING_STATUSES as readonly string[]).includes(to)) return;
   await query("update bookings set status = $2, delivered_date = case when $2 = 'delivered' and delivered_date is null then $3::date else delivered_date end, updated_at = now() where id = $1", [id, to, todayKL()]);
-  revalidatePath("/bookings"); revalidatePath("/");
+  revalidatePath("/own"); revalidatePath("/");
 }

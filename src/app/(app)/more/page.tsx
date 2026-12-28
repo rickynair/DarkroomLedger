@@ -7,6 +7,7 @@ const GROUPS: { title: string; items: { href: string; id: string; label: string;
   {
     title: "Your business",
     items: [
+      { href: "/clients", id: "clients", label: "Clients", hint: "Contacts, history and documents", icon: ICON.clients },
       { href: "/catalog", id: "services", label: "Services", hint: "Packages, prices and add-ons", icon: ICON.services },
       { href: "/settings", id: "settings", label: "Settings", hint: "Business details, Google Calendar, backups", icon: ICON.settings },
     ],
@@ -17,7 +18,7 @@ const GROUPS: { title: string; items: { href: string; id: string; label: string;
       { href: "/tasks", id: "todos", label: "To-do list", hint: "Tasks and client special dates", icon: ICON.todo },
       { href: "/earnings/expenses", id: "expenses", label: "Expenses", hint: "Gear, travel, software", icon: ICON.expense },
       { href: "/bookings/board", id: "board", label: "Board view", hint: "Own jobs by stage, busy months", icon: ICON.bookings },
-      { href: "/jobs?kind=freelance&filter=handover", id: "handover", label: "Photos to hand over", hint: "Freelance jobs waiting on photos", icon: ICON.freelance },
+      { href: "/freelance?filter=handover", id: "handover", label: "Photos to hand over", hint: "Freelance jobs waiting on photos", icon: ICON.freelance },
       { href: "/gigs/fix", id: "gigs-fix", label: "Tidy up freelance roles & photo status", hint: "Bulk-fix older freelance jobs", icon: ICON.freelance },
       { href: "/bookings/vendors", id: "vendors", label: "People I pay", hint: "Second shooters, editors, vendors", icon: ICON.clients },
       { href: "/reminders", id: "reminders", label: "WhatsApp reminders", hint: "Nudges for unpaid invoices and quotes", icon: ICON.bell },

@@ -24,7 +24,7 @@ export default async function BoardPage() {
     <div className="grid gap-4 min-w-0">
       <div className="flex items-center justify-between gap-3">
         <h1 className="page-title">Board</h1>
-        <Link href="/jobs" className="btn btn-ghost" data-testid="view-list">Jobs list</Link>
+        <Link href="/own" className="btn btn-ghost" data-testid="view-list">Own jobs list</Link>
       </div>
       <details className="card" data-testid="bookings-charts">
         <summary className="font-semibold cursor-pointer min-h-11 flex items-center">Busy months &amp; pipeline</summary>

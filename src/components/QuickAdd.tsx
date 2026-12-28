@@ -10,17 +10,17 @@ const ITEMS = [
   { href: "/tasks", label: "To-do" },
 ];
 // Only on the main list screens, so it never sits on top of a form. Home has its own round action buttons.
-const SHOW = ["/jobs", "/money", "/clients", "/tasks"];
+const SHOW = ["/freelance", "/own", "/money", "/clients", "/tasks"];
 
 export function QuickAdd() {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   if (!SHOW.includes(path)) return null;
   return (
-    <div className="fixed right-4 bottom-[calc(6.25rem+env(safe-area-inset-bottom))] lg:bottom-6 z-30 grid justify-items-end gap-2" data-testid="quick-add">
+    <div className="fixed right-4 bottom-[calc(6.25rem+env(safe-area-inset-bottom))] md:bottom-6 z-30 grid justify-items-end gap-2" data-testid="quick-add">
       {open && (
         <ul className="card grid gap-0 p-1 m-0 list-none shadow-lg" role="menu" aria-label="Add something">
-          {ITEMS.map((i) => (
+          {ITEMS.map((i) => (i.href === "/jobs/new" && (path === "/freelance" || path === "/own") ? { ...i, href: `/jobs/new?kind=${path.slice(1)}` } : i)).map((i) => (
             <li key={i.href} role="none">
               <Link role="menuitem" href={i.href} onClick={() => setOpen(false)} className="min-h-11 px-4 flex items-center rounded-lg hover:bg-surface2 text-sm font-semibold" data-testid={`quick-${i.href.split("/")[1] === "earnings" ? "expense" : i.href.split("/")[1]}`}>{i.label}</Link>
             </li>

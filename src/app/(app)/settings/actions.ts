@@ -107,7 +107,7 @@ export async function saveSettings(_: SettingsState, fd: FormData): Promise<Sett
   );
   if (logo !== undefined) await query("update business_profile set logo_data = $1 where id = 1", [logo]);
   if (qr !== undefined) await query("update business_profile set duitnow_qr_data = $1 where id = 1", [qr]);
-  revalidatePath("/settings");
+  revalidatePath("/", "layout"); // the sidebar shows the business name
   return { ok: true };
 }
 

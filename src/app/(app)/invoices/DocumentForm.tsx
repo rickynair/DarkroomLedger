@@ -279,8 +279,8 @@ export function DocumentForm({
         )}
         {categoryId && chips.length === 0 && <p className="text-sm text-muted">No active catalog items for this category yet.</p>}
         {items.map((it, n) => (
-          <div key={it.k} className="grid gap-3 border border-line rounded-lg p-3 grid-cols-2 md:grid-cols-[1fr_6rem_8rem_auto]" data-testid={`doc-item-${n}`}>
-            <div className="col-span-2 md:col-span-1">
+          <div key={it.k} className="grid gap-3 border border-line rounded-lg p-3 grid-cols-2 lg:grid-cols-[1fr_6rem_8rem_auto]" data-testid={`doc-item-${n}`}>
+            <div className="col-span-2 lg:col-span-1">
               <label htmlFor={`it-desc-${n}`} className="label">Description</label>
               <input id={`it-desc-${n}`} data-testid={`doc-item-desc-${n}`} className="input" value={it.description} onChange={(e) => editItem(it.k, { description: e.target.value })} />
             </div>
@@ -292,20 +292,20 @@ export function DocumentForm({
               <label htmlFor={`it-rate-${n}`} className="label">Rate (RM)</label>
               <input id={`it-rate-${n}`} data-testid={`doc-item-rate-${n}`} type="number" inputMode="decimal" min="0" step="0.01" className="input" value={it.rate} onChange={(e) => editItem(it.k, { rate: e.target.value })} />
             </div>
-            <div className="col-span-2 md:col-span-1 flex items-end justify-between gap-3">
+            <div className="col-span-2 lg:col-span-1 flex items-end justify-between gap-3">
               <span className="text-sm font-semibold min-h-11 flex items-center" data-testid={`doc-item-amount-${n}`}>{rm((Number(it.qty) || 0) * (Number(it.rate) || 0))}</span>
               <button type="button" className="btn btn-ghost btn-danger" aria-label={`Remove line ${n + 1}`} data-testid={`doc-item-remove-${n}`}
                 onClick={() => setItems((c) => (c.length > 1 ? c.filter((i) => i.k !== it.k) : [{ ...c[0], description: "", rate: "", qty: "1", inclusions: [], catalogItemId: null, customised: false }]))}>Remove</button>
             </div>
             {it.customised && (
-              <p className="col-span-2 md:col-span-4"><span className="badge badge-sent" data-testid={`doc-item-customised-${n}`}>Customised</span></p>
+              <p className="col-span-2 lg:col-span-4"><span className="badge badge-sent" data-testid={`doc-item-customised-${n}`}>Customised</span></p>
             )}
             {it.inclusions.length > 0 && (
-              <ul className="col-span-2 md:col-span-4 list-disc pl-5 text-sm text-muted" data-testid={`doc-item-inclusions-${n}`}>
+              <ul className="col-span-2 lg:col-span-4 list-disc pl-5 text-sm text-muted" data-testid={`doc-item-inclusions-${n}`}>
                 {it.inclusions.map((x, i) => <li key={i}>{x}</li>)}
               </ul>
             )}
-            <details className="col-span-2 md:col-span-4 text-sm">
+            <details className="col-span-2 lg:col-span-4 text-sm">
               <summary className="cursor-pointer min-h-11 flex items-center text-muted">Edit inclusions</summary>
               <label htmlFor={`it-inc-${n}`} className="label">One inclusion per line</label>
               <textarea id={`it-inc-${n}`} data-testid={`doc-item-inclusions-edit-${n}`} rows={4} className="textarea"
@@ -365,8 +365,8 @@ export function DocumentForm({
           )}
           {shown.length === 0 && <p className="text-sm text-muted">No stages: the full amount is due by the due date.</p>}
           {shown.map((s, n) => (
-            <div key={s.k} className="grid gap-3 border border-line rounded-lg p-3 grid-cols-2 md:grid-cols-[1fr_8rem_6rem_10rem]" data-testid={`stage-${n}`}>
-              <div className="col-span-2 md:col-span-1">
+            <div key={s.k} className="grid gap-3 border border-line rounded-lg p-3 grid-cols-2 lg:grid-cols-[1fr_8rem_6rem_10rem]" data-testid={`stage-${n}`}>
+              <div className="col-span-2 lg:col-span-1">
                 <label htmlFor={`st-label-${n}`} className="label">Label</label>
                 <input id={`st-label-${n}`} data-testid={`stage-label-${n}`} className="input" list="stage-labels" value={s.label} onChange={(e) => upSt(s.k, { label: e.target.value })} />
               </div>
@@ -380,11 +380,11 @@ export function DocumentForm({
                   <option value="percent">%</option><option value="amount">RM</option>
                 </select>
               </div>
-              <div className="col-span-2 md:col-span-1">
+              <div className="col-span-2 lg:col-span-1">
                 <label htmlFor={`st-due-${n}`} className="label">Due date</label>
                 <input id={`st-due-${n}`} data-testid={`stage-due-${n}`} type="date" className="input" value={s.dueDate} onChange={(e) => upSt(s.k, { dueDate: e.target.value })} />
               </div>
-              <div className="col-span-2 md:col-span-4 flex items-center justify-between gap-3">
+              <div className="col-span-2 lg:col-span-4 flex items-center justify-between gap-3">
                 <span className="text-sm" data-testid={`stage-rm-${n}`}>{rm(stageAmount(totals.total, { amount_type: s.amountType, amount_value: s.amountValue }))}</span>
                 <button type="button" className="btn btn-ghost btn-danger" data-testid={`stage-remove-${n}`} onClick={() => editStages((c) => c.filter((i) => i.k !== s.k))}>Remove</button>
               </div>
