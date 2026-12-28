@@ -50,7 +50,7 @@ export async function CalendarCard({ kind, id, fail }: { kind: SyncKind; id: num
               Add to Google Calendar{drafts.length > 1 ? ` (${d.draft.summary})` : ""}
             </a>
           ))}
-          {googleConfigured() && !conn && <p className="text-xs text-muted">Want entries added automatically, with colours? <Link href="/settings" className="underline">Connect Google Calendar</Link>.</p>}
+          {googleConfigured() && !conn && <p className="text-xs text-muted">Want entries added automatically, with colours? <Link href="/settings" className="underline min-h-11 inline-flex items-center">Connect Google Calendar</Link></p>}
         </div>
       )}
     </section>

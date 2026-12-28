@@ -2,6 +2,9 @@
 import { startTransition, useActionState, useState } from "react";
 import { quickSaveGig, type GigFormState } from "../gigs/actions";
 import { ClashWarning } from "../jobs/ClashWarning";
+import { keepForm } from "@/lib/safeAction";
+
+const save = keepForm(quickSaveGig);
 
 export type QuickValues = {
   shoot_date: string; shoot_time: string; start_time: string; end_time: string; location: string; owner_name: string;
@@ -18,7 +21,7 @@ const CHECKS: Partial<Record<keyof QuickValues, (v: string) => string>> = {
 export function QuickJobForm({ initial, clients, clientId, calLink }: {
   initial: QuickValues; clients: string[]; clientId?: number | null; calLink?: { cal: string; ev: string };
 }) {
-  const [state, action, pending] = useActionState<GigFormState, FormData>(quickSaveGig, {});
+  const [state, action, pending] = useActionState<GigFormState, FormData>(save, {});
   const [v, setV] = useState(initial);
   const [local, setLocal] = useState<Partial<Record<keyof QuickValues, string>>>({});
   const set = (k: keyof QuickValues) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
