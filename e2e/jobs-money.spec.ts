@@ -19,12 +19,14 @@ test.describe("Freelance and Own jobs sections", () => {
     await expect(page.getByTestId("gigs-unpaid-total")).toHaveCount(0);
     await expect(page.getByTestId("job-new")).toHaveText("New job");
     await page.getByTestId("job-new").click();
-    await expect(page).toHaveURL(/\/jobs\/new\?kind=own$/);
+    await expect(page).toHaveURL(/\/own\/new$/);
+    await expect(page.getByTestId("form-sheet")).toBeVisible();
     await page.goto("/own");
     await free.click();
     await expect(page).toHaveURL(/\/freelance$/);
-    await page.getByTestId("job-new").click();
-    await expect(page).toHaveURL(/\/jobs\/new\?kind=freelance$/);
+    await page.getByTestId("job-new").filter({ visible: true }).click();
+    await expect(page).toHaveURL(/\/freelance\/new$/);
+    await expect(page.getByTestId("form-sheet")).toBeVisible();
   });
 
   test("section tabs meet the 44px touch target and fit at 390px", async ({ page }) => {
