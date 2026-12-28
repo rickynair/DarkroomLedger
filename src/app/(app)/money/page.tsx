@@ -2,13 +2,13 @@ import Link from "next/link";
 import { requireSession } from "@/lib/auth";
 import { DocList } from "../invoices/DocList";
 import { EarningsView } from "./EarningsView";
-import { currentYm, receivedByMonth, stillToCollect, yearProgress } from "@/lib/earnings";
+import { currentYm, receivablesAgeing, receivedByMonth, stillToCollect, yearProgress } from "@/lib/earnings";
 import { rm } from "@/lib/money";
 import { GoalCard } from "@/components/dashboard/HomeCharts";
 import { Icon, ICON } from "@/components/icons";
 import { TargetForm } from "../TargetForm";
 import { AccountantCard } from "../settings/AccountantCard";
-import { dashboardData } from "@/lib/dashboard";
+import { recentActivity } from "@/lib/dashboard";
 import { AgeingBars, BigAmount } from "@/components/dashboard/HomeCharts";
 
 type SP = { tab?: string; q?: string; status?: string; view?: string; m?: string; y?: string; mode?: string };
@@ -35,9 +35,9 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const tab = sp.tab === "invoices" || sp.tab === "quotes" ? sp.tab : "earnings";
   const ym = currentYm();
-  const [goal, dash, now, collect] = tab === "earnings"
-    ? await Promise.all([yearProgress(), dashboardData(), receivedByMonth(ym, ym), stillToCollect()])
-    : [null, null, null, null];
+  const [goal, ageing, activity, now, collect] = tab === "earnings"
+    ? await Promise.all([yearProgress(), receivablesAgeing(), recentActivity(), receivedByMonth(ym, ym), stillToCollect()])
+    : [null, null, null, null, null];
   return (
     <div className="grid gap-4 min-w-0">
       <h1 className="page-title">Money</h1>
@@ -62,14 +62,14 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
           <div className="grid gap-3 mt-2"><GoalCard {...goal} icon={<Icon d={ICON.target} />} /><TargetForm current={goal.target} /></div>
         </details>
       )}
-      {dash && (
+      {ageing && activity && (
         <details className="card" data-testid="money-ageing-activity">
           <summary className="font-semibold cursor-pointer min-h-11 flex items-center">Unpaid by age &amp; recent activity</summary>
           <div className="grid gap-3 mt-2">
-            <AgeingBars buckets={dash.ageing} />
+            <AgeingBars buckets={ageing} />
             <ul className="grid gap-2 list-none p-0 m-0" data-testid="home-activity">
-              {dash.activity.length === 0 && <li className="text-sm text-muted">No payments or expenses yet.</li>}
-              {dash.activity.map((a, i) => (
+              {activity.length === 0 && <li className="text-sm text-muted">No payments or expenses yet.</li>}
+              {activity.map((a, i) => (
                 <li key={i}>
                   <Link href={a.href} className="flex items-center gap-3 min-h-11 hover:bg-surface2 rounded-lg" data-testid={`activity-${a.kind}`}>
                     <span className="grid min-w-0 grow"><span className="font-semibold truncate">{a.title}</span><span className="text-xs text-muted truncate">{a.sub}</span></span>

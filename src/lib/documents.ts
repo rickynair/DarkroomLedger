@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { z } from "zod";
 import type { PoolClient } from "pg";
 import { pool, query, queryOne } from "./db";
@@ -423,6 +424,13 @@ export async function listDocuments(opts: {
   search?: string | null;
   clientId?: number | null;
 }): Promise<DocumentListRow[]> {
+  // Several blocks of one page ask for "every invoice": read them once per page load. A copy, so a caller may sort it.
+  if (opts.type && Object.entries(opts).every(([k, v]) => k === "type" || v == null || v === "")) return [...(await allOfType(opts.type))];
+  return readDocuments(opts);
+}
+const allOfType = cache((type: DocType) => readDocuments({ type }));
+
+async function readDocuments(opts: Parameters<typeof listDocuments>[0]): Promise<DocumentListRow[]> {
   const params: unknown[] = [];
   let where = "true";
   if (opts.type) { params.push(opts.type); where += ` and d.doc_type = $${params.length}`; }

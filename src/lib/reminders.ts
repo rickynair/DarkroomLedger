@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { queryOne } from "./db";
 import { daysBetween, klDate, todayKL } from "./dates";
 import type { DocumentListRow } from "./documents";
@@ -13,14 +14,15 @@ export const EMPTY_BIZ: MsgBiz = {
   name: "", bank_name: "", bank_account_name: "", bank_account_no: "", duitnow_id: "", payment_reference_prefix: "",
 };
 
-export async function getMsgBiz(): Promise<MsgBiz> {
+/** Read once per page load, however many blocks ask. */
+export const getMsgBiz = cache(async (): Promise<MsgBiz> => {
   return (
     (await queryOne<MsgBiz>(
       `select name, bank_name, bank_account_name, bank_account_no, duitnow_id, payment_reference_prefix
        from business_profile where id = 1`,
     )) ?? EMPTY_BIZ
   );
-}
+});
 
 export type ReminderGroup = "overdue" | "soon" | "quote";
 export type Reminder = {

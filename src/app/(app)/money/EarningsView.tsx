@@ -40,7 +40,7 @@ export type EarningsSP = { view?: string; m?: string; y?: string; mode?: string 
 export async function EarningsView({ sp }: { sp: EarningsSP }) {
   const view = sp.view === "year" ? "year" : "month";
   const nowYm = currentYm();
-  const collect = await stillToCollect();
+  const collect = await stillToCollect(); // already read by the page above: shared, not repeated
   const profit = sp.mode === "profit";
   const mq = profit ? "&mode=profit" : "";
   const sumOf = (r: { total: number; costs: number; expenses: number; profit: number }[]) => ({
@@ -91,9 +91,9 @@ export async function EarningsView({ sp }: { sp: EarningsSP }) {
 
   if (view === "month") {
     const ym = isYm(sp.m) ? sp.m : nowYm;
-    const rows = await receivedByMonth(addMonths(ym, -6), ym);
-    const pRows = profit ? await profitByMonth(addMonths(ym, -6), ym) : [];
-    const toPay = profit ? await stillToPay() : { total: 0, count: 0 };
+    const [rows, pRows, toPay] = await Promise.all([
+      receivedByMonth(addMonths(ym, -6), ym), profit ? profitByMonth(addMonths(ym, -6), ym) : [], profit ? stillToPay() : { total: 0, count: 0 },
+    ]);
     const cur = rows[rows.length - 1];
     const prev = rows[rows.length - 2];
     const prevYm = addMonths(ym, -1);
@@ -125,9 +125,10 @@ export async function EarningsView({ sp }: { sp: EarningsSP }) {
 
   const thisYear = Number(todayKL().slice(0, 4));
   const y = Number(sp.y) >= 2000 && Number(sp.y) <= thisYear ? Number(sp.y) : thisYear;
-  const [two, sources, clientsTop, spend] = await Promise.all([receivedByMonth(`${y - 1}-01`, `${y}-12`), receivedBySource(y), receivedByClient(y), profit ? expensesByCategory(y) : Promise.resolve([])]);
-  const pRows = profit ? await profitByMonth(`${y}-01`, `${y}-12`) : [];
-  const toPay = profit ? await stillToPay() : { total: 0, count: 0 };
+  const [two, sources, clientsTop, spend, pRows, toPay] = await Promise.all([
+    receivedByMonth(`${y - 1}-01`, `${y}-12`), receivedBySource(y), receivedByClient(y), profit ? expensesByCategory(y) : [],
+    profit ? profitByMonth(`${y}-01`, `${y}-12`) : [], profit ? stillToPay() : { total: 0, count: 0 },
+  ]);
   const lastYr = two.slice(0, 12);
   const rows = two.slice(12);
   const cutoff = y === thisYear ? Number(nowYm.slice(5)) : 12;

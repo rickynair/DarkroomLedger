@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { query, queryOne } from "../db";
 import { rm } from "../money";
 import { activeConnection, GoogleApiError, GoogleAuthError, recordGoogleError, recordGoogleOk, type Connection } from "./client";
@@ -45,8 +46,8 @@ export async function refreshSnapshot(linkId: number, ev: GEvent) {
     [linkId, s.etag, s.updated, s.start, s.end, s.location, s.summary]);
 }
 
-export const linksFor = (kind: SyncKind, id: number) =>
-  query<LinkRow>(`select * from calendar_links where kind = $1 and ${kind === "gig" ? "gig_id" : "booking_id"} = $2 order by event_pos, id`, [kind, id]);
+export const linksFor = cache((kind: SyncKind, id: number) =>
+  query<LinkRow>(`select * from calendar_links where kind = $1 and ${kind === "gig" ? "gig_id" : "booking_id"} = $2 order by event_pos, id`, [kind, id]));
 
 const failure = async (c: Connection, e: unknown): Promise<SyncResult> => {
   const msg = e instanceof GoogleAuthError || e instanceof GoogleApiError ? e.message : "Something went wrong talking to Google Calendar.";

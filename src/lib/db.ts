@@ -11,7 +11,7 @@ function makePool() {
   const local = /localhost|127\.0\.0\.1/.test(url);
   return new Pool({
     connectionString: url,
-    max: 5,
+    max: 10, // a page runs 10-20 small reads side by side; with 5 they queued
     ssl: local ? false : { rejectUnauthorized: false },
   });
 }
