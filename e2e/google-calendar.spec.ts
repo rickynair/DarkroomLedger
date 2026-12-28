@@ -238,7 +238,7 @@ test("Add (own project) prefills the booking form and links it", async ({ page }
   made.bookings.push(`${WED} wedding`);
   await fake.clearLog();
   await page.getByTestId("booking-save").click();
-  await page.waitForURL(/\/bookings\/\d+\?cal=linked$/);
+  await page.waitForURL(/\/own\/\d+(\?cal=linked)?$/);
   await expect(page.getByTestId("calendar-notice")).toContainText("Linked");
   const [link] = await sql<any>("select * from calendar_links where google_event_id = 'ev-own'");
   expect(link.kind).toBe("booking");
@@ -347,8 +347,8 @@ test("creating a booking writes one entry per event in the Own project colour; c
     { label: "Dinner", date: D(50), start: "19:00", end: "22:30", venue: "Grand Ballroom" },
   ] });
   await page.getByTestId("booking-save").click();
-  await page.waitForURL(/\/bookings\/(\d+)\?cal=created$/);
-  const bid = Number(page.url().match(/bookings\/(\d+)/)![1]);
+  await page.waitForURL(/\/own\/(\d+)(\?cal=created)?$/);
+  const bid = Number(page.url().match(/own\/(\d+)/)![1]);
   const evs = (await fake.events()).filter((e) => String(e.summary).startsWith(t));
   expect(evs.map((e) => e.summary).sort()).toEqual([`${t} – Ceremony`, `${t} – Dinner`]);
   for (const e of evs) expect(e.colorId).toBe("11");
@@ -362,7 +362,7 @@ test("creating a booking writes one entry per event in the Own project colour; c
   await page.waitForFunction(() => !!document.querySelector("[data-testid=booking-form]"));
   await page.getByTestId("booking-event-venue-0").fill("Main Hall");
   await page.getByTestId("booking-save").click();
-  await page.waitForURL(/\/bookings\/\d+\?cal=updated$/);
+  await page.waitForURL(/\/own\/\d+\?cal=updated$/);
   expect((await fake.writes("POST")).length).toBe(0);
   expect((await fake.writes("PATCH")).length).toBe(2);
 
@@ -371,7 +371,7 @@ test("creating a booking writes one entry per event in the Own project colour; c
   await page.waitForFunction(() => !!document.querySelector("[data-testid=booking-form]"));
   await page.getByTestId("booking-status").selectOption("cancelled");
   await page.getByTestId("booking-save").click();
-  await page.waitForURL(/\/bookings\/\d+\?cal=updated$/);
+  await page.waitForURL(/\/own\/\d+\?cal=updated$/);
   const after = (await fake.events()).filter((e) => String(e.summary).startsWith(t));
   expect(after.length).toBe(2);
   for (const e of after) expect(e.description).toContain("Cancelled in Darkroom Ledger");

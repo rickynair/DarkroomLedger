@@ -35,15 +35,38 @@ export async function createBooking(page: Page, o: Parameters<typeof fillBooking
   await hydrated(page, "booking-form");
   await fillBooking(page, o);
   await page.getByTestId("booking-save").click();
-  await page.waitForURL(/\/bookings\/\d+$/);
+  await page.waitForURL(/\/own\/\d+$/);
   return Number(page.url().match(/\/(\d+)$/)![1]);
 }
 
+/** Open a collapsed block on the job page (checklist, costs and profit). Safe to call when already open. */
+export async function openMore(page: Page, testid: "checklist-more" | "costs-more") {
+  const d = page.getByTestId(testid);
+  await d.waitFor();
+  if (!(await d.evaluate((e: HTMLDetailsElement) => e.open))) await d.locator("summary").first().click();
+}
+
+/** Open the job page's menu (duplicate, cancel, edit, delete). Retries until the page has hydrated. */
+export async function openJobMenu(page: Page) {
+  await expect(async () => {
+    if (!(await page.getByRole("menu").count())) await page.getByTestId("booking-menu").click();
+    await expect(page.getByRole("menu")).toBeVisible({ timeout: 1000 });
+  }).toPass();
+}
+
+/** Put one section of the job page in edit mode. */
+export async function editSection(page: Page, id: "when" | "money" | "delivery" | "notes") {
+  await expect(async () => {
+    if (!(await page.getByTestId(`form-${id}`).count())) await page.getByTestId(`section-edit-${id}`).click();
+    await expect(page.getByTestId(`form-${id}`)).toBeVisible({ timeout: 1000 });
+  }).toPass();
+}
+
 export async function deleteBooking(page: Page, id: number) {
-  await page.goto(`/bookings/${id}`);
-  const btn = page.getByTestId("booking-delete");
-  if (!(await btn.count())) return;
+  await page.goto(`/own/${id}`);
+  if (!(await page.getByTestId("booking-menu").count())) return;
+  await openJobMenu(page);
   page.once("dialog", (d) => d.accept());
-  await btn.click();
+  await page.getByTestId("booking-delete").click();
   await expect(page).toHaveURL(/\/own$/);
 }

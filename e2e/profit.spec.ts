@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createClient, fmt, kl, parseRm, quickInvoice, recordPay } from "./docs";
 import { sql } from "./dbx";
-import { createBooking } from "./bk";
+import { createBooking, openMore } from "./bk";
 import { createGig } from "./gigs-util";
 
 // Profit = received (jobs + freelance, by paid date) - booking costs paid (by paid date) - expenses (by spent date).
@@ -160,6 +160,7 @@ test("profit view (year) and links to expenses and the accountant downloads", as
 
 test("booking detail shows the per-booking profit card", async ({ page }) => {
   await page.goto(`/bookings/${ids.booking}`);
+  await openMore(page, "costs-more");
   await expect(page.getByTestId("booking-profit-invoiced")).toHaveText(fmt(1000));
   await expect(page.getByTestId("booking-profit-received")).toHaveText(fmt(600));
   await expect(page.getByTestId("booking-profit-costs-paid")).toHaveText(fmt(250));

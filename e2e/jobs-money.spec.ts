@@ -17,7 +17,8 @@ test.describe("Freelance and Own jobs sections", () => {
     await expect(own).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Own jobs");
     await expect(page.getByTestId("gigs-unpaid-total")).toHaveCount(0);
-    await expect(page.getByTestId("job-new")).toHaveText("New job");
+    await expect(page.getByTestId("job-new")).toHaveText("New");
+    await expect(page.getByTestId("job-new")).toHaveAttribute("aria-label", "New own job");
     await page.getByTestId("job-new").click();
     await expect(page).toHaveURL(/\/own\/new$/);
     await expect(page.getByTestId("form-sheet")).toBeVisible();
@@ -57,7 +58,10 @@ test.describe("Freelance and Own jobs sections", () => {
     const q = encodeURIComponent(tag);
     await page.goto(`/own?q=${q}`);
     expect(await titles()).toEqual(["own soon", "own later", "own past"]); // upcoming soonest first, then past
-    await expect(page.getByTestId(`job-status-b${soon}`)).toHaveText("Upcoming");
+    // upcoming is the normal state: said by the tab, with no badge on the card
+    await expect(page.getByTestId(`job-status-b${soon}`)).toHaveCount(0);
+    await expect(page.getByTestId("own-tab-upcoming")).toContainText("2");
+    await expect(page.getByTestId("own-tab-progress")).toContainText("1");
     await expect(page.getByTestId(`job-status-b${past}`)).toHaveText("To invoice"); // shot, delivered, nothing invoiced
     await page.goto(`/freelance?q=${q}`);
     expect(await titles()).toEqual(["gig soon", "gig between", "gig past"]);
@@ -69,12 +73,14 @@ test.describe("Freelance and Own jobs sections", () => {
       await expect(page.getByTestId(shown)).toBeVisible();
       await expect(page.getByTestId(hidden)).toHaveCount(0);
       await page.goto(`/${path}?status=bogus`);
-      if (path === "own") await expect(page.getByTestId("jobs-status-all")).toHaveClass(/border-amber/);
-      else await expect(page.getByTestId("freelance-tab-upcoming")).toHaveAttribute("aria-current", "page");
+      if (path === "own") {
+        await expect(page.getByTestId("own-tab-upcoming")).toHaveAttribute("aria-current", "page");
+        await expect(page.getByTestId("jobs-clear")).toHaveCount(0);
+      } else await expect(page.getByTestId("freelance-tab-upcoming")).toHaveAttribute("aria-current", "page");
     }
     await page.goto(`/own?q=${q}`);
     await page.getByTestId(`booking-card-${soon}`).click();
-    await expect(page).toHaveURL(new RegExp(`/bookings/${soon}$`));
+    await expect(page).toHaveURL(new RegExp(`/own/${soon}(\\?q=.*)?$`));
     for (const id of [soon, later, past]) await deleteBooking(page, id);
     for (const id of [gid, gpast, gsoon]) await deleteGig(page, id);
   });

@@ -5,13 +5,14 @@ import { deleteBooking } from "./bk";
 
 test("own job: How much on the short form shows on the row and starts the invoice", async ({ page }) => {
   const title = uid("Howmuch");
-  await page.goto("/jobs/new");
+  await page.goto("/own/new");
   await hydrated(page, "booking-form");
+  await page.getByTestId("booking-more").locator("summary").click();
   await page.getByTestId("booking-title").fill(title);
   await page.getByTestId("booking-event-date-0").fill(kl(30));
   await page.getByTestId("booking-expected").fill("2500");
   await page.getByTestId("booking-save").click();
-  await page.waitForURL(/\/bookings\/\d+$/);
+  await page.waitForURL(/\/own\/\d+$/);
   const id = Number(page.url().match(/\/(\d+)$/)![1]);
   await page.goto(`/own?q=${title}`);
   await expect(page.getByTestId(`booking-card-${id}`)).toContainText("RM 2,500.00");

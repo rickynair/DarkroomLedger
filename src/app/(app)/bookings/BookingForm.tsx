@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
 import { saveBookingAction } from "./actions";
-import { ClashWarning } from "../jobs/ClashWarning";
 
 type Ev = { k: number; label: string; eventDate: string; startTime: string; endTime: string; venue: string; crew: string; notes: string };
 export type BookingInitial = {
@@ -12,8 +11,8 @@ export type BookingInitial = {
 const STATUSES = ["enquiry", "confirmed", "shot", "editing", "delivered", "closed", "cancelled"];
 
 export function BookingForm({
-  simple = false, id, initial, clients, categories, calLink,
-}: { simple?: boolean; id: number | null; initial: BookingInitial; clients: { id: number; label: string }[]; categories: { id: number; name: string }[]; calLink?: { cal: string; ev: string } }) {
+  id, initial, clients, categories, calLink,
+}: { id: number | null; initial: BookingInitial; clients: { id: number; label: string }[]; categories: { id: number; name: string }[]; calLink?: { cal: string; ev: string } }) {
   const [state, action, pending] = useActionState(saveBookingAction.bind(null, id), null);
   const seq = useRef(100);
   const [clientId, setClientId] = useState(initial.clientId);
@@ -32,12 +31,7 @@ export function BookingForm({
   const [depPct, setDepPct] = useState(String(initial.depositPercent ?? 30));
   const [depDue, setDepDue] = useState(initial.depositDue ?? "");
   const [balDue, setBalDue] = useState(initial.balanceDue ?? "");
-  const [events, setEvents] = useState<Ev[]>(() => {
-    const base = initial.events.map((e, i) => ({ ...e, k: i }));
-    // Short form: the first event is the When/Where on top, so there is always one to type into.
-    if (simple && base.length === 0) base.push({ k: 0, label: "", eventDate: "", startTime: "", endTime: "", venue: "", crew: "", notes: "" });
-    return base;
-  });
+  const [events, setEvents] = useState<Ev[]>(() => initial.events.map((e, i) => ({ ...e, k: i })));
   const up = (k: number, p: Partial<Ev>) => setEvents((c) => c.map((e) => (e.k === k ? { ...e, ...p } : e)));
 
   const payload = JSON.stringify({
@@ -130,86 +124,17 @@ export function BookingForm({
             {clients.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
         </div>
-        {simple && events[0] && (
-          <>
-            <div>
-              <label htmlFor="bev-date-0" className="label">When</label>
-              <input id="bev-date-0" data-testid="booking-event-date-0" type="date" className="input" value={events[0].eventDate} onChange={(x) => up(events[0].k, { eventDate: x.target.value })} />
-              <ClashWarning date={events[0].eventDate} skip={id ? { kind: "own", id } : undefined} />
-            </div>
-            <div>
-              <label htmlFor="bev-venue-0" className="label">Where</label>
-              <input id="bev-venue-0" data-testid="booking-event-venue-0" className="input" value={events[0].venue} onChange={(x) => up(events[0].k, { venue: x.target.value })} />
-            </div>
-          </>
-        )}
         <div>
           <label htmlFor="booking-expected" className="label">How much (RM, optional)</label>
           <input id="booking-expected" data-testid="booking-expected" inputMode="decimal" className="input" value={expected} onChange={(e) => setExpected(e.target.value)} placeholder="e.g. 2500" />
           <p className="text-xs text-muted mt-1">What you expect to charge. The invoice starts from it. Money received is counted from invoices.</p>
         </div>
-        {!simple && restFields}
+        {restFields}
       </section>
-      {simple ? (
-        <details className="card" data-testid="booking-more">
-          <summary className="font-semibold cursor-pointer min-h-11 flex items-center">More details</summary>
-          <div className="grid gap-4 md:grid-cols-2 mt-2">{restFields}</div>
-        </details>
-      ) : null}
-
-      {simple ? <details className="card" data-testid="booking-more-events"><summary className="font-semibold cursor-pointer min-h-11 flex items-center">More shoot days</summary><div className="mt-2">      <section className="grid gap-3">
-        {events.length === 0 && !simple && <p className="text-sm text-muted">No events yet. Add each shoot day.</p>}
-        {events.map((e, n) => {
-          if (simple && n === 0) return null;
-          const bad = e.startTime && e.endTime && e.endTime <= e.startTime;
-          return (
-            <div key={e.k} className="grid gap-3 border border-line rounded-lg p-3 md:grid-cols-2" data-testid={`booking-event-${n}`}>
-              <div>
-                <label htmlFor={`bev-label-${n}`} className="label">Label</label>
-                <input id={`bev-label-${n}`} data-testid={`booking-event-label-${n}`} className="input" value={e.label} onChange={(x) => up(e.k, { label: x.target.value })} placeholder="e.g. Ceremony" />
-              </div>
-              <div>
-                <label htmlFor={`bev-date-${n}`} className="label">Date</label>
-                <input id={`bev-date-${n}`} data-testid={`booking-event-date-${n}`} type="date" className="input" value={e.eventDate} onChange={(x) => up(e.k, { eventDate: x.target.value })} />
-              </div>
-              <div>
-                <label htmlFor={`bev-start-${n}`} className="label">Start time</label>
-                <input id={`bev-start-${n}`} data-testid={`booking-event-start-${n}`} type="time" className="input" value={e.startTime} onChange={(x) => up(e.k, { startTime: x.target.value })} />
-              </div>
-              <div>
-                <label htmlFor={`bev-end-${n}`} className="label">End time</label>
-                <input id={`bev-end-${n}`} data-testid={`booking-event-end-${n}`} type="time" className="input" value={e.endTime} onChange={(x) => up(e.k, { endTime: x.target.value })} aria-invalid={bad ? true : undefined} />
-                {bad && <p role="alert" className="text-bad text-sm mt-1">End time must be after the start time.</p>}
-              </div>
-              <div className="md:col-span-2">
-                <label htmlFor={`bev-venue-${n}`} className="label">Venue</label>
-                <input id={`bev-venue-${n}`} data-testid={`booking-event-venue-${n}`} className="input" value={e.venue} onChange={(x) => up(e.k, { venue: x.target.value })} />
-              </div>
-              <div className="md:col-span-2">
-                <label htmlFor={`bev-crew-${n}`} className="label">Crew</label>
-                <input id={`bev-crew-${n}`} data-testid={`booking-event-crew-${n}`} className="input" value={e.crew} onChange={(x) => up(e.k, { crew: x.target.value })} placeholder="Who is shooting / assisting" />
-              </div>
-              <div className="md:col-span-2">
-                <label htmlFor={`bev-notes-${n}`} className="label">Event notes</label>
-                <input id={`bev-notes-${n}`} data-testid={`booking-event-notes-${n}`} className="input" value={e.notes} onChange={(x) => up(e.k, { notes: x.target.value })} />
-              </div>
-              <div className="md:col-span-2">
-                <button type="button" className="btn btn-ghost btn-danger" data-testid={`booking-event-remove-${n}`} onClick={() => setEvents((c) => c.filter((i) => i.k !== e.k))}>Remove event</button>
-              </div>
-            </div>
-          );
-        })}
-        <div>
-          <button type="button" className="btn btn-ghost" data-testid="booking-add-event"
-            onClick={() => setEvents((c) => [...c, { k: ++seq.current, label: "", eventDate: "", startTime: "", endTime: "", venue: "", crew: "", notes: "" }])}>+ Add event</button>
-        </div>
-      </section>
-</div></details> : (
       <section className="card grid gap-3">
         <h2 className="font-semibold">Events</h2>
-        {events.length === 0 && !simple && <p className="text-sm text-muted">No events yet. Add each shoot day.</p>}
+        {events.length === 0 && <p className="text-sm text-muted">No events yet. Add each shoot day.</p>}
         {events.map((e, n) => {
-          if (simple && n === 0) return null;
           const bad = e.startTime && e.endTime && e.endTime <= e.startTime;
           return (
             <div key={e.k} className="grid gap-3 border border-line rounded-lg p-3 md:grid-cols-2" data-testid={`booking-event-${n}`}>
@@ -253,11 +178,10 @@ export function BookingForm({
             onClick={() => setEvents((c) => [...c, { k: ++seq.current, label: "", eventDate: "", startTime: "", endTime: "", venue: "", crew: "", notes: "" }])}>+ Add event</button>
         </div>
       </section>
-      )}
 
       <div className="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end">
-        <Link href={id ? `/bookings/${id}` : "/own"} className="btn btn-ghost">Cancel</Link>
-        <button type="submit" disabled={pending} data-testid="booking-save" className="btn">{pending ? "Saving…" : id ? "Save changes" : simple ? "Add job" : "Create booking"}</button>
+        <Link href={id ? `/own/${id}` : "/own"} className="btn btn-ghost">Cancel</Link>
+        <button type="submit" disabled={pending} data-testid="booking-save" className="btn">{pending ? "Saving…" : id ? "Save changes" : "Create booking"}</button>
       </div>
     </form>
   );

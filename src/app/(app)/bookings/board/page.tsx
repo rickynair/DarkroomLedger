@@ -57,7 +57,7 @@ function Board({ rows }: { rows: BookingListRow[] }) {
               <ul className="grid gap-2 md:grid-cols-2 list-none p-0 m-0">
                 {here.map((b) => (
                   <li key={b.id} className="card !p-3 grid gap-2" data-testid={`board-card-${b.id}`}>
-                    <Link href={`/bookings/${b.id}`} className="grid gap-0.5">
+                    <Link href={`/own/${b.id}`} className="grid gap-0.5">
                       <span className="font-semibold break-words">{b.title}</span>
                       <span className="text-xs text-muted">{b.clientName || "No client"}{b.nextEventDate ? ` · ${fmtDate(b.nextEventDate)}` : ""}</span>
                     </Link>

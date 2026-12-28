@@ -3,7 +3,7 @@ import { uid } from "./helpers";
 import {
   createClient, deleteDoc, fillItem, fmt, hydrated, kl, markSent, openNewDoc, quickInvoice, recordPay, saveDoc,
 } from "./docs";
-import { createBooking, deleteBooking, fillBooking, selectedText } from "./bk";
+import { createBooking, deleteBooking, fillBooking, openJobMenu, selectedText } from "./bk";
 
 test.describe.configure({ mode: "serial" });
 
@@ -41,7 +41,9 @@ test("create booking with events; detail, list card, edit, status, delete confir
   await expect(card).toContainText(title);
   await expect(card).toContainText(c.display);
   await expect(card).toContainText("Wedding Photography");
-  await expect(page.getByTestId(`job-status-b${id}`)).toHaveText("Upcoming");
+  // "editing" is the In progress tab; a search with no tab spans all stages, and there is no money badge to chase yet
+  await expect(page.getByTestId(`job-status-b${id}`)).toHaveCount(0);
+  await expect(page.getByTestId("own-tab-progress")).toContainText("1");
 
   // edit: values round-trip, change status, remove event
   await page.goto(`/bookings/${id}/edit`);
@@ -56,7 +58,7 @@ test("create booking with events; detail, list card, edit, status, delete confir
   await page.getByTestId("booking-event-remove-0").click();
   await fillBooking(page, { title: title + " v2", status: "delivered" });
   await page.getByTestId("booking-save").click();
-  await page.waitForURL(new RegExp(`/bookings/${id}$`));
+  await page.waitForURL(new RegExp(`/own/${id}$`));
   await expect(page.getByTestId("booking-title")).toHaveText(title + " v2");
   await expect(page.getByTestId("booking-status")).toHaveText("Delivered");
   await expect(page.locator('[data-testid^="booking-event-row-"]')).toHaveCount(1);
@@ -64,8 +66,10 @@ test("create booking with events; detail, list card, edit, status, delete confir
 
   // delete: dismiss keeps, accept removes
   page.once("dialog", (d) => { expect(d.message()).toMatch(/delete this booking/i); d.dismiss(); });
+  await openJobMenu(page);
   await page.getByTestId("booking-delete").click();
-  await expect(page).toHaveURL(new RegExp(`/bookings/${id}$`));
+  await expect(page).toHaveURL(new RegExp(`/own/${id}$`));
+  await openJobMenu(page);
   page.once("dialog", (d) => d.accept());
   await page.getByTestId("booking-delete").click();
   await expect(page).toHaveURL(/\/own$/);
@@ -102,7 +106,7 @@ test("booking validation: title required, end after start, values kept", async (
   await page.getByTestId("booking-event-date-0").fill("");
   await page.getByTestId("booking-event-label-0").fill("TBC shoot");
   await page.getByTestId("booking-save").click();
-  await page.waitForURL(/\/bookings\/\d+$/);
+  await page.waitForURL(/\/own\/\d+$/);
   await expect(page.getByTestId("booking-event-row-0")).toContainText("TBC shoot");
   await deleteBooking(page, Number(page.url().match(/(\d+)$/)![1]));
 });
@@ -127,12 +131,16 @@ test("booking list: search, status and category filters, empty state", async ({ 
   await expect(page.getByTestId(`booking-card-${id1}`)).toHaveCount(0);
   await page.goto(`/bookings?q=${encodeURIComponent(a.company!)}`);
   await expect(page.getByTestId(`booking-card-${id1}`)).toBeVisible();
-  // status chip through the UI: both are upcoming (the enquiry is not invoiceable yet; the shot job is still ahead)
+  // stage tabs through the UI: the enquiry is upcoming, the shot job is in progress; a search with no tab spans all stages
   await page.goto(`/own?q=${encodeURIComponent(tag)}`);
-  await page.getByTestId("jobs-status-upcoming").click();
+  await page.getByTestId("own-tab-upcoming").click();
   await expect(page.getByTestId(`booking-card-${id1}`)).toBeVisible();
-  await expect(page.getByTestId("jobs-status-upcoming")).toHaveClass(/border-amber/);
-  await page.getByTestId("jobs-status-paid").click();
+  await expect(page.getByTestId(`booking-card-${id2}`)).toHaveCount(0);
+  await expect(page.getByTestId("own-tab-upcoming")).toHaveAttribute("aria-current", "page");
+  await page.getByTestId("own-tab-progress").click();
+  await expect(page.getByTestId(`booking-card-${id2}`)).toBeVisible();
+  await expect(page.getByTestId(`booking-card-${id1}`)).toHaveCount(0);
+  await page.getByTestId("own-tab-done").click();
   await expect(page.getByTestId("jobs-empty")).toContainText("No jobs match");
   // Clear filters resets everything
   await page.getByTestId("jobs-clear").click();
@@ -168,7 +176,7 @@ test("booking -> new invoice prefilled; financials n/m follow draft, sent, paid;
   await expect(page.getByTestId("doc-create-booking")).toHaveCount(0);
 
   await page.getByTestId("doc-booking-link").click();
-  await expect(page).toHaveURL(new RegExp(`/bookings/${id}$`));
+  await expect(page).toHaveURL(new RegExp(`/own/${id}$`));
   await expect(page.getByTestId("booking-documents")).toContainText(inv.number);
   // draft invoices are not counted as invoiced
   await expect(page.getByTestId("booking-invoiced")).toHaveText(fmt(0));
@@ -243,7 +251,7 @@ test("create booking from an invoice and from a quote", async ({ page }) => {
   });
   await expect(page.getByTestId("doc-booking-link")).toHaveCount(0);
   await page.getByTestId("doc-create-booking").click();
-  await expect(page).toHaveURL(/\/bookings\/\d+$/);
+  await expect(page).toHaveURL(/\/own\/\d+$/);
   const bid = Number(page.url().match(/(\d+)$/)![1]);
   await expect(page.getByTestId("booking-title")).toHaveText(`${c.display} - Corporate Events`);
   await expect(page.getByTestId("booking-category")).toHaveText("Corporate Events");
@@ -261,7 +269,7 @@ test("create booking from an invoice and from a quote", async ({ page }) => {
   await fillItem(page, 0, "Awards", 1, 900);
   const q = await saveDoc(page, "quote");
   await page.getByTestId("doc-create-booking").click();
-  await expect(page).toHaveURL(/\/bookings\/\d+$/);
+  await expect(page).toHaveURL(/\/own\/\d+$/);
   const bid2 = Number(page.url().match(/(\d+)$/)![1]);
   expect(bid2).not.toBe(bid);
   await expect(page.getByTestId("booking-title")).toHaveText(`${c.display} - Award Ceremony`);
