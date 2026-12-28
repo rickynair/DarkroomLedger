@@ -8,6 +8,10 @@ function niceMax(v: number) {
   return 10 * p;
 }
 
+// SVG text scales with the chart, so the size steps down as the chart gets wider: never under 12px on screen.
+// Needs an `@container` around the svg.
+const LABEL = "text-[13px] @[26rem]:text-[10px] @[32rem]:text-[8px]";
+
 export const OWN = "var(--chart-a)";
 export const FREE = "var(--chart-b)";
 
@@ -21,16 +25,16 @@ export function TrendLines({ thisYear, lastYear, labels, yearLabel, lastLabel }:
   const line = (a: (number | null)[]) => a.map((v, i) => (v == null ? null : `${x(i)},${y(v)}`)).filter(Boolean).join(" ");
   const last = thisYear.reduce<number>((acc, v, i) => (v != null ? i : acc), -1);
   return (
-    <figure className="grid gap-2 m-0" data-testid="trend-chart">
+    <figure className="@container grid gap-2 m-0" data-testid="trend-chart">
       <figcaption className="sr-only">Money received each month, {yearLabel} compared with {lastLabel}</figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto max-w-xl mx-auto" role="img" aria-label={`${yearLabel} against ${lastLabel}, monthly money received`}>
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
             <line x1={L} x2={W - R} y1={y(max * f)} y2={y(max * f)} stroke="var(--border)" />
-            <text x={L - 4} y={y(max * f) + 3} textAnchor="end" fontSize="9" fill="var(--muted)">{compact(max * f)}</text>
+            <text x={L - 4} y={y(max * f) + 4} textAnchor="end" className={LABEL} fill="var(--muted)">{compact(max * f)}</text>
           </g>
         ))}
-        {labels.map((m, i) => i % 2 === 0 && <text key={m} x={x(i)} y={H - 7} textAnchor="middle" fontSize="9" fill="var(--muted)">{m}</text>)}
+        {labels.map((m, i) => i % 2 === 0 && <text key={m} x={x(i)} y={H - 7} textAnchor={i === 0 ? "start" : "middle"} className={LABEL} fill="var(--muted)">{m}</text>)}
         <polyline points={line(lastYear)} fill="none" stroke="var(--muted)" strokeWidth="2" strokeDasharray="4 3" strokeLinejoin="round" strokeLinecap="round" />
         <polyline points={line(thisYear)} fill="none" stroke={OWN} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
         {last >= 0 && thisYear[last] != null && <circle cx={x(last)} cy={y(thisYear[last]!)} r="4" fill={OWN} stroke="var(--surface)" strokeWidth="2" />}
@@ -89,7 +93,7 @@ export function ShootColumns({ rows, labels }: { rows: { ym: string; mine: numbe
   const slot = (W - L - R) / rows.length, bw = Math.min(18, slot * 0.62);
   const h = (v: number) => (v / maxV) * (H - B - T);
   return (
-    <figure className="grid gap-2 m-0" data-testid="shoot-chart">
+    <figure className="@container grid gap-2 m-0" data-testid="shoot-chart">
       <figcaption className="sr-only">Number of shoots each month</figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto max-w-xl mx-auto" role="img" aria-label={`Shoots per month. Busiest: ${peak >= 0 ? `${labels[peak]} with ${totals[peak]}` : "none yet"}`}>
         <line x1={L} x2={W - R} y1={H - B} y2={H - B} stroke="var(--border)" />
@@ -101,8 +105,8 @@ export function ShootColumns({ rows, labels }: { rows: { ym: string; mine: numbe
               {i === peak && <rect x={x - 3} y={H - B - hm - hf - 2} width={bw + 6} height={hm + hf + 2} rx="4" fill="none" stroke="var(--amber)" strokeWidth="1.5" />}
               {r.mine > 0 && <rect x={x} y={H - B - hm} width={bw} height={hm} rx={r.freelance > 0 ? 0 : 3} fill={OWN} />}
               {r.freelance > 0 && <rect x={x} y={H - B - hm - hf} width={bw} height={Math.max(hf - (r.mine > 0 ? 2 : 0), 1)} rx="3" fill={FREE} />}
-              {totals[i] > 0 && <text x={x + bw / 2} y={H - B - hm - hf - 4} textAnchor="middle" fontSize="9" fill="var(--fg)">{totals[i]}</text>}
-              <text x={x + bw / 2} y={H - 6} textAnchor="middle" fontSize="8" fill="var(--muted)">{labels[i].slice(0, 1)}</text>
+              {totals[i] > 0 && <text x={x + bw / 2} y={H - B - hm - hf - 4} textAnchor="middle" className={LABEL} fill="var(--fg)">{totals[i]}</text>}
+              <text x={x + bw / 2} y={H - 6} textAnchor="middle" className={LABEL} fill="var(--muted)">{labels[i].slice(0, 1)}</text>
             </g>
           );
         })}
@@ -122,7 +126,8 @@ export function MiniMonths({ months, labels }: { months: { ym: string; total: nu
   const max = Math.max(1, ...months.map((m) => m.total));
   const slot = W / months.length, bw = Math.min(16, slot * 0.6);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto max-w-xl" role="img" data-testid="client-months"
+    <div className="@container max-w-xl">
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" data-testid="client-months"
       aria-label={`Money received per month: ${months.map((m) => `${labels[Number(m.ym.slice(5)) - 1]} ${rm(m.total)}`).join(", ")}`}>
       <line x1="0" x2={W} y1={H - B} y2={H - B} stroke="var(--border)" />
       {months.map((m, i) => {
@@ -131,10 +136,11 @@ export function MiniMonths({ months, labels }: { months: { ym: string; total: nu
         return (
           <g key={m.ym}>
             {m.total > 0 ? <rect x={x} y={H - B - h} width={bw} height={Math.max(h, 2)} rx="3" fill={OWN} /> : <rect x={x} y={H - B - 2} width={bw} height="2" fill="var(--border)" />}
-            <text x={x + bw / 2} y={H - 4} textAnchor="middle" fontSize="8" fill="var(--muted)">{labels[Number(m.ym.slice(5)) - 1].slice(0, 1)}</text>
+            <text x={x + bw / 2} y={H - 4} textAnchor="middle" className={LABEL} fill="var(--muted)">{labels[Number(m.ym.slice(5)) - 1].slice(0, 1)}</text>
           </g>
         );
       })}
     </svg>
+    </div>
   );
 }
