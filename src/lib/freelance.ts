@@ -33,6 +33,10 @@ export function nameAdds(name: string, who: string, location: string): boolean {
   return !!n && ![who, location, defaultJobName(who, location), `${who} shoot`].some((x) => x.trim().toLowerCase() === n);
 }
 
+/** A real YYYY-MM-DD from the address bar, else "". */
+export const dateParam = (v: string | string[] | undefined) =>
+  typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v) ? v : "";
+
 /** "Sat 13 Mar"; the year is added when it is not this year. */
 export function dayLabel(date: string, today: string): string {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
@@ -84,6 +88,8 @@ export type JobView = {
   /** False = no freelance client and no name to make one from. */
   canInvoice: boolean;
   client: string;
+  /** WhatsApp link (mobile) or call link, when there is a number to use. */
+  reach: { kind: "whatsapp" | "call"; href: string } | null;
   lines: { description: string; amount: number }[];
   total: number;
 };

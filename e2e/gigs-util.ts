@@ -34,6 +34,12 @@ export async function fillGig(page: Page, g: G) {
   if (g.notes !== undefined) await page.getByTestId("gig-notes").fill(g.notes);
 }
 
+/** Before the shoot day a list card folds its buttons under "Update job": open that when it is there. */
+export async function openUpdate(page: Page, id: number) {
+  const s = page.getByTestId(`gig-update-${id}`);
+  if ((await s.count()) && !(await s.evaluate((e) => (e.parentElement as HTMLDetailsElement).open))) await s.click();
+}
+
 /** React must be hydrated before typing into this controlled form. */
 export async function hydratedGig(page: Page) {
   await page.waitForFunction(() => {
@@ -89,6 +95,7 @@ export async function gigStats(page: Page, qs = "") {
   await page.goto(`${FREELANCE}${qs}`);
   return {
     unpaid: parseRm(await page.getByTestId("gigs-unpaid-total").innerText()),
+    upcoming: parseRm(await page.getByTestId("gigs-upcoming-total").innerText()),
     month: parseRm(await page.getByTestId("gigs-month-total").innerText()),
     count: Number((await page.getByTestId("gigs-count").innerText()).match(/(\d+) job/)![1]),
   };

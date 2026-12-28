@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { MonthShoot } from "@/lib/home";
+import { shortDate } from "@/lib/freelance";
+import { JobKindDialog } from "./AddJob";
 import { KindDot } from "./KindDot";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -15,6 +17,7 @@ const countText = (n: number) => (n === 0 ? "no shoots" : n === 1 ? "1 shoot" : 
  *  lists job titles as links. Picking a day lists its jobs under the grid. */
 export function MonthCalendar({ ym, today, shoots }: { ym: string; today: string; shoots: MonthShoot[] }) {
   const [picked, setPicked] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const [y, m] = ym.split("-").map(Number);
   const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
   const length = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -86,9 +89,11 @@ export function MonthCalendar({ ym, today, shoots }: { ym: string; today: string
                 ))}
               </ul>
             )}
+            <button type="button" onClick={() => setAdding(true)} aria-haspopup="dialog" data-testid="day-add" className="btn btn-ghost w-full mt-1">Add job on {shortDate(picked)}</button>
           </div>
         )}
       </div>
+      {adding && picked && <JobKindDialog query={{ date: picked }} onClose={() => setAdding(false)} />}
     </div>
   );
 }

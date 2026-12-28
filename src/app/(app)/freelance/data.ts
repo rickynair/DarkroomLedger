@@ -7,6 +7,7 @@ import { getMsgBiz } from "@/lib/reminders";
 import { jobNextStep } from "@/lib/nextstep";
 import { appOrigin } from "@/lib/google/config";
 import { sharePath } from "@/lib/share";
+import { reachPhone, waLink } from "@/lib/whatsapp";
 import { todayKL } from "@/lib/dates";
 import { round2 } from "@/lib/money";
 import { stageOf, type JobView, type Stage } from "@/lib/freelance";
@@ -35,14 +36,20 @@ export const loadJobs = cache(async () => {
     const client = own ?? byName.get(g.owner_name.trim().toLowerCase()) ?? null;
     const who = g.owner_name.trim() || own?.name.trim() || "";
     const l = lines.get(g.id)!;
+    const phone = reachPhone(own?.phone, g.owner_contact);
+    const wa = waLink(phone);
+    const digits = (phone || g.owner_contact.match(/\+?\d[\d ().-]{5,}\d/)?.[0] || "").replace(/[^\d+]/g, "");
+    // The job's invoice goes to the same number, so sending never asks for one the job already holds.
+    const sendable = mine.map((d) => (d.clientId === g.client_id && !d.clientPhone?.trim() ? { ...d, clientPhone: phone || null } : d));
     const view: JobView = {
       id: g.id, name: g.name, who, location: g.location, date: g.shoot_date,
       amount: g.invoice?.counted ? g.invoice.total : g.payment_amount,
       done: g.done, doneAt: g.done_at, photos: g.photos_handover === "Complete", paid, paidDate: g.paid_date, linked, openCount: open.length,
       invoice: g.invoice && { id: g.invoice.id, number: g.invoice.number, status: g.invoice.status, total: g.invoice.total },
-      step: g.invoice ? jobNextStep({ kind: "freelance", id: g.id, status: "Awaiting payment" }, mine, { biz, link: (id) => `${origin}${sharePath(id)}`, today }) : null,
+      step: g.invoice ? jobNextStep({ kind: "freelance", id: g.id, status: "Awaiting payment" }, sendable, { biz, link: (id) => `${origin}${sharePath(id)}`, today }) : null,
       canInvoice: !!(g.client_id || g.owner_name.trim()),
       client: client?.name.trim() ?? g.owner_name.trim(),
+      reach: wa ? { kind: "whatsapp", href: wa } : digits.length >= 7 ? { kind: "call", href: `tel:${digits}` } : null,
       lines: l, total: round2(l.reduce((s, x) => s + x.amount, 0)),
     };
     return { id: g.id, date: g.shoot_date, stage: stageOf({ done: g.done, shootDate: g.shoot_date, photos: view.photos, paid }, today), gig: g, view, client: own ?? null };

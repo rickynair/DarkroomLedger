@@ -6,6 +6,7 @@ import { homeData, homeMonth } from "@/lib/home";
 import { queryOne } from "@/lib/db";
 import { Icon, ICON } from "@/components/icons";
 import { AddJobLink } from "@/components/home/AddJob";
+import { HomeChase } from "@/components/home/HomeChase";
 import { MonthCalendar } from "@/components/home/MonthCalendar";
 import { NeedsPanel } from "@/components/home/NeedsPanel";
 import { ShootRing } from "@/components/home/ShootRing";
@@ -20,7 +21,7 @@ const shiftMonth = (ym: string, by: number) => {
   return new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 7);
 };
 
-/** This month's shoots at a glance, then what needs doing. */
+/** What needs doing and this month's shoots at a glance. */
 export default async function Home({ searchParams }: { searchParams: Promise<{ m?: string | string[] }> }) {
   await requireSession();
   const { m } = await searchParams;
@@ -67,8 +68,32 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
         </div>
       )}
 
-      {/* Below xl: one column in this order. At xl: ring and small rows | calendar | needs you. */}
+      {/* Below xl: one column in this order, what needs doing first. At xl: ring and small rows | calendar | needs you. */}
       <div className="grid grid-cols-1 gap-3 items-start xl:gap-x-4 xl:grid-cols-[14rem_minmax(0,1fr)_15rem] xl:grid-rows-[repeat(5,auto)_1fr]">
+        <section className="min-w-0 xl:col-start-3 xl:row-start-1 xl:row-span-6" aria-label="Needs you" data-testid="home-needs">
+          {h.needs.length === 0 ? (
+            <div className="min-h-14 px-4 py-2 flex items-center gap-3 rounded-[1.15rem] bg-surface border border-line" data-testid="home-all-clear">
+              <span className="text-ok shrink-0"><Icon d={ICON.todo} /></span>
+              <span className="grid min-w-0"><span className="font-semibold">All clear</span><span className="text-xs text-muted">Nothing is waiting for you.</span></span>
+            </div>
+          ) : (
+            <NeedsPanel count={h.needs.length}>
+              <ul className="grid gap-2 list-none p-0 m-0">
+                {h.needs.map((i) => (
+                  <li key={i.id} className="grid gap-1">
+                    <Link href={i.href} data-testid={`need-${i.id}`} className="card !py-3 flex items-center gap-3 min-h-14 hover:bg-surface2">
+                      <span aria-hidden="true" className={`w-2.5 h-2.5 rounded-full shrink-0 ${TONE[i.tone]}`} />
+                      <span className="grid min-w-0 grow"><span className="font-semibold truncate xl:whitespace-normal">{i.label}</span><span className="text-xs text-muted truncate xl:whitespace-normal">{i.detail}</span></span>
+                      <span className="text-muted shrink-0" aria-hidden="true">&rsaquo;</span>
+                    </Link>
+                    {i.chase && <HomeChase chase={i.chase} />}
+                  </li>
+                ))}
+              </ul>
+            </NeedsPanel>
+          )}
+        </section>
+
         <section aria-label="Shoots this month" data-testid="home-month-card" className="grid gap-3 min-w-0 bg-surface border border-line rounded-[1.15rem] px-2 py-3 md:p-4 xl:contents">
           <div className="grid gap-2 min-w-0 xl:col-start-1 xl:row-start-1 xl:bg-surface xl:border xl:border-line xl:rounded-[1.15rem] xl:p-2 xl:pb-4">
             <div className="flex items-center justify-between gap-1">
@@ -91,29 +116,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
               <span className="text-sm text-muted">{when} · {fmtDate(n.date)}{n.time ? ` · ${n.time}` : ""}{n.who ? ` · ${n.who}` : ""} · {n.kind === "own" ? "Own" : "Freelance"}</span>
             </Link>
           ) : <p className="text-sm text-muted" data-testid="home-next-none">No shoots coming up.</p>}
-        </section>
-
-        <section className="min-w-0 xl:col-start-3 xl:row-start-1 xl:row-span-6" aria-label="Needs you" data-testid="home-needs">
-          {h.needs.length === 0 ? (
-            <div className="min-h-14 px-4 py-2 flex items-center gap-3 rounded-[1.15rem] bg-surface border border-line" data-testid="home-all-clear">
-              <span className="text-ok shrink-0"><Icon d={ICON.todo} /></span>
-              <span className="grid min-w-0"><span className="font-semibold">All clear</span><span className="text-xs text-muted">Nothing is waiting for you.</span></span>
-            </div>
-          ) : (
-            <NeedsPanel count={h.needs.length}>
-              <ul className="grid gap-2 list-none p-0 m-0">
-                {h.needs.map((i) => (
-                  <li key={i.id}>
-                    <Link href={i.href} data-testid={`need-${i.id}`} className="card !py-3 flex items-center gap-3 min-h-14 hover:bg-surface2">
-                      <span aria-hidden="true" className={`w-2.5 h-2.5 rounded-full shrink-0 ${TONE[i.tone]}`} />
-                      <span className="grid min-w-0 grow"><span className="font-semibold truncate xl:whitespace-normal">{i.label}</span><span className="text-xs text-muted truncate xl:whitespace-normal">{i.detail}</span></span>
-                      <span className="text-muted shrink-0" aria-hidden="true">&rsaquo;</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </NeedsPanel>
-          )}
         </section>
 
         <Link href="/money" className="card flex flex-wrap items-center justify-between gap-x-3 min-h-14 hover:bg-surface2 xl:col-start-1 xl:row-start-3" data-testid="home-month">

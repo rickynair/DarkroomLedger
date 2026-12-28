@@ -43,6 +43,16 @@ export function normalisePhone(raw: string | null | undefined): string | null {
   return null;
 }
 
+/** The first Malaysian mobile written in a free-text contact ("Aisha · 012-345 6789"), as typed; null when there is none. */
+export function mobileIn(contact: string | null | undefined): string | null {
+  for (const m of contact?.match(/\+?\d[\d ().-]*\d/g) ?? []) if (normalisePhone(m)?.startsWith("60")) return m.trim();
+  return null;
+}
+
+/** The number to reach a freelance job's client on: theirs, else a mobile in the job's contact. Theirs stays unless it cannot take WhatsApp. */
+export const reachPhone = (clientPhone: string | null | undefined, contact: string | null | undefined): string =>
+  (normalisePhone(clientPhone) ? clientPhone!.trim() : mobileIn(contact) ?? clientPhone?.trim() ?? "");
+
 /** https://wa.me/<digits>[?text=...], or null when the number is unusable. */
 export function waLink(phone: string | null | undefined, text?: string): string | null {
   const n = normalisePhone(phone);

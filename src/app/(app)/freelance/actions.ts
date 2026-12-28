@@ -4,7 +4,7 @@ import { requireSession } from "@/lib/auth";
 import { query, queryOne } from "@/lib/db";
 import { todayKL } from "@/lib/dates";
 import { DocError, deletePayment, listDocuments, recordPayment } from "@/lib/documents";
-import { GIG_HAS_LIVE_INVOICE } from "@/lib/gigs";
+import { GIG_HAS_LIVE_INVOICE, saveContactPhone } from "@/lib/gigs";
 import { createInvoiceForGig, ensureFreelanceClient } from "@/lib/gigInvoice";
 import { isOver } from "@/lib/freelance";
 
@@ -106,7 +106,16 @@ async function invoiceFor(id: number): Promise<number> {
     const client = await ensureFreelanceClient(g.owner_name);
     await query("update freelance_gigs set client_id = $2, updated_at = now() where id = $1 and client_id is null", [id, client]);
   }
+  await saveContactPhone(id); // so the invoice page never asks for a number the job already holds
   return createInvoiceForGig(id);
+}
+
+/** A WhatsApp message was opened for this job: keep the contact's mobile on its client if the client has none. */
+export async function saveGigPhoneAction(id: number): Promise<void> {
+  await requireSession();
+  if (!goodId(id)) return;
+  await saveContactPhone(id);
+  revalidatePath("/clients", "layout");
 }
 
 export async function createInvoiceAction(id: number): Promise<{ error?: string }> {

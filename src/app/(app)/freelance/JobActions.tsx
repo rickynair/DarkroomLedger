@@ -7,7 +7,7 @@ import { Icon } from "@/components/icons";
 import { rm } from "@/lib/money";
 import { dayLabel, shortDate, stageOf, STAGE_LABEL, type JobView } from "@/lib/freelance";
 import { NextStepButton } from "../jobs/NextStepButton";
-import { createInvoiceAction, setDone, setPaid, setPhotos, undoInvoicePayment } from "./actions";
+import { createInvoiceAction, saveGigPhoneAction, setDone, setPaid, setPhotos, undoInvoicePayment } from "./actions";
 
 const FAILED = "Couldn't save that. Nothing was changed. Check your connection and try again.";
 const BOX = "M5 5h14v14H5z";
@@ -21,7 +21,7 @@ type Undo = () => Promise<void>;
 const must = async (p: Promise<{ error?: string }>) => { const r = await p; if (r.error) throw new Error(r.error); };
 
 /** Done, Photos given, Paid and Invoice for one job. `prefix` keeps test ids unique between list, table and detail. */
-export function JobActions({ job, today, prefix = "", inline = false }: { job: JobView; today: string; prefix?: string; inline?: boolean }) {
+export function JobActions({ job, today, prefix = "", inline = false, fold = false }: { job: JobView; today: string; prefix?: string; inline?: boolean; fold?: boolean }) {
   const toast = useToast();
   const [pending, start] = useTransition();
   const [s, patch] = useOptimistic<State, Partial<State>>(
@@ -77,12 +77,18 @@ export function JobActions({ job, today, prefix = "", inline = false }: { job: J
     if (r.error) setError(r.error);
   });
 
+  // Before the shoot day a list card leads with getting there and saying hello; the job's own page always shows everything.
+  const before = fold && !job.done && !!job.date && job.date > today;
+  const keepPhone = () => { saveGigPhoneAction(job.id).catch(() => {}); };
+  // Send / Chase are links out to WhatsApp; the number form next to them is left alone.
+  const onSend = (e: React.MouseEvent) => { if ((e.target as HTMLElement).closest('a[target="_blank"]')) keepPhone(); };
+
   const viewLink = (where: string, c: string) => job.invoice && (
     <Link href={`/invoices/${job.invoice.id}`} className={c} data-testid={`${where}gig-view-invoice`}>View invoice {job.invoice.number}</Link>
   );
 
-  return (
-    <div className="grid gap-2 min-w-0">
+  const body = (
+    <div className="grid gap-2 min-w-0" onClick={onSend}>
       <div className={inline ? "flex gap-2" : "grid grid-cols-2 gap-2"} role="group" aria-label={`Update ${job.name}`}>
         <button type="button" className={cls(s.done)} aria-pressed={s.done} disabled={pending} onClick={tapDone} data-testid={`${prefix}gig-done-${job.id}`}><Mark on={s.done} />Done</button>
         <button type="button" className={cls(s.photos)} aria-pressed={s.photos} disabled={pending} onClick={tapPhotos} data-testid={`${prefix}gig-photos-${job.id}`}><Mark on={s.photos} />Photos given</button>
@@ -159,6 +165,28 @@ export function JobActions({ job, today, prefix = "", inline = false }: { job: J
           )}
         </FormSheet>
       )}
+    </div>
+  );
+  if (!before) return body;
+  const directions = job.location.trim();
+  return (
+    <div className="grid gap-2 min-w-0">
+      {(directions || job.reach) && (
+        <div className="flex gap-2">
+          {directions && (
+            <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(directions)}`} target="_blank" rel="noopener"
+              className={`${base} border-line grow basis-0`} data-testid={`${prefix}gig-directions-${job.id}`}>Directions</a>
+          )}
+          {job.reach && (
+            <a href={job.reach.href} {...(job.reach.kind === "whatsapp" && { target: "_blank", rel: "noopener", onClick: keepPhone })}
+              className={`${base} border-line grow basis-0`} data-testid={`${prefix}gig-message-${job.id}`}>{job.reach.kind === "whatsapp" ? "Message" : "Call"}</a>
+          )}
+        </div>
+      )}
+      <details className="group">
+        <summary className="min-h-11 inline-flex items-center gap-2 cursor-pointer text-sm text-muted list-none [&::-webkit-details-marker]:hidden" data-testid={`${prefix}gig-update-${job.id}`}>Update job <span aria-hidden="true" className="group-open:rotate-90">&rsaquo;</span></summary>
+        <div className="pt-2">{body}</div>
+      </details>
     </div>
   );
 }

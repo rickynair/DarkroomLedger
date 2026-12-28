@@ -1,26 +1,21 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useState } from "react";
 
-const WIDE = "(min-width: 1280px)";
+const TOP = 2;
 
-/** "Needs you (3)": one collapsed row below xl, an open column at xl. One copy of the list in the page. */
+/** "Needs you (3)". On a phone it shows the two most urgent with "Show all"; at xl it is an open column. One copy of the list in the page. */
 export function NeedsPanel({ count, children }: { count: number; children: React.ReactNode }) {
-  const ref = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    const mq = window.matchMedia(WIDE);
-    const sync = () => { if (ref.current) ref.current.open = mq.matches; };
-    sync();
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
-  }, []);
+  const [all, setAll] = useState(false);
   return (
-    <details ref={ref} className="group grid">
-      <summary onClick={(e) => { if (window.matchMedia(WIDE).matches) e.preventDefault(); }}
-        className="min-h-14 px-4 flex items-center gap-2 rounded-[1.15rem] bg-surface border border-line cursor-pointer xl:cursor-default list-none [&::-webkit-details-marker]:hidden">
-        <h2 className="text-base font-semibold grow">Needs you ({count})</h2>
-        <span aria-hidden="true" className="text-muted transition-transform group-open:rotate-90 xl:hidden">&rsaquo;</span>
-      </summary>
-      <div className="pt-2">{children}</div>
-    </details>
+    <div className="grid gap-2">
+      <h2 className="text-base font-semibold px-1">Needs you ({count})</h2>
+      <div id="needs-list" className={all ? undefined : "max-xl:[&_li:nth-child(n+3)]:hidden"}>{children}</div>
+      {count > TOP && (
+        <div className="grid xl:hidden">{/* the wrapper hides it: .btn sets its own display */}
+          <button type="button" onClick={() => setAll(!all)} aria-expanded={all} aria-controls="needs-list" data-testid="needs-show-all"
+            className="btn btn-ghost w-full">{all ? "Show fewer" : `Show all (${count})`}</button>
+        </div>
+      )}
+    </div>
   );
 }

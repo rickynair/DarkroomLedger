@@ -90,23 +90,25 @@ test("stats: To collect, This month and job count follow the jobs (deltas)", asy
   await createGig(page, { name: n1, amount: "800", date: kl(0) }); // unpaid, this month
   await createGig(page, { name: n2, amount: "500.50", paid: true, date: kl(0) }); // paid, this month
   const t = await gigStats(page);
-  expect(t.unpaid).toBeCloseTo(base.unpaid + 800, 2); // only the unpaid job is "to collect"
+  expect(t.upcoming).toBeCloseTo(base.upcoming + 800, 2); // shot today, so only the unpaid job is "upcoming"
+  expect(t.unpaid).toBeCloseTo(base.unpaid, 2);
   expect(t.month).toBeCloseTo(base.month + 1300.5, 2); // this month = every job shot this month
   expect(t.count).toBe(base.count + 2);
-  await expect(page.getByTestId("gigs-unpaid-total")).toHaveText(fmt(t.unpaid));
+  await expect(page.getByTestId("gigs-upcoming-total")).toHaveText(fmt(t.upcoming));
   await expect(page.getByTestId("gigs-count")).toContainText(`${t.count} job`);
-  // marking the unpaid one paid moves it out of To collect
+  // marking the unpaid one paid moves it out of Upcoming
   const id1 = await gigId(page, n1);
   await page.goto(`/gigs/${id1}/edit`);
   await hydratedGig(page);
   await page.getByTestId("gig-paid").check();
   await saveGigForm(page);
   await expectSaved(page);
-  expect((await gigStats(page)).unpaid).toBeCloseTo(base.unpaid, 2);
+  expect((await gigStats(page)).upcoming).toBeCloseTo(base.upcoming, 2);
   await deleteGig(page, id1);
   await deleteGig(page, await gigId(page, n2));
   const end = await gigStats(page);
   expect(end.unpaid).toBeCloseTo(base.unpaid, 2);
+  expect(end.upcoming).toBeCloseTo(base.upcoming, 2);
   expect(end.month).toBeCloseTo(base.month, 2);
   expect(end.count).toBe(base.count);
 });

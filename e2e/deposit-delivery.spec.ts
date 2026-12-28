@@ -224,8 +224,8 @@ test("enquiry follow-up chip and create-quote-from-enquiry", async ({ page }) =>
   await page.goto(`/bookings?q=${encodeURIComponent(title)}`);
   await expect(page.getByTestId(`booking-card-followup-${id}`)).toHaveText("Follow up");
   await page.goto("/");
-  // "Needs you" is one collapsed row on a phone
-  if (!(await page.getByTestId("need-enquiries").isVisible())) await page.getByTestId("home-needs").locator("summary").click();
+  // on a phone "Needs you" shows the top two until "Show all"
+  if (!(await page.getByTestId("need-enquiries").isVisible())) await page.getByTestId("needs-show-all").click();
   await expect(page.getByTestId("need-enquiries")).toBeVisible();
 
   // a future date clears the chip

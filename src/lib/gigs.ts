@@ -1,6 +1,9 @@
 import { query, queryOne } from "./db";
 import { listDocuments, type DocumentListRow } from "./documents";
 import { round2 } from "./money";
+import { todayKL } from "./dates";
+import { isOver } from "./freelance";
+import { mobileIn } from "./whatsapp";
 
 export type Gig = {
   id: number;
@@ -86,12 +89,17 @@ export async function getGig(id: number): Promise<GigWithInvoice | null> {
  *  any other job counts by its own amount and paid flag, so nothing is counted twice. unpaid = total - paid. */
 export async function gigTotals(f: GigFilter = {}) {
   const w = where(f);
-  const rows = await query<{ id: number; payment_amount: string; paid: boolean; linked: boolean }>(
-    `select id, payment_amount, paid, ${GIG_HAS_LIVE_INVOICE} linked from freelance_gigs g ${w.sql}`,
+  const rows = await query<{ id: number; payment_amount: string; paid: boolean; linked: boolean; done: boolean; shoot_date: string | null }>(
+    `select id, payment_amount, paid, done, shoot_date::text, ${GIG_HAS_LIVE_INVOICE} linked from freelance_gigs g ${w.sql}`,
     w.params,
   );
-  let total = 0, paid = 0;
-  for (const r of rows) if (!r.linked) { total += Number(r.payment_amount); if (r.paid) paid += Number(r.payment_amount); }
+  let total = 0, paid = 0, upcoming = 0;
+  const today = todayKL();
+  for (const r of rows) if (!r.linked) {
+    total += Number(r.payment_amount);
+    if (r.paid) paid += Number(r.payment_amount);
+    else if (!isOver({ done: r.done, shootDate: r.shoot_date }, today)) upcoming += Number(r.payment_amount);
+  }
   const linkedIds = rows.filter((r) => r.linked).map((r) => r.id);
   if (linkedIds.length) {
     const ids = (await query<{ id: number }>(
@@ -99,7 +107,19 @@ export async function gigTotals(f: GigFilter = {}) {
     for (const d of await listDocuments({ ids })) { total += d.total; paid += d.total - d.balance; }
   }
   total = round2(total); paid = round2(paid);
-  return { total, paid, unpaid: round2(total - paid), count: rows.length };
+  // unpaid = toCollect + upcoming, to the cent. Upcoming = not shot yet and no sent invoice; everything else unpaid is to collect.
+  const unpaid = round2(total - paid);
+  upcoming = round2(upcoming);
+  return { total, paid, unpaid, upcoming, toCollect: round2(unpaid - upcoming), count: rows.length };
+}
+
+/** Keeps a mobile written in the job's contact on the job's own freelance client, only when that client has no phone at all. */
+export async function saveContactPhone(gigId: number): Promise<void> {
+  const g = await queryOne<{ owner_contact: string; client_id: number; phone: string | null }>(
+    `select g.owner_contact, c.id client_id, c.phone from freelance_gigs g join clients c on c.id = g.client_id and c.kind = 'freelance'
+     where g.id = $1`, [gigId]);
+  const phone = g && !g.phone?.trim() ? mobileIn(g.owner_contact) : null;
+  if (phone) await query("update clients set phone = $2 where id = $1 and btrim(coalesce(phone, '')) = ''", [g!.client_id, phone]);
 }
 
 /** Distinct years that have gigs, newest first. */

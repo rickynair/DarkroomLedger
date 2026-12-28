@@ -4,7 +4,7 @@ import { gigProfit } from "@/lib/gigs";
 import { listGigExpenses } from "@/lib/expenses";
 import { linksFor } from "@/lib/google/sync";
 import { activeConnection } from "@/lib/google/client";
-import { normalisePhone } from "@/lib/whatsapp";
+import { normalisePhone, reachPhone } from "@/lib/whatsapp";
 import { rm } from "@/lib/money";
 import { dayLabel, STAGE_LABEL } from "@/lib/freelance";
 import { CalendarCard } from "../calendar/CalendarCard";
@@ -18,7 +18,7 @@ export async function GigDetail({ job, today, titleAs: Title }: { job: Job; toda
   const g = job.gig;
   const [expenses, profit, links, conn] = await Promise.all([listGigExpenses(g.id), gigProfit(g.id), linksFor("gig", g.id), activeConnection()]);
   const time = g.start_time ? `${g.start_time}${g.end_time ? `–${g.end_time}` : ""}` : g.shoot_time;
-  const phone = job.client?.phone?.trim() || "";
+  const phone = reachPhone(job.client?.phone, g.owner_contact);
   const dial = normalisePhone(phone);
   return (
     <article className="grid grid-cols-1 gap-4 min-w-0" data-testid="gig-detail" key={g.id}>

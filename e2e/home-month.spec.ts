@@ -183,18 +183,21 @@ test("old /jobs/new links: no kind is the chooser page, a kind goes to that form
   }
 });
 
-for (const [width, expanded] of [[375, false], [768, false], [1279, false], [1280, true]] as const) {
-  test(`${width}px: Needs you is ${expanded ? "open as a column" : "one collapsed row with a count"}`, async ({ page }) => {
+for (const [width, wide] of [[375, false], [768, false], [1279, false], [1280, true]] as const) {
+  test(`${width}px: Needs you ${wide ? "is an open column" : "shows the top two, then all"}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await open(page, "/");
     const needs = page.getByTestId("home-needs");
-    const rows = needs.locator('[data-testid^="need-"]');
-    const details = needs.locator("details");
-    await expect(needs.locator("summary")).toContainText(`Needs you (${await rows.count()})`); // the fixture enquiry guarantees one
-    await expect(details).toHaveJSProperty("open", expanded);
-    await expect(rows.first()).toBeVisible({ visible: expanded });
-    await needs.locator("summary").click();
-    await expect(details).toHaveJSProperty("open", true); // one tap opens it; at 1280 it stays open
+    const rows = needs.locator("li");
+    const total = await rows.count(); // the fixture enquiry guarantees one
+    await expect(needs.getByRole("heading")).toHaveText(`Needs you (${total})`);
+    await expect(needs.locator("li:visible")).toHaveCount(wide ? total : Math.min(total, 2));
+    const all = page.getByTestId("needs-show-all");
+    if (wide || total <= 2) await expect(all).toBeHidden();
+    else {
+      await all.click();
+      await expect(needs.locator("li:visible")).toHaveCount(total);
+    }
   });
 }
 
@@ -203,8 +206,8 @@ for (const [width, height] of [[375, 812], [768, 1024], [1280, 800]] as const) {
     await page.setViewportSize({ width, height });
     await open(page);
     await day(page, 5).click();
-    const needs = page.getByTestId("home-needs").locator("details");
-    if (!(await needs.evaluate((d: HTMLDetailsElement) => d.open))) await needs.locator("summary").click();
+    const more = page.getByTestId("needs-show-all"); // on narrow only two rows show until asked
+    if (await more.isVisible()) await more.click();
     const r = await page.evaluate(() => {
       const main = document.querySelector("main")!;
       const shown = (e: Element) => e.checkVisibility() && !e.closest(".sr-only") && e.getBoundingClientRect().height > 1;

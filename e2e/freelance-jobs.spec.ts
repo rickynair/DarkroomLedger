@@ -4,7 +4,7 @@ import { uid } from "./helpers";
 import { sql } from "./dbx";
 import { fmt, kl, parseRm, recordPay } from "./docs";
 import { connectGoogle, fake, wipeGoogleRows } from "./google-util";
-import { findUrl } from "./gigs-util";
+import { findUrl, openUpdate } from "./gigs-util";
 
 // Redesign v2 step 4: Freelance stages, the four-field new job, Done / Photos given / Paid, invoicing from the list.
 const TAG = uid("FJ").replace(" ", "");
@@ -289,6 +289,7 @@ test("Done, Photos given, Paid in any order: one tap each, only their own column
     const name = `${TAG} order ${order.join("-")}`;
     const id = await seed(name, { date: kl(12) }); // not shot yet
     await openList(page, find(name), id);
+    await openUpdate(page, id); // not shot yet, so the buttons are folded
     for (const key of order) {
       const before = await row(id);
       const btn = page.getByTestId(`gig-${key}-${id}`);
@@ -336,6 +337,7 @@ test("a tap that moves the job leaves the tab, says where it went, Undo brings i
   const name = `${TAG} moves`;
   const id = await seed(name, { date: kl(2) });
   await openList(page, "/freelance", id);
+  await openUpdate(page, id);
   await page.getByTestId(`gig-done-${id}`).click();
   await expect(page.getByTestId("toast")).toContainText("Marked done. Moved to Waiting.");
   await expect(page.getByTestId(`gig-card-${id}`)).toHaveCount(0);
@@ -343,6 +345,7 @@ test("a tap that moves the job leaves the tab, says where it went, Undo brings i
   await expect(page.getByTestId(`gig-card-${id}`)).toBeVisible();
   expect(await row(id)).toMatchObject({ done: false, done_at: null });
 
+  await openUpdate(page, id); // back before its shoot day: folded again
   await page.getByTestId(`gig-photos-${id}`).click();
   const t0 = Date.now();
   await expect(page.getByTestId("toast")).toBeVisible();

@@ -3,10 +3,15 @@ import { todayKL } from "./dates";
 import { listDocuments } from "./documents";
 import { receivedByMonth } from "./earnings";
 import { GIG_HAS_LIVE_INVOICE } from "./gigs";
+import { appOrigin, googleConfigured } from "./google/config";
+import { getMsgBiz, invoiceNudge } from "./reminders";
+import { sharePath } from "./share";
+import { reachPhone, waLink } from "./whatsapp";
 import { getConnection } from "./google/client";
-import { googleConfigured } from "./google/config";
 
-export type NeedItem = { id: string; label: string; detail: string; href: string; tone: "bad" | "warn" | "info" };
+/** `chase` sits under an overdue invoice row: WhatsApp when there is a number, else where to add one. */
+export type Chase = { documentId: number; stageId: number | null; gigId: number | null; waHref: string | null; addPhoneHref: string };
+export type NeedItem = { id: string; label: string; detail: string; href: string; tone: "bad" | "warn" | "info"; chase?: Chase };
 export type NextShoot = { date: string; title: string; who: string; time: string; href: string; kind: "own" | "freelance"; days: number };
 export type HomeData = {
   googleDisconnected: boolean;
@@ -27,8 +32,11 @@ const MAX_ROWS = 4;
 export async function homeData(): Promise<HomeData> {
   const today = todayKL();
   const ym = today.slice(0, 7);
-  const [invoices, conn, ownDone, gigDone, enquiries, next, month, late] = await Promise.all([
+  const [invoices, quotes, biz, origin, conn, ownDone, gigDone, enquiries, next, month, late] = await Promise.all([
     listDocuments({ type: "invoice" }),
+    listDocuments({ type: "quote" }),
+    getMsgBiz(),
+    appOrigin(),
     googleConfigured() ? getConnection() : Promise.resolve(null),
     // Own jobs that are finished (every dated shoot day has passed) and have no live invoice yet.
     query<{ id: number; title: string; client: string | null; last_date: string }>(
@@ -64,10 +72,33 @@ export async function homeData(): Promise<HomeData> {
   const overdueTotal = overdue.reduce((s, r) => s + r.balance, 0);
 
   const needs: NeedItem[] = [];
-  for (const r of overdue.slice(0, MAX_ROWS))
-    needs.push({ id: `inv-${r.id}`, label: `${r.number} is overdue`, detail: `${r.clientName || "No client"} · ${rmFmt(r.balance)} to collect`, href: `/invoices/${r.id}`, tone: "bad" });
+  const shown = overdue.slice(0, MAX_ROWS);
+  const gigIds = shown.flatMap((r) => (r.gigId ? [r.gigId] : []));
+  const contacts = gigIds.length
+    ? await query<{ id: number; client_id: number | null; owner_contact: string }>("select id, client_id, owner_contact from freelance_gigs where id = any($1::int[])", [gigIds])
+    : [];
+  for (const r of shown) {
+    // A freelance job's contact counts only for that job's own client.
+    const gig = contacts.find((g) => g.id === r.gigId && g.client_id === r.clientId);
+    const n = invoiceNudge(r, biz, today);
+    needs.push({
+      id: `inv-${r.id}`, label: `${r.number} is overdue`, detail: `${r.clientName || "No client"} · ${rmFmt(r.balance)} to collect`, href: `/invoices/${r.id}`, tone: "bad",
+      chase: {
+        documentId: r.id, stageId: n.stageId, gigId: gig?.id ?? null,
+        waHref: waLink(reachPhone(r.clientPhone, gig?.owner_contact), `${n.text}\n\nInvoice: ${origin}${sharePath(r.id)}`),
+        addPhoneHref: r.clientId ? `/clients/${r.clientId}` : `/invoices/${r.id}`,
+      },
+    });
+  }
   if (overdue.length > MAX_ROWS)
     needs.push({ id: "inv-more", label: `${overdue.length - MAX_ROWS} more overdue invoices`, detail: `${rmFmt(overdueTotal)} overdue in total`, href: "/money?tab=invoices&status=Overdue", tone: "bad" });
+
+  // Accepted and not yet converted (converting changes the status).
+  const accepted = quotes.filter((q) => q.storedStatus === "accepted");
+  for (const q of accepted.slice(0, MAX_ROWS))
+    needs.push({ id: `quo-${q.id}`, label: `${q.number} accepted: send the deposit invoice`, detail: `${q.clientName || "No client"} · ${rmFmt(q.total)}`, href: `/quotes/${q.id}`, tone: "warn" });
+  if (accepted.length > MAX_ROWS)
+    needs.push({ id: "quo-more", label: `${accepted.length - MAX_ROWS} more accepted quotes`, detail: "Waiting for an invoice", href: "/money?tab=quotes", tone: "warn" });
 
   const toInvoice = [
     ...ownDone.map((r) => ({ kind: "own" as const, id: r.id, key: `own-${r.id}`, title: r.title, who: r.client ?? "", href: `/own/${r.id}`, date: r.last_date })),

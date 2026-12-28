@@ -79,7 +79,9 @@ export async function FreelanceList({ sp, currentId, titleAs: Title = "h1" }: { 
         <Link href={newJobHref("freelance")} data-testid="job-new" className="btn" aria-label="New freelance job"><Icon d={ICON.plus} size={18} />New</Link>
       </div>
       <p className="text-sm text-muted -mt-2 flex flex-wrap gap-x-1.5">
-        <span>To collect <span className="font-bold text-amber tabular-nums" data-testid="gigs-unpaid-total">{rm(totals.unpaid)}</span></span>
+        <span>To collect <span className="font-bold text-amber tabular-nums" data-testid="gigs-unpaid-total">{rm(totals.toCollect)}</span></span>
+        <span aria-hidden="true">·</span>
+        <span>Upcoming <span className="font-bold text-fg tabular-nums" data-testid="gigs-upcoming-total">{rm(totals.upcoming)}</span></span>
         <span aria-hidden="true">·</span>
         <span>{new Date(`${today}T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })} <span className="font-bold text-fg tabular-nums" data-testid="gigs-month-total">{rm(month.total)}</span></span>
         <span aria-hidden="true">·</span>
@@ -137,7 +139,7 @@ export async function FreelanceList({ sp, currentId, titleAs: Title = "h1" }: { 
                       <InvoiceBadge j={j} />
                     </span>
                   </Link>
-                  <JobActions job={j.view} today={today} />
+                  <JobActions job={j.view} today={today} fold />
                 </li>
               );
             })}

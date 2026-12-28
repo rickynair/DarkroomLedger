@@ -2,10 +2,11 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../icons";
+import type { Query } from "@/lib/section";
 import { JobKindChoices } from "./JobKindChoices";
 
 /** Native modal: focus is trapped, Esc closes it, and focus returns to what opened it. */
-export function JobKindDialog({ onClose }: { onClose: () => void }) {
+export function JobKindDialog({ onClose, query }: { onClose: () => void; query?: Query }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (!ref.current!.open) ref.current!.showModal(); }, []);
   const close = () => ref.current?.close();
@@ -18,7 +19,7 @@ export function JobKindDialog({ onClose }: { onClose: () => void }) {
           <h2 className="text-base font-semibold">Add job</h2>
           <button type="button" onClick={close} aria-label="Close" data-testid="newjob-dialog-close" className="min-h-11 min-w-11 grid place-items-center rounded-lg text-muted hover:text-fg hover:bg-surface2"><Icon d="M6 6l12 12M18 6L6 18" /></button>
         </div>
-        <JobKindChoices onPick={close} />
+        <JobKindChoices query={query} onPick={close} />
       </div>
     </dialog>
   );

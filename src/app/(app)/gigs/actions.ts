@@ -10,6 +10,7 @@ import { ampmOf } from "@/lib/google/events";
 import { forgetLinks, linkImported, removeCalendarEntries, syncGig } from "@/lib/google/sync";
 import { addExpensesToGigInvoice, createInvoiceForGig, ensureFreelanceClient, liveInvoiceNumberForGig } from "@/lib/gigInvoice";
 import { defaultJobName } from "@/lib/freelance";
+import { saveContactPhone } from "@/lib/gigs";
 
 export type GigFormState = { error?: string; fieldErrors?: Record<string, string> };
 
@@ -98,6 +99,7 @@ async function persistGig(formData: FormData, resolveClient?: () => Promise<numb
     );
     savedId = row.id;
   }
+  await saveContactPhone(savedId);
   // Google Calendar (best effort, never blocks the save). A job added from a calendar entry is linked to it instead of creating a second entry.
   let cal = "";
   const calId = String(formData.get("cal_id") ?? ""), calEv = String(formData.get("cal_ev") ?? "");

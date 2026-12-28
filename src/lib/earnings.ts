@@ -92,11 +92,13 @@ export async function receivedBySource(year: number): Promise<{ name: string; to
   return rows.filter((r) => r.total > 0).sort((a, b) => b.total - a.total);
 }
 
-/** Money still to come in: balances on sent invoices + freelance jobs not yet paid (jobs with a sent invoice are in the invoice balances). */
+/** Money still to come in: balances on sent invoices + unpaid freelance jobs already shot (date passed or ticked Done).
+ *  Jobs with a sent invoice are in the invoice balances; jobs not shot yet are "Upcoming", as on the Freelance page. */
 export async function stillToCollect(): Promise<{ invoices: number; freelance: number; overdue: number; total: number }> {
   const [docs, g] = await Promise.all([
     listDocuments({ type: "invoice" }),
-    query<{ s: string }>(`select coalesce(sum(payment_amount),0)::text s from freelance_gigs g where not paid and not ${GIG_HAS_LIVE_INVOICE}`),
+    query<{ s: string }>(`select coalesce(sum(payment_amount),0)::text s from freelance_gigs g
+      where not paid and (done or shoot_date < $1) and not ${GIG_HAS_LIVE_INVOICE}`, [todayKL()]),
   ]);
   const open = docs.filter((r) => r.storedStatus !== "draft" && r.storedStatus !== "void" && r.balance > 0);
   const invoices = round(open.reduce((s, r) => s + r.balance, 0));

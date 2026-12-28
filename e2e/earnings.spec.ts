@@ -347,7 +347,10 @@ test("still to collect: sent invoice balances + unpaid freelance jobs; drafts, v
   // a new unpaid job dated this month is collectable but not "received"; paying it flips that
   await page.goto("/earnings");
   const recBefore = num(await received(page).innerText());
-  await createGig(page, { name: `${TAG} this month`, amount: "123.45", date: kl(0) });
+  await createGig(page, { name: `${TAG} not shot yet`, amount: "999", date: kl(0) }); // Upcoming, not "to collect"
+  expect((await collect(page)).total).toBeCloseTo(o.total, 2);
+  await deleteGig(page, await gigId(page, `${TAG} not shot yet`));
+  await createGig(page, { name: `${TAG} this month`, amount: "123.45", date: kl(-1) });
   const g = await collect(page);
   expect(g.freelance).toBeCloseTo(o.freelance + 123.45, 2);
   expect(g.total).toBeCloseTo(o.total + 123.45, 2);
