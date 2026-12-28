@@ -242,10 +242,15 @@ async function tx<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
   }
 }
 
-export async function saveBooking(bookingId: number | null, raw: unknown): Promise<{ id: number }> {
+/** `newClient` (new bookings only) is created in the same transaction, so a rejected booking leaves no stray client. */
+export async function saveBooking(bookingId: number | null, raw: unknown, newClient?: { name: string; phone: string }): Promise<{ id: number }> {
   const d = parseBookingInput(raw);
   return tx(async (c) => {
     let bid = bookingId;
+    if (bid == null && newClient) {
+      const r = await c.query<{ id: number }>("insert into clients (kind, name, phone) values ('own', $1, $2) returning id", [newClient.name, newClient.phone || null]);
+      d.clientId = r.rows[0].id;
+    }
     if (bid == null) {
       const r = await c.query<{ id: number }>(
         `insert into bookings (client_id, category_id, title, status, has_album, amendment_rounds, due_date, due_time, notes, follow_up_date, delivered_date)
@@ -292,13 +297,6 @@ export async function deleteBooking(bookingId: number): Promise<void> {
 
 /* --------------------------- delivery & album --------------------------- */
 
-const deliverySchema = z.object({
-  deliveredDate: optDate,
-  galleryUrl: z.string().trim().max(500).default(""),
-  albumStatus: z.enum(ALBUM_STATUSES),
-  albumNotes: z.string().trim().max(2000).default(""),
-});
-
 /** Gallery links must be web links (the card makes them tappable); a bare "gallery.example/x" gets https://. */
 export function normaliseGalleryUrl(raw: string): string {
   const v = raw.trim();
@@ -313,29 +311,132 @@ export function normaliseGalleryUrl(raw: string): string {
   }
 }
 
-export async function saveDelivery(bookingId: number, raw: unknown): Promise<void> {
-  const r = deliverySchema.safeParse(raw);
-  if (!r.success) throw new DocError(friendlyIssue(r.error.issues[0]));
-  const d = r.data;
-  const url = normaliseGalleryUrl(d.galleryUrl);
-  const res = await query(
-    "update bookings set delivered_date=$2, gallery_url=$3, album_status=$4, album_notes=$5, updated_at=now() where id=$1 returning id",
-    [bookingId, d.deliveredDate, url, d.albumStatus, d.albumNotes],
-  );
-  if (!res.length) throw new DocError("Booking not found.");
-}
-
 export async function setAlbumStatus(bookingId: number, status: string): Promise<void> {
   if (!(ALBUM_STATUSES as readonly string[]).includes(status)) throw new DocError("Unknown album status.");
   const res = await query("update bookings set album_status=$2, updated_at=now() where id=$1 returning id", [bookingId, status]);
   if (!res.length) throw new DocError("Booking not found.");
 }
 
-/** Quick "Mark delivered": status -> delivered, delivered date -> today (kept if already set). */
-export async function markDelivered(bookingId: number): Promise<void> {
-  const res = await query(
-    "update bookings set status='delivered', delivered_date=coalesce(delivered_date, $2::date), updated_at=now() where id=$1 and status <> 'cancelled' returning id",
-    [bookingId, todayKL()],
-  );
-  if (!res.length) throw new DocError("Booking not found or already cancelled.");
+/* ----------------------- one section at a time -------------------------- */
+// Each writes only its own columns, so saving one section from a page opened earlier can't wipe another.
+
+const parse = <T extends z.ZodType>(schema: T, raw: unknown): z.output<T> => {
+  const r = schema.safeParse(raw);
+  if (!r.success) throw new DocError(friendlyIssue(r.error.issues[0]));
+  return r.data;
+};
+const found = (rows: unknown[]) => { if (!rows.length) throw new DocError("Booking not found."); };
+const shape = bookingInputSchema.shape;
+
+const whenSchema = z.object({
+  events: z.array(z.object({
+    /** Set for a day that already exists: it is updated in place and keeps its position (calendar link) and event notes. */
+    id,
+    label: z.string().trim().max(120).default(""),
+    eventDate: optDate,
+    startTime: optTime,
+    endTime: optTime,
+    venue: z.string().trim().max(300).default(""),
+    crew: z.string().trim().max(300).default(""),
+  })).max(50),
+});
+
+/** When & where: the shoot days, and nothing else. */
+export async function saveWhen(bookingId: number, raw: unknown): Promise<void> {
+  const { events } = parse(whenSchema, raw);
+  events.forEach((e, n) => {
+    if (e.startTime && e.endTime && mins(e.endTime) <= mins(e.startTime)) throw new DocError(`Day ${n + 1}: end time must be after the start time.`);
+  });
+  await tx(async (c) => {
+    found((await c.query("update bookings set updated_at=now() where id=$1 returning id", [bookingId])).rows);
+    const have = (await c.query<{ id: number; position: number }>("select id, position from booking_events where booking_id=$1", [bookingId])).rows;
+    const mine = new Set(have.map((r) => r.id));
+    const keep = events.flatMap((e) => (e.id && mine.has(e.id) ? [e.id] : []));
+    await c.query("delete from booking_events where booking_id=$1 and not (id = any($2::int[]))", [bookingId, keep]);
+    let pos = have.reduce((m, r) => Math.max(m, r.position + 1), 0);
+    for (const e of events) {
+      const v = [e.label, e.eventDate, e.startTime, e.endTime, e.venue, e.crew];
+      if (e.id && mine.has(e.id))
+        await c.query("update booking_events set label=$3, event_date=$4, start_time=$5, end_time=$6, venue=$7, crew=$8 where id=$2 and booking_id=$1", [bookingId, e.id, ...v]);
+      else if (e.eventDate || e.label || e.venue || e.crew || e.startTime || e.endTime)
+        await c.query("insert into booking_events (booking_id, position, label, event_date, start_time, end_time, venue, crew) values ($1,$2,$3,$4,$5,$6,$7,$8)", [bookingId, pos++, ...v]);
+    }
+  });
+}
+
+const moneySchema = z.object({ expectedAmount: shape.expectedAmount, depositPercent: shape.depositPercent, depositDue: optDate, balanceDue: optDate });
+
+export async function saveMoney(bookingId: number, raw: unknown): Promise<void> {
+  const d = parse(moneySchema, raw);
+  found(await query("update bookings set expected_amount=$2, deposit_percent=$3, deposit_due=$4, balance_due=$5, updated_at=now() where id=$1 returning id",
+    [bookingId, d.expectedAmount, d.depositPercent, d.depositDue, d.balanceDue]));
+}
+
+const deliverySchema = z.object({
+  dueDate: optDate,
+  dueTime: shape.dueTime,
+  deliveredDate: optDate,
+  galleryUrl: z.string().trim().max(500).default(""),
+  hasAlbum: z.boolean(),
+  amendmentRounds: shape.amendmentRounds,
+  albumNotes: z.string().trim().max(2000).default(""),
+});
+
+export async function saveDeliveryDetails(bookingId: number, raw: unknown): Promise<void> {
+  const d = parse(deliverySchema, raw);
+  const url = normaliseGalleryUrl(d.galleryUrl);
+  found(await query(
+    "update bookings set due_date=$2, due_time=$3, delivered_date=$4, gallery_url=$5, has_album=$6, amendment_rounds=$7, album_notes=$8, updated_at=now() where id=$1 returning id",
+    [bookingId, d.dueDate, d.dueTime, d.deliveredDate, url, d.hasAlbum, d.amendmentRounds, d.albumNotes]));
+}
+
+export async function saveNotes(bookingId: number, notes: unknown): Promise<void> {
+  found(await query("update bookings set notes=$2, updated_at=now() where id=$1 returning id", [bookingId, parse(shape.notes, notes)]));
+}
+
+export async function saveFollowUp(bookingId: number, date: unknown): Promise<void> {
+  found(await query("update bookings set follow_up_date=$2, updated_at=now() where id=$1 returning id", [bookingId, parse(optDate, date)]));
+}
+
+/* ------------------------- one-tap, with undo ---------------------------- */
+
+const stageSchema = z.object({ status: z.enum(BOOKING_STATUSES), deliveredDate: optDate });
+export type StageSnapshot = z.output<typeof stageSchema>;
+
+/** Status (and the delivered date that goes with it) before a change, so Undo can put both back exactly. */
+async function changeStage(bookingId: number, sql: string, params: unknown[] = []): Promise<StageSnapshot> {
+  return tx(async (c) => {
+    const r = await c.query<{ status: BookingStatus; delivered_date: string | null }>("select status, delivered_date from bookings where id=$1 for update", [bookingId]);
+    found(r.rows);
+    await c.query(`update bookings set ${sql}, updated_at=now() where id=$1`, [bookingId, ...params]);
+    return { status: r.rows[0].status, deliveredDate: r.rows[0].delivered_date };
+  });
+}
+
+/** "Photos delivered" on: delivered today (an earlier date is kept). Off: back to editing with no delivered date. */
+export const setDelivered = (bookingId: number, on: boolean) =>
+  on ? changeStage(bookingId, "status='delivered', delivered_date=coalesce(delivered_date, $2::date)", [todayKL()])
+    : changeStage(bookingId, "status='editing', delivered_date=null");
+
+export const cancelBooking = (bookingId: number) => changeStage(bookingId, "status='cancelled'");
+
+export async function restoreStage(bookingId: number, raw: unknown): Promise<void> {
+  const d = parse(stageSchema, raw);
+  await changeStage(bookingId, "status=$2, delivered_date=$3::date", [d.status, d.deliveredDate]);
+}
+
+/** A new confirmed job with the same client, category, title, venue, crew and amount: no dates, documents, checklist, costs or delivery. */
+export async function duplicateBooking(bookingId: number): Promise<number> {
+  return tx(async (c) => {
+    const r = await c.query<{ id: number }>(
+      `insert into bookings (client_id, category_id, title, status, has_album, amendment_rounds, expected_amount, notes)
+       select client_id, category_id, title, 'confirmed', has_album, amendment_rounds, expected_amount,
+              coalesce(substring(notes from '^Package: [^\\n]*'), '') from bookings where id=$1 returning id`, [bookingId]);
+    found(r.rows);
+    await c.query(
+      `insert into booking_events (booking_id, position, label, venue, crew)
+       select $2, position, label, venue, crew from booking_events where booking_id=$1 and (venue <> '' or crew <> '' or label <> '') order by position, id`,
+      [bookingId, r.rows[0].id]);
+    return r.rows[0].id;
+  });
 }

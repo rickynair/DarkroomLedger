@@ -9,7 +9,7 @@ export type CostState = { ok?: boolean; error?: string; stamp?: number; values?:
 const echo = (fd: FormData) => Object.fromEntries([...fd].filter(([, v]) => typeof v === "string")) as Record<string, string>;
 
 function refresh(bookingId?: number) {
-  if (bookingId) revalidatePath(`/bookings/${bookingId}`);
+  if (bookingId) revalidatePath(`/own/${bookingId}`);
   revalidatePath("/own");
   revalidatePath("/earnings", "layout");
   revalidatePath("/");
