@@ -4,7 +4,7 @@ import { hydrated, kl } from "./docs";
 import { deleteBooking } from "./bk";
 
 test("payment plan is off by default, saved when ticked, and starts the invoice with deposit and balance", async ({ page }) => {
-  await page.goto("/jobs/new");
+  await page.goto("/own/new");
   await hydrated(page, "booking-form");
   await page.getByTestId("booking-more").locator("summary").click();
   await expect(page.getByTestId("booking-plan-toggle")).not.toBeChecked();
@@ -17,7 +17,7 @@ test("payment plan is off by default, saved when ticked, and starts the invoice 
   await page.getByTestId("booking-dep-due").fill(kl(5));
   await page.getByTestId("booking-bal-due").fill(kl(33));
   await page.getByTestId("booking-save").click();
-  await page.waitForURL(/\/bookings\/\d+$/);
+  await page.waitForURL(/\/own\/\d+$/);
   const id = Number(page.url().match(/\/(\d+)$/)![1]);
   await expect(page.getByTestId("booking-plan-summary")).toContainText("40% deposit");
   await page.goto(`/invoices/new?booking=${id}`);
@@ -29,7 +29,7 @@ test("payment plan is off by default, saved when ticked, and starts the invoice 
   await hydrated(page, "booking-form");
   await page.getByTestId("booking-plan-toggle").uncheck();
   await page.getByTestId("booking-save").click();
-  await page.waitForURL(/\/bookings\/\d+$/);
+  await page.waitForURL(/\/own\/\d+$/);
   await expect(page.getByTestId("booking-plan-summary")).toHaveCount(0);
   await deleteBooking(page, id);
 });

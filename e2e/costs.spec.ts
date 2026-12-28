@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { fmt } from "./docs";
 import { sql } from "./dbx";
-import { createBooking } from "./bk";
+import { createBooking, openMore } from "./bk";
 import { hydrated } from "./docs";
 
 // Booking costs + "People I pay". Profit maths are checked in March 2012 (no other spec uses it). Everything is tagged "DCX".
@@ -65,6 +65,7 @@ test("vendors: add, validate, edit, archive, WhatsApp link", async ({ page }) =>
 
 test("costs: add, validate, edit, mark paid, profit reflects paid date, delete", async ({ page }) => {
   bid = await createBooking(page, { title: `${TAG} wedding` });
+  await openMore(page, "costs-more");
   await expect(page.getByTestId("costs-empty")).toBeVisible();
   // invalid amount
   await hydrated(page, "cost-add-form");
@@ -95,6 +96,7 @@ test("costs: add, validate, edit, mark paid, profit reflects paid date, delete",
 
   // edit the editor cost
   await page.goto(`/bookings/${bid}`);
+  await openMore(page, "costs-more");
   const ed = row(page, `${TAG} Editor`);
   await ed.getByTestId("cost-edit").click();
   await ed.getByTestId("cost-amount").fill("120");
@@ -114,6 +116,7 @@ test("costs: add, validate, edit, mark paid, profit reflects paid date, delete",
 
   // delete (confirm)
   await page.goto(`/bookings/${bid}`);
+  await openMore(page, "costs-more");
   page.once("dialog", (d) => d.dismiss());
   await row(page, `${TAG} Lab`).getByTestId("cost-delete").click();
   await expect(row(page, `${TAG} Lab`)).toHaveCount(1);
@@ -127,6 +130,7 @@ test("costs: add, validate, edit, mark paid, profit reflects paid date, delete",
 test("costs: 390px layout has no horizontal scroll and 44px targets", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto(`/bookings/${bid}`);
+  await openMore(page, "costs-more");
   await expect(page.getByTestId("booking-costs")).toBeVisible();
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(over).toBeLessThanOrEqual(0);

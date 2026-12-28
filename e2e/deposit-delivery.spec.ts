@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { uid } from "./helpers";
 import { createClient, deleteDoc, fillItem, fmt, hydrated, kl, markSent, openNewDoc, saveDoc, addEvent } from "./docs";
-import { createBooking, deleteBooking } from "./bk";
+import { createBooking, deleteBooking, editSection } from "./bk";
 import { sql } from "./dbx";
 
 test.describe.configure({ mode: "serial" });
@@ -159,6 +159,7 @@ test("delivery card: mark delivered, gallery link, album stepper, list chips", a
   await expect.poll(async () => (await sql<{ s: string }>("select album_status s from bookings where id = $1", [id]))[0].s).toBe("proof_sent");
 
   // gallery link: scheme added, tap-to-open
+  await editSection(page, "delivery");
   await page.getByTestId("gallery-url").fill("pixieset.com/my-gallery");
   await page.getByTestId("delivery-save").click();
   await expect(page.getByTestId("delivery-saved")).toBeVisible();
@@ -166,6 +167,7 @@ test("delivery card: mark delivered, gallery link, album stepper, list chips", a
   await expect(open).toHaveAttribute("href", "https://pixieset.com/my-gallery");
   await expect(open).toHaveAttribute("target", "_blank");
   await expect(page.getByTestId("gallery-copy")).toBeVisible();
+  await editSection(page, "delivery");
   await page.getByTestId("gallery-url").fill("javascript:alert(1)");
   await page.getByTestId("delivery-save").click();
   await expect(page.getByTestId("delivery-error")).toBeVisible();
@@ -174,9 +176,11 @@ test("delivery card: mark delivered, gallery link, album stepper, list chips", a
   await page.goto(`/bookings/${id}`);
   await page.getByTestId("mark-delivered").click();
   await expect(page.getByTestId("booking-status")).toHaveText("Delivered");
-  await expect(page.getByTestId("delivered-date")).toHaveValue(kl(0));
+  await expect(page.getByTestId("delivered-on")).toBeVisible();
   await expect(page.getByTestId("mark-delivered")).toHaveCount(0);
   await expect(page.getByTestId("delivery-overdue")).toHaveCount(0);
+  await editSection(page, "delivery");
+  await expect(page.getByTestId("delivered-date")).toHaveValue(kl(0));
   await deleteBooking(page, id);
 });
 
@@ -186,7 +190,8 @@ test("moving status to Delivered in the edit form stamps the delivered date", as
   await hydrated(page, "booking-form");
   await page.getByTestId("booking-status").selectOption("delivered");
   await page.getByTestId("booking-save").click();
-  await page.waitForURL(new RegExp(`/bookings/${id}$`));
+  await page.waitForURL(new RegExp(`/own/${id}$`));
+  await editSection(page, "delivery");
   await expect(page.getByTestId("delivered-date")).toHaveValue(kl(0));
   await deleteBooking(page, id);
 });
@@ -197,7 +202,7 @@ test("awaiting delivery counts on Home (due within 7 days) and an overdue follow
   const base = await sql<{ n: string }>(
     "select count(*)::text n from bookings where status in ('shot','editing') and due_date <= (current_date + 7)",
   );
-  await page.goto("/bookings");
+  await page.goto("/own?tab=progress");
   await expect(page.getByTestId(`booking-card-delivery-${soon}`)).toContainText("Due");
   await expect(page.getByTestId(`booking-card-delivery-${far}`)).toHaveCount(0);
   await page.goto("/");
@@ -214,7 +219,7 @@ test("enquiry follow-up chip and create-quote-from-enquiry", async ({ page }) =>
   await hydrated(page, "booking-form");
   await page.getByTestId("booking-follow-up").fill(kl(-1));
   await page.getByTestId("booking-save").click();
-  await page.waitForURL(new RegExp(`/bookings/${id}$`));
+  await page.waitForURL(new RegExp(`/own/${id}$`));
   await expect(page.getByTestId("followup-chip")).toBeVisible();
   await page.goto(`/bookings?q=${encodeURIComponent(title)}`);
   await expect(page.getByTestId(`booking-card-followup-${id}`)).toHaveText("Follow up");
@@ -226,7 +231,7 @@ test("enquiry follow-up chip and create-quote-from-enquiry", async ({ page }) =>
   await hydrated(page, "booking-form");
   await page.getByTestId("booking-follow-up").fill(kl(3));
   await page.getByTestId("booking-save").click();
-  await page.waitForURL(new RegExp(`/bookings/${id}$`));
+  await page.waitForURL(new RegExp(`/own/${id}$`));
   await expect(page.getByTestId("followup-chip")).toHaveCount(0);
 
   await page.getByTestId("enquiry-create-quote").click();

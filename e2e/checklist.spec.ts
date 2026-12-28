@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { uid } from "./helpers";
 import { createClient, fillItem, hydrated, markSent, openNewDoc, saveDoc, deleteDoc } from "./docs";
-import { createBooking, deleteBooking } from "./bk";
+import { createBooking, deleteBooking, openMore } from "./bk";
 
 const ALL = [
   ["invoice_sent", "Invoice sent"], ["payment_receipt", "Payment / receipt"], ["prep_shoot", "Prep for shoot"],
@@ -16,6 +16,7 @@ const steps = (p: Page) => p.locator('[data-testid^="checklist-step-"]');
 const step = (p: Page, k: string) => p.getByTestId(`checklist-step-${k}`);
 /** Tick/untick and wait for the server action to finish (otherwise a quick reload can cancel it). */
 async function setStep(p: Page, k: string, on: boolean) {
+  await openMore(p, "checklist-more"); // collapsed by default on the job page
   await Promise.all([p.waitForResponse((r) => r.request().method() === "POST"), step(p, k).setChecked(on)]);
 }
 const progress = (p: Page) => p.getByTestId("checklist-progress");
@@ -69,7 +70,7 @@ test("with album: 17 steps; album steps appear/disappear with the album flag and
   await hydrated(page, "booking-form");
   await page.getByTestId("booking-has-album").uncheck();
   await page.getByTestId("booking-save").click();
-  await page.waitForURL(new RegExp(`/bookings/${id}$`));
+  await page.waitForURL(new RegExp(`/own/${id}$`));
   await expect(steps(page)).toHaveCount(11);
   await expect(progress(page)).toHaveText("Complete");
   // untick a non-album step, then switch the album on again: ticked album steps are remembered
@@ -79,7 +80,7 @@ test("with album: 17 steps; album steps appear/disappear with the album flag and
   await hydrated(page, "booking-form");
   await page.getByTestId("booking-has-album").check();
   await page.getByTestId("booking-save").click();
-  await page.waitForURL(new RegExp(`/bookings/${id}$`));
+  await page.waitForURL(new RegExp(`/own/${id}$`));
   await expect(steps(page)).toHaveCount(17);
   await expect(progress(page)).toHaveText("16/17");
   await expect(step(page, "album_layouts")).toBeChecked();
@@ -102,6 +103,7 @@ test("suggestion to tick 'Invoice sent' only once a linked invoice is sent", asy
   await page.goto(`/invoices/${inv.id}`);
   await markSent(page);
   await page.goto(`/bookings/${id}`);
+  await openMore(page, "checklist-more");
   await expect(page.getByTestId("checklist-suggest")).toBeVisible();
   await expect(step(page, "invoice_sent")).not.toBeChecked();
   await page.getByTestId("checklist-suggest-accept").click();
@@ -112,6 +114,7 @@ test("suggestion to tick 'Invoice sent' only once a linked invoice is sent", asy
   await expect(page.getByTestId("checklist-suggest")).toHaveCount(0);
   // unticking it manually brings the suggestion back (invoice is still sent)
   await setStep(page, "invoice_sent", false);
+  await openMore(page, "checklist-more");
   await expect(page.getByTestId("checklist-suggest")).toBeVisible();
   // manual tick also hides it
   await setStep(page, "invoice_sent", true);

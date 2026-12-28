@@ -218,7 +218,7 @@ test("hide: gone from pickers, still visible to manage; documents and bookings k
   expect.soft(await selectedText(page.getByTestId("booking-category")), "booking form shows a hidden category as \"No category\"").toBe(name);
   await page.getByTestId("booking-notes").fill("edited while category hidden");
   await page.getByTestId("booking-save").click();
-  await page.waitForURL(new RegExp(`/bookings/${bid}$`));
+  await page.waitForURL(new RegExp(`/own/${bid}$`));
   await expect(page.getByTestId("booking-category")).toHaveText(name);
 
   // show again

@@ -85,11 +85,11 @@ test.describe("old URLs", () => {
     const r = page.request;
     await expectRedirect(r, `/freelance/${gig}`, `/gigs/${gig}/edit`);
     await expectRedirect(r, `/freelance/${gig}?cal=updated`, `/gigs/${gig}/edit?cal=updated`);
-    await expectRedirect(r, `/own/${booking}`, `/bookings/${booking}`);
-    await expectRedirect(r, `/own/${booking}?cal=linked`, `/bookings/${booking}?cal=linked`);
+    await expectRedirect(r, `/bookings/${booking}`, `/own/${booking}`);
+    await expectRedirect(r, `/bookings/${booking}?cal=linked`, `/own/${booking}?cal=linked`);
     await expectRedirect(r, "/freelance/new", "/jobs/new?kind=freelance");
-    await expectRedirect(r, "/own/new", "/jobs/new?kind=own");
-    await expectRedirect(r, "/own/new?client=5", "/jobs/new?kind=own&client=5");
+    await expectRedirect(r, "/jobs/new?kind=own", "/own/new");
+    await expectRedirect(r, "/jobs/new?kind=own&client=5", "/own/new?client=5");
     await expectRedirect(r, "/freelance/new?kind=own&cal=c&ev=e", "/jobs/new?kind=freelance&cal=c&ev=e");
   });
 
@@ -165,7 +165,7 @@ test("sidebar: Add job follows the section and the business name is shown", asyn
   const [before] = await sql<{ name: string }>("select name from business_profile where id = 1");
   await sql("update business_profile set name = 'ImageGNation Test' where id = 1");
   try {
-    for (const [path, href] of [["/freelance", "/jobs/new?kind=freelance"], ["/own", "/jobs/new?kind=own"], ["/", "/jobs/new"], ["/money", "/jobs/new"]]) {
+    for (const [path, href] of [["/freelance", "/jobs/new?kind=freelance"], ["/own", "/own/new"], ["/", "/jobs/new"], ["/money", "/jobs/new"]]) {
       await page.goto(path);
       await expect(page.getByTestId("nav-add-job"), path).toHaveAttribute("href", href);
     }
@@ -195,8 +195,8 @@ test("each section lists only its own kind; New job opens that section's form", 
   await expect(page.getByTestId("job-list").locator(":scope > li")).toHaveCount(1);
   await expect(page.getByTestId("gigs-unpaid-total")).toHaveCount(0);
   await page.getByTestId("job-new").click();
-  await expect(page).toHaveURL(/\/jobs\/new\?kind=own$/);
-  await expect(page.getByTestId("booking-title")).toBeVisible();
+  await expect(page).toHaveURL(/\/own\/new$/);
+  await expect(page.getByTestId("booking-client")).toBeVisible();
 });
 
 test.describe("N opens New job", () => {
@@ -215,7 +215,7 @@ test.describe("N opens New job", () => {
     for (const [path, kind] of [["/freelance", "freelance"], ["/own", "own"], [`/bookings/${booking}`, "own"], ["/bookings/board", "own"]]) {
       await ready(page, path);
       await page.keyboard.press("n");
-      await expect(page, path).toHaveURL(new RegExp(`/jobs/new\\?kind=${kind}$`));
+      await expect(page, path).toHaveURL(new RegExp(kind === "own" ? "/own/new$" : "/jobs/new\\?kind=freelance$"));
     }
   });
 
@@ -233,7 +233,7 @@ test.describe("N opens New job", () => {
   });
 
   test("not on forms", async ({ page }) => {
-    for (const path of ["/jobs/new?kind=freelance", "/jobs/new?kind=own", "/bookings/new", "/gigs/new", "/gigs/fix", `/gigs/${gig}/edit`, `/bookings/${booking}/edit`]) {
+    for (const path of ["/jobs/new?kind=freelance", "/jobs/new?kind=own", "/own/new", "/bookings/new", "/gigs/new", "/gigs/fix", `/gigs/${gig}/edit`, `/bookings/${booking}/edit`]) {
       await ready(page, path);
       await stays(page, "n", path);
     }
@@ -306,14 +306,14 @@ for (const [kind, table, title] of SECTIONS) {
       await page.goto(`/${kind}`);
       await expect(page.getByTestId("jobs-empty")).toContainText("No jobs yet.");
       await expect(page.getByTestId("jobs-clear")).toHaveCount(0);
-      await page.getByTestId("jobs-empty").getByRole("link", { name: "Add your first job" }).click();
-      await expect(page).toHaveURL(new RegExp(`/jobs/new\\?kind=${kind}$`));
+      await page.getByTestId("jobs-empty").getByRole("link", { name: kind === "own" ? "Add a job" : "Add your first job" }).click();
+      await expect(page).toHaveURL(new RegExp(kind === "own" ? "/own/new$" : "/jobs/new\\?kind=freelance$"));
     });
   });
 
   test(`${title}: no-match state has one Clear filters inside the card`, async ({ page }) => {
     await page.goto(`/${kind}?q=zz-nothing-matches-zz`);
-    await expect(page.getByTestId("jobs-empty")).toContainText("No jobs match your filters.");
+    await expect(page.getByTestId("jobs-empty")).toContainText(kind === "own" ? "No jobs match your search or filters." : "No jobs match your filters.");
     await expect(page.getByTestId("jobs-clear")).toHaveCount(1);
     await page.getByTestId("jobs-empty").getByTestId("jobs-clear").click();
     await expect(page).toHaveURL(new RegExp(`/${kind}$`));
