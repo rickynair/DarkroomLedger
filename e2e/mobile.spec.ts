@@ -224,6 +224,11 @@ test.describe("mobile home", () => {
     await expect(page.getByTestId("doc-status")).toHaveText("Overdue");
     const bk = await createBooking(page, { title: "Late mobile " + Date.now(), status: "editing", dueDate: kl(-2) });
     await page.goto("/");
+    // on a phone Needs you is one collapsed row with a count; a tap opens the list
+    await expect(page.getByTestId(`need-inv-${inv.id}`)).toBeHidden();
+    const summary = page.getByTestId("home-needs").locator("summary");
+    await expect(summary).toContainText(/Needs you \(\d+\)/);
+    await summary.click();
     await expect(page.getByTestId(`need-inv-${inv.id}`)).toBeVisible();
     await expect(page.getByTestId("need-deliveries")).toBeVisible();
     const o = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

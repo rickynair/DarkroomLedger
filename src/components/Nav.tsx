@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import type { JobKind } from "@/lib/jobs";
 import { SECTION_COOKIE, newJobHref } from "@/lib/section";
+import { AddJobLink } from "./home/AddJob";
 import { ICON, Icon } from "./icons";
 import { Logo } from "./Logo";
 
@@ -23,7 +24,7 @@ function useTab(): Tab {
   const path = usePathname();
   const kind = useSearchParams().get("kind");
   if (path === "/") return "home";
-  if (path === "/jobs/new") return kind === "freelance" ? "freelance" : "own";
+  if (path === "/jobs/new") return kind === "freelance" || kind === "own" ? kind : "home";
   return ITEMS.find((i) => i.match.some((h) => path === h || path.startsWith(`${h}/`)))?.tab ?? "more";
 }
 
@@ -38,7 +39,9 @@ export function Sidebar({ name }: { name: string }) {
         <Logo />
         <span className="font-bold text-sm leading-tight min-w-0 break-words" data-testid="nav-business">{name}</span>
       </Link>
-      <Link href={section ? newJobHref(section) : "/jobs/new"} className="btn min-h-11" data-testid="nav-add-job"><Icon d={ICON.plus} size={18} /> Add job</Link>
+      {section
+        ? <Link href={newJobHref(section)} className="btn min-h-11" data-testid="nav-add-job"><Icon d={ICON.plus} size={18} /> Add job</Link>
+        : <AddJobLink className="btn min-h-11" testid="nav-add-job"><Icon d={ICON.plus} size={18} /> Add job</AddJobLink>}
       <nav aria-label="Main" className="grid gap-1" data-testid="nav-sidebar">
         {ITEMS.map((n) => (
           <Link key={n.tab} href={n.href} aria-current={tab === n.tab ? "page" : undefined}

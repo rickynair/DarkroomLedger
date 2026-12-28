@@ -23,6 +23,9 @@ export type Gig = {
   due_date: string | null;
   due_time: "" | "AM" | "PM";
   notes: string;
+  /** The Done tick and the day it was ticked. */
+  done: boolean;
+  done_at: string | null;
 };
 
 /** The invoice raised for a job. `counted` = it is sent and not void, so ITS payments are the income, not the job's own paid flag. */

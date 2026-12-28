@@ -3,7 +3,7 @@ import { test, expect, request as pwRequest, type Page } from "@playwright/test"
 import { uid } from "./helpers";
 import { sql } from "./dbx";
 import { kl } from "./docs";
-import { fillGig, hydratedGig, openMore } from "./gigs-util";
+import { expectSaved, fillGig, hydratedGig, openMore } from "./gigs-util";
 import { fillBooking } from "./bk";
 import { connectGoogle, fake, gev, REFRESH_SECRET, wipeGoogleRows } from "./google-util";
 
@@ -33,7 +33,8 @@ async function newGig(page: Page, g: Parameters<typeof fillGig>[1] & { start?: s
   }
   made.gigs.push(g.name);
   await page.getByTestId("gig-save").click();
-  await expect(page).toHaveURL(/\/freelance\?saved=1/);
+  await expect(page.getByTestId("toast")).toContainText("Saved");
+  await expect(page).toHaveURL(/\/freelance(\?(?!.*saved=).*)?$/);
 }
 const gigRow = async (name: string) => (await sql<any>("select *, shoot_date::text as shoot_date, start_time::text as start_time from freelance_gigs where name = $1 order by id desc limit 1", [name]))[0];
 
@@ -205,7 +206,8 @@ test("Add (freelance) is prefilled, links the entry and leaves the inbox without
   await page.getByTestId("gig-amount").fill("900");
   made.gigs.push(`${SAI} Wedding Shoot`);
   await page.getByTestId("gig-save").click();
-  await expect(page).toHaveURL(/saved=1&cal=linked/);
+  await expectSaved(page);
+  await expect(page.getByTestId("toast")).toHaveText("Saved and added to your calendar");
   const g = await gigRow(`${SAI} Wedding Shoot`);
   expect(g.start_time.slice(0, 5)).toBe("09:30");
   const [link] = await sql<any>("select * from calendar_links where google_event_id = 'ev-sai'");
@@ -408,7 +410,7 @@ test("a Google failure never blocks saving; Retry fixes it later", async ({ page
   const name = uid("Offline Job");
   await newGig(page, { name, owner: "Net Down", date: D(70), time: "PM", amount: "250" });
   expect((await gigRow(name)).id).toBeGreaterThan(0); // saved
-  await expect(page.getByTestId("gigs-saved")).toBeVisible();
+  await expect(page.getByTestId("toast")).toContainText("Saved");
   await expect(page.getByTestId("calendar-fail")).toContainText("Saved, but the calendar entry failed");
   const [c] = await sql<any>("select last_error from google_connections");
   expect(c.last_error).toContain("Google Calendar error (500)");

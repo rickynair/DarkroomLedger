@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { rm } from "@/lib/money";
 import type { DepositDefaults } from "@/lib/depositSchedule";
 import { createOwnJobAction } from "../../bookings/actions";
+import { keepForm } from "@/lib/safeAction";
 import { ClashWarning } from "../../jobs/ClashWarning";
 
 export type PackageOption = { id: number; name: string; price: number; categoryId: number; category: string };
@@ -22,12 +23,14 @@ const plusDays = (d: string, n: number) => {
   return x.toISOString().slice(0, 10);
 };
 
+const save = keepForm(createOwnJobAction);
+
 /** Client, date and time, venue, package or amount. Everything else is optional and tucked away. */
 export function QuickOwnForm({ clients, packages, deposit, today, initial, calLink }: {
   clients: ClientOption[]; packages: PackageOption[]; deposit: DepositDefaults; today: string; initial: Initial; calLink?: { cal: string; ev: string };
 }) {
   const router = useRouter();
-  const [state, action, pending] = useActionState(createOwnJobAction, null);
+  const [state, action, pending] = useActionState(save, null);
   const [clientText, setClientText] = useState(() => clients.find((c) => c.id === initial.clientId)?.label ?? "");
   const [picked, setPicked] = useState<number | "new" | null>(initial.clientId);
   const [list, setList] = useState(false);

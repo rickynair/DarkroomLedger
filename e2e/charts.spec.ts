@@ -31,10 +31,11 @@ test("One-tap Mark paid on a freelance job", async ({ page }) => {
   const name = uid("Qp");
   await createGig(page, { name, owner: "Quick Co", date: kl(-1), amount: "120" });
   const id = await gigId(page, name);
-  await page.goto("/freelance");
-  await page.getByTestId(`gig-quickpaid-${id}`).click();
-  await expect(page.getByTestId(`gig-quickpaid-${id}`)).toHaveCount(0);
-  await expect(page.getByTestId(`gig-card-${id}`)).toContainText(/Paid/);
+  await expect(page.getByTestId(`gig-paid-${id}`)).toHaveAttribute("aria-pressed", "false"); // gigId left us on the list
+  await page.getByTestId(`gig-paid-${id}`).click(); // one tap
+  await expect(page.getByTestId(`gig-paid-${id}`)).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(page.getByTestId(`gig-paid-${id}`)).toHaveAttribute("aria-pressed", "true");
   await deleteGig(page, id);
 });
 

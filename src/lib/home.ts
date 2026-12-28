@@ -70,26 +70,26 @@ export async function homeData(): Promise<HomeData> {
     needs.push({ id: "inv-more", label: `${overdue.length - MAX_ROWS} more overdue invoices`, detail: `${rmFmt(overdueTotal)} overdue in total`, href: "/money?tab=invoices&status=Overdue", tone: "bad" });
 
   const toInvoice = [
-    ...ownDone.map((r) => ({ kind: "own" as const, id: r.id, key: `own-${r.id}`, title: r.title, who: r.client ?? "", href: `/bookings/${r.id}`, date: r.last_date })),
-    ...gigDone.map((r) => ({ kind: "freelance" as const, id: r.id, key: `gig-${r.id}`, title: r.name, who: r.owner_name, href: `/gigs/${r.id}/edit`, date: r.shoot_date })),
+    ...ownDone.map((r) => ({ kind: "own" as const, id: r.id, key: `own-${r.id}`, title: r.title, who: r.client ?? "", href: `/own/${r.id}`, date: r.last_date })),
+    ...gigDone.map((r) => ({ kind: "freelance" as const, id: r.id, key: `gig-${r.id}`, title: r.name, who: r.owner_name, href: `/freelance/${r.id}`, date: r.shoot_date })),
   ].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
   for (const j of toInvoice.slice(0, MAX_ROWS))
     needs.push({ id: `todo-${j.key}`, label: `Invoice ${j.title}`, detail: `${j.who ? `${j.who} · ` : ""}shoot finished, no invoice yet`, href: j.href, tone: "warn" });
   // One overflow row per section, so no job is hidden now that there is no combined list.
-  for (const [kind, section] of [["freelance", "Freelance"], ["own", "Own jobs"]] as const) {
+  for (const [kind, section, tab] of [["freelance", "Freelance", "waiting"], ["own", "Own jobs", "progress"]] as const) {
     const n = toInvoice.slice(MAX_ROWS).filter((j) => j.kind === kind).length;
-    if (n) needs.push({ id: `todo-more-${kind}`, label: `${n} more finished ${kind === "own" ? "own" : "freelance"} job${n === 1 ? "" : "s"} to invoice`, detail: `See all in ${section}`, href: `/${kind}?status=To+invoice`, tone: "warn" });
+    if (n) needs.push({ id: `todo-more-${kind}`, label: `${n} more finished ${kind === "own" ? "own" : "freelance"} job${n === 1 ? "" : "s"} to invoice`, detail: `See all in ${section}`, href: `/${kind}?tab=${tab}`, tone: "warn" });
   }
 
   const lateN = Number(late[0]?.n ?? 0);
-  if (lateN) needs.push({ id: "deliveries", label: `${plural(lateN, "delivery")} overdue`.replace("deliverys", "deliveries"), detail: "Photos promised to clients are late", href: "/own", tone: "bad" });
+  if (lateN) needs.push({ id: "deliveries", label: `${plural(lateN, "delivery")} overdue`.replace("deliverys", "deliveries"), detail: "Photos promised to clients are late", href: "/own?tab=progress", tone: "bad" });
 
   if (enquiries.length) {
     const due = enquiries.filter((e) => e.follow_up_date && e.follow_up_date <= today).length;
     needs.push({
       id: "enquiries", label: `${plural(enquiries.length, "new enquiry")}`.replace("enquirys", "enquiries"),
       detail: due ? `${plural(due, "follow-up")} due` : "Reply and confirm the date",
-      href: enquiries.length === 1 ? `/bookings/${enquiries[0].id}` : "/bookings/board", tone: "info",
+      href: enquiries.length === 1 ? `/own/${enquiries[0].id}` : "/bookings/board", tone: "info",
     });
   }
 
@@ -98,9 +98,27 @@ export async function homeData(): Promise<HomeData> {
   return {
     googleDisconnected: !!conn?.needsReconnect,
     needs,
-    nextShoot: n ? { date: n.d, title: n.title, who: n.who, time: n.t, href: n.kind === "own" ? `/bookings/${n.id}` : `/gigs/${n.id}/edit`, kind: n.kind, days } : null,
+    nextShoot: n ? { date: n.d, title: n.title, who: n.who, time: n.t, href: `/${n.kind}/${n.id}`, kind: n.kind, days } : null,
     monthReceived: month[0]?.total ?? 0,
     monthLabel: new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }),
     overdueTotal, overdueCount: overdue.length,
   };
+}
+
+export type MonthShoot = { kind: "own" | "freelance"; id: number; date: string; time: string; title: string; who: string; href: string };
+
+/** Every shoot in one month (`ym` = YYYY-MM): freelance jobs, plus one per own job per shoot day
+ *  (enquiries and cancelled jobs are not shoots). Sorted by date, then time. */
+export async function homeMonth(ym: string): Promise<MonthShoot[]> {
+  const rows = await query<Omit<MonthShoot, "href">>(
+    `select * from (
+       select 'own' kind, b.id, e.event_date::text date, coalesce(to_char(min(e.start_time),'HH24:MI'), max(e.time_of_day), '') "time", b.title, coalesce(c.name,'') who
+       from booking_events e join bookings b on b.id = e.booking_id left join clients c on c.id = b.client_id
+       where e.event_date >= $1::date and e.event_date < $1::date + interval '1 month' and b.status not in ('enquiry','cancelled')
+       group by b.id, c.name, e.event_date
+       union all
+       select 'freelance', g.id, g.shoot_date::text, coalesce(to_char(g.start_time,'HH24:MI'), g.shoot_time, ''), g.name, g.owner_name
+       from freelance_gigs g where g.shoot_date >= $1::date and g.shoot_date < $1::date + interval '1 month'
+     ) x order by date, "time", title, id`, [`${ym}-01`]);
+  return rows.map((r) => ({ ...r, href: `/${r.kind}/${r.id}` }));
 }
