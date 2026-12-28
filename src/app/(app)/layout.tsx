@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireSession } from "@/lib/auth";
 import { Logo } from "@/components/Logo";
 import { BottomBar, NavEffects, Sidebar } from "@/components/Nav";
+import { ToastProvider } from "@/components/ui/Toast";
 import { QuickAdd } from "@/components/QuickAdd";
 import { Icon, ICON } from "@/components/icons";
 import { AssistantHeaderButton, AssistantLauncher } from "@/components/assistant/AssistantLauncher";
@@ -13,7 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   await requireSession();
   const biz = await queryOne<{ name: string }>("select name from business_profile where id = 1");
   return (
-    <>
+    <ToastProvider>
       <a href="#content" className="sr-only focus:not-sr-only focus:!fixed focus:top-2 focus:left-2 focus:z-50 focus:!px-4 focus:!py-3 focus:bg-surface focus:border focus:border-line focus:rounded-lg text-sm font-semibold">Skip to content</a>
       <div className="flex-1 flex">
         <Sidebar name={biz?.name?.trim() || APP_NAME} />
@@ -38,6 +39,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <NavEffects />
       <QuickAdd />
       <AssistantLauncher enabled={assistantConfigured()} />
-    </>
+    </ToastProvider>
   );
 }

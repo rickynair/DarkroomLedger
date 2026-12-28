@@ -73,9 +73,9 @@ export function NavEffects() {
   const router = useRouter();
   const section = sectionOf(useTab());
 
-  // Set here, not in proxy.ts: link prefetches would record sections nobody opened. /jobs/new is a form, not a visit.
+  // Set here, not in proxy.ts: link prefetches would record sections nobody opened. a new-job form is not a visit.
   useEffect(() => {
-    if (section && path !== "/jobs/new") document.cookie = `${SECTION_COOKIE}=${section}; path=/; max-age=31536000; samesite=lax`;
+    if (section && !path.endsWith("/new")) document.cookie = `${SECTION_COOKIE}=${section}; path=/; max-age=31536000; samesite=lax`;
   }, [path, section]);
 
   useEffect(() => {

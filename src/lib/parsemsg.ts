@@ -100,3 +100,13 @@ export function parseMessage(text: string, today: string): ParsedMessage {
     location: findLocation(t), amount: findAmount(t), phone: findPhone(t), notes: t.trim().slice(0, 3900),
   };
 }
+
+/** The pasted-message fields carried in the URL (from the paste box). Anything malformed is ignored. */
+export function readPm(raw?: string): ParsedMessage | null {
+  if (!raw) return null;
+  try {
+    const o = JSON.parse(raw);
+    const str = (k: string, n: number) => (typeof o[k] === "string" ? o[k].slice(0, n) : "");
+    return { title: str("title", 200), date: /^\d{4}-\d{2}-\d{2}$/.test(o.date) ? o.date : "", startTime: /^\d{2}:\d{2}$/.test(o.startTime) ? o.startTime : "", endTime: /^\d{2}:\d{2}$/.test(o.endTime) ? o.endTime : "", location: str("location", 300), amount: /^\d+(\.\d+)?$/.test(o.amount) ? o.amount : "", phone: str("phone", 40), notes: str("notes", 3900) };
+  } catch { return null; }
+}

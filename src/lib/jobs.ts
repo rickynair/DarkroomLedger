@@ -55,7 +55,7 @@ export async function listJobs(): Promise<JobRow[]> {
   const venueOf = new Map(venues.map((v) => [v.booking_id, v.venue]));
   const own = bookings.map((b): JobRow => ({
     key: `b${b.id}`, kind: "own", id: b.id, title: b.title, who: b.clientName, date: b.nextEventDate, time: "",
-    amount: b.invoiced > 0 ? b.invoiced : (b.expectedAmount ?? 0), stage: b.status, categoryId: b.categoryId, status: bookingJobStatus(b, today), href: `/bookings/${b.id}`, where: venueOf.get(b.id) ?? "",
+    amount: b.invoiced > 0 ? b.invoiced : (b.expectedAmount ?? 0), stage: b.status, categoryId: b.categoryId, status: bookingJobStatus(b, today), href: `/own/${b.id}`, where: venueOf.get(b.id) ?? "",
     category: b.categoryName ?? "", search: companyOf.get(b.id) ?? "",
     alerts: [
       ...(b.deliveryOverdue ? [{ id: "delivery" as const, label: "Delivery overdue", tone: "overdue" as const }]
@@ -66,7 +66,7 @@ export async function listJobs(): Promise<JobRow[]> {
   const free = gigs.map((g): JobRow => ({
     key: `g${g.id}`, kind: "freelance", id: g.id, title: g.name, who: g.owner_name, date: g.shoot_date,
     time: g.start_time ?? g.shoot_time, amount: g.invoice?.counted ? g.invoice.total : g.payment_amount,
-    status: gigJobStatus(g, today), href: `/gigs/${g.id}/edit`, where: g.location, handover: g.photos_handover === "Incomplete",
+    status: gigJobStatus(g, today), href: `/freelance/${g.id}`, where: g.location, handover: g.photos_handover === "Incomplete",
   }));
   return sortJobs([...own, ...free], today);
 }

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { parseMessage } from "@/lib/parsemsg";
+import { newJobHref } from "@/lib/section";
 
 /** Paste a WhatsApp message; the form below fills in what could be read (date, time, place, amount, phone). Parsed here in the browser: no AI, no cost. */
 export function PasteBox({ kind, today, cal }: { kind: "own" | "freelance"; today: string; cal?: string }) {
@@ -12,8 +13,8 @@ export function PasteBox({ kind, today, cal }: { kind: "own" | "freelance"; toda
     const p = parseMessage(text, today);
     const found = [p.date, p.startTime, p.location, p.amount, p.phone].filter(Boolean).length;
     if (!found) { setMsg("Couldn't find a date, place or amount in that message. You can still fill the form by hand."); return; }
-    const q = new URLSearchParams({ kind, pm: JSON.stringify(p) });
-    router.push(`/jobs/new?${q}${cal ?? ""}`);
+    const q = new URLSearchParams({ pm: JSON.stringify(p) });
+    router.push(`${newJobHref(kind)}?${q}${cal ?? ""}`);
   };
   return (
     <details className="card" data-testid="paste-box">

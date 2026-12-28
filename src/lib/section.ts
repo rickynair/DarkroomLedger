@@ -15,4 +15,4 @@ export function withQuery(path: string, sp: Query, omit: string[] = []): string 
   return p.size ? `${path}${path.includes("?") ? "&" : "?"}${p}` : path;
 }
 
-export const newJobHref = (kind: JobKind) => `/jobs/new?kind=${kind}`;
+export const newJobHref = (kind: JobKind) => `/${kind}/new`;
