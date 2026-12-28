@@ -55,7 +55,9 @@ export function QuickOwnForm({ clients, packages, deposit, today, initial, calLi
   const text = clientText.trim();
   const exact = clients.find((c) => c.label.toLowerCase() === text.toLowerCase() || c.name.toLowerCase() === text.toLowerCase());
   const client = typeof picked === "number" ? clients.find((c) => c.id === picked) : picked === "new" ? undefined : exact;
-  const isNew = !client && !!text && (picked === "new" || !list);
+  // Submitting (Enter) with the list still open must keep the typed name; `isNew` only decides what is shown.
+  const sendNew = !client && !!text;
+  const isNew = sendNew && (picked === "new" || !list);
   const matches = clients.filter((c) => !text || c.label.toLowerCase().includes(text.toLowerCase())).slice(0, 6);
   const options: (ClientOption | "new")[] = text && !exact ? [...matches, "new"] : matches;
   const pkg = packages.find((p) => String(p.id) === pkgId);
@@ -104,7 +106,7 @@ export function QuickOwnForm({ clients, packages, deposit, today, initial, calLi
         requestAnimationFrame(() => document.getElementById(id)?.focus());
       }}>
       <input type="hidden" name="payload" value={payload} />
-      {isNew && <><input type="hidden" name="client_name" value={text} /><input type="hidden" name="client_phone" value={phone} /></>}
+      {sendNew && <><input type="hidden" name="client_name" value={text} /><input type="hidden" name="client_phone" value={phone} /></>}
       {calLink && <><input type="hidden" name="cal_id" value={calLink.cal} /><input type="hidden" name="cal_ev" value={calLink.ev} /></>}
 
       <div>

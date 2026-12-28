@@ -21,10 +21,11 @@ const blank: Day = { id: null, label: "", eventDate: "", startTime: "", endTime:
 
 export function WhenForm({ bookingId, days }: { bookingId: number; days: Day[] }) {
   const seq = useRef(days.length);
+  const [known] = useState(() => days.flatMap((d) => (d.id ? [d.id] : [])));
   const [rows, setRows] = useState(() => (days.length ? days : [blank]).map((d, k) => ({ ...d, k })));
   const up = (k: number, p: Partial<Day>) => setRows((c) => c.map((r) => (r.k === k ? { ...r, ...p } : r)));
   return (
-    <SectionForm id="when" save={() => saveWhenAction(bookingId, { events: rows.map((r) => ({ ...r, k: undefined })) })}>
+    <SectionForm id="when" save={() => saveWhenAction(bookingId, { known, events: rows.map((r) => ({ ...r, k: undefined })) })}>
       {rows.map((r, n) => {
         const bad = !!(r.startTime && r.endTime && r.endTime <= r.startTime);
         return (
@@ -41,11 +42,11 @@ export function WhenForm({ bookingId, days }: { bookingId: number; days: Day[] }
             <Field id={`booking-event-venue-${n}`} label="Venue" className="col-span-2" value={r.venue} onChange={(e) => up(r.k, { venue: e.target.value })} />
             <Field id={`booking-event-label-${n}`} label="Label" className="col-span-2" value={r.label} onChange={(e) => up(r.k, { label: e.target.value })} />
             <Field id={`booking-event-crew-${n}`} label="Crew" className="col-span-2" value={r.crew} onChange={(e) => up(r.k, { crew: e.target.value })} />
-            <button type="button" className="btn btn-ghost btn-danger col-span-2" data-testid={`booking-event-remove-${n}`} onClick={() => setRows((c) => c.filter((x) => x.k !== r.k))}>Remove day {n + 1}</button>
+            <button type="button" className="btn btn-ghost btn-danger col-span-2" data-dirty data-testid={`booking-event-remove-${n}`} onClick={() => setRows((c) => c.filter((x) => x.k !== r.k))}>Remove day {n + 1}</button>
           </fieldset>
         );
       })}
-      <button type="button" className="btn btn-ghost w-fit" data-testid="booking-add-event" onClick={() => setRows((c) => [...c, { ...blank, k: ++seq.current }])}>Add day</button>
+      <button type="button" className="btn btn-ghost w-fit" data-dirty data-testid="booking-add-event" onClick={() => setRows((c) => [...c, { ...blank, k: ++seq.current }])}>Add day</button>
     </SectionForm>
   );
 }

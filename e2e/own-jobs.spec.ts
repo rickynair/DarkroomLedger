@@ -211,6 +211,40 @@ test("new job without Google: an existing client is picked from the list, a depo
   expect(await job(newId(page))).toMatchObject({ client_id: String(c), expected_amount: "2400.00", deposit_percent: "25.00", balance_due: kl(50) });
 });
 
+test("Enter in the client field with the list open saves a new client's job; an existing name is not duplicated", async ({ page }) => {
+  const fresh = `${TAG} Enterkey`;
+  const known = `${TAG} Onfile`;
+  const knownId = await addClient(known);
+  for (const [typed, name] of [[fresh, fresh], [known.toLowerCase(), known]]) {
+    await openSheet(page);
+    await page.getByTestId("booking-client").fill(typed);
+    await expect(page.getByRole("listbox", { name: "Clients" })).toBeVisible();
+    await page.getByTestId("booking-client").press("Enter");
+    await page.waitForURL(/\/own\/\d+$/);
+    const rows = await sql<{ id: number }>("select id from clients where lower(name) = lower($1)", [name]);
+    expect(rows, name).toHaveLength(1);
+    if (name === known) expect(rows[0].id).toBe(knownId);
+    expect((await job(newId(page))).client_id).toBe(String(rows[0].id));
+  }
+});
+
+test("at 375px the inline phone form's Save button stays on one line", async ({ page }) => {
+  const cname = `${TAG} nophone`;
+  const c = await addClient(cname);
+  const t = `${TAG} phoneform`;
+  const id = await addJob(t, { client: c });
+  const inv = await quickInvoice(page, { client: cname, rate: 300 }); // a draft: the next step is Send, which needs a number
+  await sql("update documents set booking_id = $1 where id = $2", [id, inv.id]);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`/own?q=${encodeURIComponent(t)}`);
+  const save = page.getByTestId(`next-b${id}-phone-save`);
+  await expect(save).toBeVisible();
+  const box = (await save.boundingBox())!;
+  expect(box.height).toBeLessThanOrEqual(48);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.width).toBeGreaterThanOrEqual(44);
+});
+
 test("invalid save shows the error by the field and creates no stray client or job", async ({ page }) => {
   const name = `${TAG} Stray`;
   const count = async () => (await sql<{ c: string; b: string }>("select (select count(*) from clients)::text c, (select count(*) from bookings)::text b"))[0];
@@ -326,6 +360,7 @@ test("Cancel and Esc discard; only one section is open at a time", async ({ page
 
   await editSection(page, "notes");
   await page.getByTestId("booking-notes").fill("thrown away");
+  page.once("dialog", (d) => d.accept());
   await page.getByTestId("notes-cancel").click();
   await expect(forms).toHaveCount(0);
   await expect(page.getByTestId("section-edit-notes")).toBeFocused();
@@ -333,6 +368,7 @@ test("Cancel and Esc discard; only one section is open at a time", async ({ page
 
   await editSection(page, "money");
   await page.getByTestId("booking-expected").fill("5");
+  page.once("dialog", (d) => d.accept());
   await page.getByTestId("booking-expected").press("Escape");
   await expect(forms).toHaveCount(0);
   expect(await job(id)).toMatchObject({ notes: "first note", expected_amount: "1000.00" });
@@ -356,6 +392,51 @@ test("Cancel and Esc discard; only one section is open at a time", async ({ page
   expect((await job(id)).notes).toBe("first note");
 });
 
+test("leaving a changed section with Cancel or Esc asks first; an unchanged one closes without asking", async ({ page }) => {
+  const id = await richJob(`${TAG} ask`);
+  await page.goto(`/own/${id}`);
+  const form = page.getByTestId("form-notes");
+  const notes = page.getByTestId("booking-notes");
+  let asked = 0, accept = false;
+  page.on("dialog", (d) => { asked++; void (accept ? d.accept() : d.dismiss()); });
+
+  await editSection(page, "notes");
+  await page.getByTestId("notes-cancel").click();
+  await expect(form).toHaveCount(0);
+  await editSection(page, "notes");
+  await notes.press("Escape");
+  await expect(form).toHaveCount(0);
+  expect(asked).toBe(0);
+
+  await editSection(page, "notes");
+  await notes.fill("keep this text");
+  await page.getByTestId("notes-cancel").click();
+  await expect.poll(() => asked).toBe(1);
+  await expect(notes).toHaveValue("keep this text");
+  await notes.press("Escape");
+  await expect.poll(() => asked).toBe(2);
+  await expect(notes).toHaveValue("keep this text");
+
+  accept = true;
+  await page.getByTestId("notes-cancel").click();
+  await expect(form).toHaveCount(0);
+  expect(asked).toBe(3);
+  expect((await job(id)).notes).toBe("first note");
+});
+
+test("When & where opened before the shoot days were recreated elsewhere refuses to save; the new days survive", async ({ page }) => {
+  const id = await richJob(`${TAG} stale`);
+  await page.goto(`/own/${id}`);
+  await editSection(page, "when");
+  await sql("delete from booking_events where booking_id = $1", [id]);
+  await sql("insert into booking_events (booking_id, position, event_date, venue, notes) values ($1,0,$2,'Replaced Hall','new day one'), ($1,1,$3,'Second Hall','new day two')", [id, kl(15), kl(16)]);
+  const fresh = await days(id);
+  await page.getByTestId("booking-event-venue-0").fill("Stale Venue");
+  await page.getByTestId("when-save").click();
+  await expect(page.getByTestId("when-error")).toBeVisible();
+  expect(await days(id)).toEqual(fresh);
+});
+
 test("a section that fails validation keeps what was typed and saves nothing", async ({ page }) => {
   const id = await richJob(`${TAG} invalid`);
   await page.goto(`/own/${id}`);
@@ -364,6 +445,7 @@ test("a section that fails validation keeps what was typed and saves nothing", a
   await page.getByTestId("money-save").click();
   await expect(page.getByTestId("money-error")).toContainText("Enter the agreed amount");
   await expect(page.getByTestId("booking-expected")).toHaveValue("lots");
+  page.once("dialog", (d) => d.accept());
   await page.getByTestId("money-cancel").click();
 
   await editSection(page, "when");
@@ -450,6 +532,20 @@ test("Delete names the job in its confirmation", async ({ page }) => {
   await page.getByTestId("booking-delete").click();
   await expect(page).toHaveURL(/\/own$/);
   expect((await sql("select 1 from bookings where id=$1", [id])).length).toBe(0);
+});
+
+test("a removed payment is not listed as a receipt; a live one is", async ({ page }) => {
+  const cname = `${TAG} receipts`;
+  const c = await addClient(cname);
+  const id = await addJob(`${TAG} receipts job`, { client: c });
+  const inv = await addInvoice(page, id, cname, 500);
+  const pay = async (amount: number) =>
+    (await sql<{ id: number }>("insert into payments (document_id, amount, paid_date, method) values ($1,$2,$3,'Cash') returning id", [inv.id, amount, kl(0)]))[0].id;
+  const live = await pay(100), removed = await pay(150);
+  await sql("update payments set deleted_at = now(), deleted_reason = 'entered twice' where id = $1", [removed]);
+  await page.goto(`/own/${id}`);
+  await expect(page.getByTestId(`booking-receipt-${live}`)).toHaveCount(1);
+  await expect(page.getByTestId(`booking-receipt-${removed}`)).toHaveCount(0);
 });
 
 test("a job with nothing filled in says so in each section", async ({ page }) => {

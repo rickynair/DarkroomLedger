@@ -7,7 +7,7 @@ import { QuickAdd } from "@/components/QuickAdd";
 import { Icon, ICON } from "@/components/icons";
 import { AssistantHeaderButton, AssistantLauncher } from "@/components/assistant/AssistantLauncher";
 import { assistantConfigured } from "@/lib/assistant/llm";
-import { APP_NAME, TAGLINE } from "@/lib/brand";
+import { APP_NAME } from "@/lib/brand";
 import { queryOne } from "@/lib/db";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -19,14 +19,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="flex-1 flex">
         <Sidebar name={biz?.name?.trim() || APP_NAME} />
         <div className="flex-1 min-w-0 flex flex-col">
-          <header className="sticky top-0 z-20 bg-bg border-b border-line">
+          <header className="sticky top-0 z-30 bg-bg border-b border-line">
             <div className="px-4 h-14 flex items-center justify-end gap-2 md:gap-4">
               <Link href="/" className="flex items-center gap-2 min-w-0 min-h-11 mr-auto md:hidden">
                 <Logo />
-                <span className="leading-tight min-w-0">
-                  <span className="block font-bold text-sm truncate">{APP_NAME}</span>
-                  <span className="block text-xs text-muted truncate">{TAGLINE}</span>
-                </span>
+                <span className="font-bold text-sm truncate">{APP_NAME}</span>
               </Link>
               <AssistantHeaderButton />
               <Link href="/settings" aria-label="Settings" data-testid="settings-gear" className="min-h-11 min-w-11 shrink-0 grid place-items-center rounded-lg text-muted hover:text-fg hover:bg-surface2"><Icon d={ICON.settings} /></Link>

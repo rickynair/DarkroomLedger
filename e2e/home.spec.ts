@@ -163,6 +163,106 @@ test("Quick-add: opens the Add job chooser on list screens; gone on Home, Freela
   }
 });
 
+test("Quick-add on Money at 375px: in the header, never over a button, menu fits, Esc and outside tap close it", async ({ page }) => {
+  const client = await createClient(page, { name: uid("QuickAdd"), name2: "Cover" });
+  const inv = await quickInvoice(page, { client: client.label, rate: 800, category: "Wedding Photography", send: true });
+  // a few more unpaid rows so the list scrolls, whatever else is in the database
+  const extra: number[] = [];
+  for (let i = 0; i < 5; i++) {
+    const [d] = await sql<{ id: number }>(
+      "insert into documents (doc_type, number, status, client_id, issue_date) select 'invoice', number || $2, 'sent', client_id, issue_date from documents where id = $1 returning id",
+      [inv.id, `-QA${i}`]);
+    await sql("insert into document_items (document_id, position, description, qty, rate) values ($1, 0, 'Coverage', 1, 800)", [d.id]);
+    extra.push(d.id);
+  }
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/money?tab=invoices");
+  const add = page.getByTestId("quick-add-btn");
+  const rowAction = page.getByTestId(`doc-quickpay-${inv.id}`);
+  await expect(rowAction).toBeVisible();
+
+  const box = (await add.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+
+  const max = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  expect(max, "page must scroll for this check to mean anything").toBeGreaterThan(200);
+  const actionTop = await rowAction.evaluate((e) => e.getBoundingClientRect().top + window.scrollY);
+  // top, quarters, the row action just under the header and level with where a floating button would sit, and the bottom
+  for (const y of [0, max / 4, max / 2, (max * 3) / 4, actionTop - 60, actionTop - 680, max]) {
+    await page.evaluate((v) => window.scrollTo(0, v), Math.max(0, Math.min(max, y)));
+    const r = await page.evaluate(() => {
+      const btn = document.querySelector("[data-testid=quick-add-btn]")!;
+      const b = btn.getBoundingClientRect();
+      const header = btn.closest("header")!.getBoundingClientRect();
+      const covered: string[] = [];
+      for (const el of document.querySelectorAll("main a, main button")) {
+        const m = el.getBoundingClientRect();
+        const w = Math.min(b.right, m.right) - Math.max(b.left, m.left);
+        const h = Math.min(b.bottom, m.bottom) - Math.max(b.top, m.top, header.bottom); // the part not hidden under the header
+        if (w > 0.5 && h > 0.5) covered.push(el.getAttribute("data-testid") ?? el.textContent ?? el.tagName);
+      }
+      return {
+        covered,
+        inHeader: b.top >= header.top && b.bottom <= header.bottom,
+        onTop: btn.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)),
+      };
+    });
+    expect(r, `scrolled to ${Math.round(y)}`).toEqual({ covered: [], inHeader: true, onTop: true });
+  }
+
+  // the menu is fully on screen, also when opened from the bottom of the page
+  const menu = page.getByRole("menu", { name: "Add something" });
+  await add.click();
+  const m = (await menu.boundingBox())!;
+  expect(m.x).toBeGreaterThanOrEqual(0);
+  expect(m.y).toBeGreaterThanOrEqual(0);
+  expect(m.x + m.width).toBeLessThanOrEqual(375);
+  expect(m.y + m.height).toBeLessThanOrEqual(812);
+  for (const item of await menu.getByRole("menuitem").all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(add).toBeFocused();
+
+  // an outside tap only closes the menu: the button under the finger is not pressed
+  const dialogs: string[] = [];
+  page.on("dialog", (d) => { dialogs.push(d.message()); void d.dismiss(); });
+  await page.evaluate((v) => window.scrollTo(0, v), Math.max(0, actionTop - 500));
+  const homeTab = page.getByTestId("nav-bottom").getByRole("link", { name: "Home" });
+  for (const under of [rowAction, page.getByTestId(`doc-card-${inv.id}`), homeTab]) {
+    await add.click();
+    await expect(menu).toBeVisible();
+    const u = (await under.boundingBox())!;
+    await page.mouse.click(u.x + 30, u.y + u.height / 2); // left of the menu
+    await expect(menu).toHaveCount(0);
+    await expect(add).toBeFocused();
+    await page.waitForTimeout(300); // give an unwanted click-through time to show
+    await expect(page).toHaveURL(/\/money\?tab=invoices$/);
+    expect(dialogs).toEqual([]);
+  }
+
+  // Add job still opens the chooser dialog
+  await add.click();
+  await page.getByTestId("quick-jobs").click();
+  await expect(page.getByTestId("newjob-dialog")).toBeVisible();
+  await page.getByTestId("newjob-dialog-close").click();
+  await expect(add).toBeFocused();
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/money?tab=invoices");
+  await add.click();
+  await expect(menu).toBeVisible();
+  await expect(page.getByTestId("quick-jobs")).toBeHidden(); // the sidebar holds Add job
+  const w = (await menu.boundingBox())!;
+  expect(w.x + w.width).toBeLessThanOrEqual(1280);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+  for (const id of [inv.id, ...extra]) await sql("delete from documents where id = $1", [id]);
+});
+
 test("Add job: chooser page, short forms in a sheet, clash warning, More details", async ({ page }) => {
   const d = kl(40);
   const t1 = uid("ClashA");

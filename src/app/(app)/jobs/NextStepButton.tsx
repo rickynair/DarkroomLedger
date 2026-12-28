@@ -44,7 +44,7 @@ export function NextStepButton({ step, jobKey, quiet = false }: { step: NextStep
       <label className="label" htmlFor={`ph-${jobKey}`}>Mobile number for {step.clientName || "this client"} (to send on WhatsApp)</label>
       <div className="flex gap-2">
         <input id={`ph-${jobKey}`} className="input min-w-0 grow" inputMode="tel" placeholder="012-345 6789" value={phone} onChange={(e) => setPhone(e.target.value)} data-testid={`${tid}-phone-input`} />
-        <button className="btn min-h-11" disabled={pending} data-testid={`${tid}-phone-save`}>{pending ? "Saving…" : "Save"}</button>
+        <button className="btn min-h-11 shrink-0 whitespace-nowrap" disabled={pending} data-testid={`${tid}-phone-save`}>{pending ? "Saving…" : "Save"}</button>
       </div>
       {err && <p role="alert" className="text-bad text-sm" data-testid={`${tid}-phone-error`}>{err}</p>}
     </form>

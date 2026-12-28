@@ -3,8 +3,8 @@ import { createContext, useContext, useEffect, useRef, useState, useTransition }
 import { useToast } from "@/components/ui/Toast";
 import type { SectionResult } from "../../bookings/actions";
 
-type Page = { open: string | null; show: (id: string) => void; hide: () => void; touch: () => void };
-const PageCtx = createContext<Page>({ open: null, show: () => {}, hide: () => {}, touch: () => {} });
+type Page = { open: string | null; show: (id: string) => void; hide: () => void; touch: () => void; mayLeave: () => boolean };
+const PageCtx = createContext<Page>({ open: null, show: () => {}, hide: () => {}, touch: () => {}, mayLeave: () => true });
 type Editor = { cancel: () => void; saved: (note: string) => void };
 const EditorCtx = createContext<Editor>({ cancel: () => {}, saved: () => {} });
 
@@ -21,6 +21,7 @@ export function Sections({ children }: { children: React.ReactNode }) {
     },
     hide: () => { dirty.current = false; setOpen(null); },
     touch: () => { dirty.current = true; },
+    mayLeave: () => !dirty.current || confirm("Close without saving? What you typed will be lost."),
   };
   return <PageCtx value={page}>{children}</PageCtx>;
 }
@@ -40,7 +41,7 @@ export function EditableSection({ id, title, heading: H = "h2", view, form }: { 
   }, [editing]);
 
   const editor: Editor = {
-    cancel: () => { back.current = true; page.hide(); },
+    cancel: () => { if (!page.mayLeave()) return; back.current = true; page.hide(); },
     saved: (n) => { back.current = true; setNote(n); page.hide(); },
   };
 
@@ -54,7 +55,10 @@ export function EditableSection({ id, title, heading: H = "h2", view, form }: { 
         )}
       </div>
       {editing ? (
-        <div ref={body} onInput={page.touch} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); editor.cancel(); } }}>
+        <div ref={body} data-section-editing onInput={page.touch}
+          // Buttons that change the fields (add or remove a day) fire no input event.
+          onClick={(e) => { if ((e.target as HTMLElement).closest("[data-dirty]")) page.touch(); }}
+          onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); editor.cancel(); } }}>
           <EditorCtx value={editor}>{form}</EditorCtx>
         </div>
       ) : (

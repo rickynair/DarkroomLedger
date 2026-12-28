@@ -87,7 +87,7 @@ export function NavEffects() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== "n" || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
-      if (document.querySelector("[role='dialog'], [role='alertdialog'], dialog[open]")) return;
+      if (document.querySelector("[role='dialog'], [role='alertdialog'], dialog[open], [data-section-editing]")) return;
       e.preventDefault();
       router.push(newJobHref(section));
     };

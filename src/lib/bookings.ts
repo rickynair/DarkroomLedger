@@ -248,7 +248,12 @@ export async function saveBooking(bookingId: number | null, raw: unknown, newCli
   return tx(async (c) => {
     let bid = bookingId;
     if (bid == null && newClient) {
-      const r = await c.query<{ id: number }>("insert into clients (kind, name, phone) values ('own', $1, $2) returning id", [newClient.name, newClient.phone || null]);
+      // A name that is already on file is that client, not a second one.
+      const same = await c.query<{ id: number }>(
+        `select id from clients where kind = 'own'
+         and lower($1) in (lower(trim(name)), lower(trim(name) || coalesce(' & ' || nullif(trim(name2), ''), ''))) order by id limit 1`, [newClient.name]);
+      const r = same.rows.length ? same
+        : await c.query<{ id: number }>("insert into clients (kind, name, phone) values ('own', $1, $2) returning id", [newClient.name, newClient.phone || null]);
       d.clientId = r.rows[0].id;
     }
     if (bid == null) {
@@ -329,6 +334,8 @@ const found = (rows: unknown[]) => { if (!rows.length) throw new DocError("Booki
 const shape = bookingInputSchema.shape;
 
 const whenSchema = z.object({
+  /** Ids of the days the form was opened with. */
+  known: z.array(z.number().int()),
   events: z.array(z.object({
     /** Set for a day that already exists: it is updated in place and keeps its position (calendar link) and event notes. */
     id,
@@ -343,7 +350,7 @@ const whenSchema = z.object({
 
 /** When & where: the shoot days, and nothing else. */
 export async function saveWhen(bookingId: number, raw: unknown): Promise<void> {
-  const { events } = parse(whenSchema, raw);
+  const { events, known } = parse(whenSchema, raw);
   events.forEach((e, n) => {
     if (e.startTime && e.endTime && mins(e.endTime) <= mins(e.startTime)) throw new DocError(`Day ${n + 1}: end time must be after the start time.`);
   });
@@ -351,6 +358,8 @@ export async function saveWhen(bookingId: number, raw: unknown): Promise<void> {
     found((await c.query("update bookings set updated_at=now() where id=$1 returning id", [bookingId])).rows);
     const have = (await c.query<{ id: number; position: number }>("select id, position from booking_events where booking_id=$1", [bookingId])).rows;
     const mine = new Set(have.map((r) => r.id));
+    // Days added, removed or recreated elsewhere since the form was opened: saving would delete them.
+    if (known.length !== mine.size || !known.every((id) => mine.has(id))) throw new DocError("This job changed since you opened it. Reload the page and try again.");
     const keep = events.flatMap((e) => (e.id && mine.has(e.id) ? [e.id] : []));
     await c.query("delete from booking_events where booking_id=$1 and not (id = any($2::int[]))", [bookingId, keep]);
     let pos = have.reduce((m, r) => Math.max(m, r.position + 1), 0);

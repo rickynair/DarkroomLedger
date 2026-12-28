@@ -42,7 +42,7 @@ export async function JobDetail({ id, preview = false, cal, saved }: { id: numbe
   ]);
   const payments = docs.length
     ? await query<{ id: number; document_id: number; amount: string; paid_date: string }>(
-      "select id, document_id, amount, paid_date::text from payments where document_id = any($1::int[]) order by paid_date, id",
+      "select id, document_id, amount, paid_date::text from payments where document_id = any($1::int[]) and deleted_at is null order by paid_date, id",
       [docs.filter((d) => d.docType === "invoice").map((d) => d.id)])
     : [];
   const today = todayKL();

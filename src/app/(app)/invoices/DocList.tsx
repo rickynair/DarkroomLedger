@@ -15,7 +15,7 @@ export async function DocList({ type, q, status }: { type: DocType; q: string; s
   const rows = await listDocuments({ type, search: q, status: status || null });
   const href = (s: string) => `/money?${new URLSearchParams({ tab: type === "invoice" ? "invoices" : "quotes", ...(q ? { q } : {}), ...(s ? { status: s } : {}) })}`;
   const chip = (active: boolean) =>
-    `min-h-11 px-3 inline-flex items-center rounded-full border text-sm ${active ? "border-amber text-amber bg-surface2" : "border-line text-muted"}`;
+    `min-h-11 min-w-11 px-3 inline-flex items-center justify-center rounded-full border text-sm ${active ? "border-amber text-amber bg-surface2" : "border-line text-muted"}`;
   return (
     <div className="grid gap-4">
       <div className="flex items-center justify-between gap-3">

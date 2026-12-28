@@ -44,7 +44,7 @@ export function OwnList({ model, selectedId, heading: H = "h1" }: { model: OwnLi
       <CalendarInboxLink compact />
       <TabLinks label="Jobs by stage" testid="own-tab" current={tab}
         tabs={STAGE_TABS.map((t) => ({ id: t, label: STAGE_LABELS[t], count: counts[t], href: listHref("/own", { tab: t, ...keep }) }))} />
-      <form role="search" action="/own" className="grid grid-cols-[minmax(0,1fr)_8.75rem_auto] gap-2">
+      <form role="search" action="/own" className="grid grid-cols-[minmax(0,1fr)_8.75rem_auto] items-end gap-2">
         {Object.entries(keep).filter(([k]) => k !== "q" && k !== "ym").map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
         <label htmlFor="job-search" className="sr-only">Search client or venue</label>
         <input key={model.q} id="job-search" name="q" type="search" defaultValue={model.q} data-testid="job-search" placeholder="Search" className="input" />

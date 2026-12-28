@@ -51,7 +51,7 @@ export function EarningsChart({ bars, selected, caption }: { bars: Bar[]; select
           return (
             <g key={b.key} role="button" tabIndex={0} data-testid={`bar-${b.key}`} onClick={() => setPick(b.key)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPick(b.key); } }}
-              aria-label={`${b.label}: ${fmt(total)}. My jobs ${fmt(b.mine)}, Freelance ${fmt(b.freelance)}`} aria-pressed={on} className="chart-aar" style={{ cursor: "pointer" }}>
+              aria-label={`${b.label}: ${fmt(total)}. My jobs ${fmt(b.mine)}, Freelance ${fmt(b.freelance)}`} aria-pressed={on} className="chart-bar" style={{ cursor: "pointer" }}>
               <rect x={L + slot * i} y={T} width={slot} height={ph + B} fill={on ? "var(--surface-2)" : "transparent"} stroke={on ? "var(--border)" : "none"} rx="4" />
               {b.mine > 0 && <rect x={x} y={y(b.mine)} width={bw} height={Math.max(hMine, 1)} rx={b.freelance > 0 ? 0 : 4} fill="var(--chart-b)" />}
               {b.freelance > 0 && <rect x={x} y={y(b.mine + b.freelance)} width={bw} height={Math.max(hFree - (b.mine > 0 ? GAP : 0), 1)} rx="4" fill="var(--chart-a)" />}
