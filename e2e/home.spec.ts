@@ -173,8 +173,8 @@ test("Add job: chooser page, short forms in a sheet, clash warning, More details
   await page.getByTestId("newjob-kind-own").click();
   await expect(page).toHaveURL(/\/own\/new$/);
   await expect(page.getByTestId("form-sheet")).toBeVisible();
-  for (const t of ["booking-title", "booking-client", "booking-event-date-0", "booking-event-venue-0"]) await expect(page.getByTestId(t), t).toBeVisible();
-  for (const t of ["booking-category", "booking-status", "booking-notes"]) await expect(page.getByTestId(t), t).toBeHidden();
+  for (const t of ["booking-client", "booking-event-date-0", "booking-event-start-0", "booking-event-venue-0", "booking-package"]) await expect(page.getByTestId(t), t).toBeVisible();
+  for (const t of ["booking-title", "booking-status", "booking-notes"]) await expect(page.getByTestId(t), t).toBeHidden();
   await expect(page.getByTestId("clash-warning")).toHaveCount(0);
   await page.getByTestId("booking-event-date-0").fill(d);
   await expect(page.getByTestId("clash-warning")).toContainText(/already have (a job|\d+ jobs)/);
@@ -183,21 +183,22 @@ test("Add job: chooser page, short forms in a sheet, clash warning, More details
   await expect(page.getByTestId("clash-warning")).toHaveCount(0);
   // save an own job from the short form (warning does not block)
   const title = uid("ShortOwn");
-  await page.getByTestId("booking-title").fill(title);
+  await page.getByTestId("booking-client").fill(title);
+  await page.getByTestId("client-new").click();
   await page.getByTestId("booking-event-date-0").fill(d);
   await page.getByTestId("booking-event-venue-0").fill("Hall Z");
   await page.getByTestId("booking-save").click();
-  await page.waitForURL(/\/bookings\/\d+$/);
-  const bid = Number(page.url().match(/(\d+)$/)![1]);
+  await page.waitForURL(/\/own\/\d+/);
+  const bid = Number(page.url().match(/\/own\/(\d+)/)![1]);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(title);
-  // freelance side: Who, When, Where, How much visible; role, time, paid under More details
+  // freelance side: date, location, who hired me, payment visible; name, role and notes under More details
   await page.goto("/jobs/new?kind=freelance");
   await expect(page).toHaveURL(/\/freelance\/new$/);
   await expect(page.getByTestId("form-sheet")).toBeVisible();
-  for (const t of ["gig-name", "gig-owner", "gig-date", "gig-location", "gig-amount"]) await expect(page.getByTestId(t), t).toBeVisible();
-  for (const t of ["gig-role", "gig-time", "gig-paid"]) await expect(page.getByTestId(t), t).toBeHidden();
+  for (const t of ["gig-owner", "gig-date", "gig-time", "gig-location", "gig-amount"]) await expect(page.getByTestId(t), t).toBeVisible();
+  for (const t of ["gig-name", "gig-role", "gig-notes"]) await expect(page.getByTestId(t), t).toBeHidden();
   await page.getByTestId("gig-more").click();
-  for (const t of ["gig-role", "gig-time", "gig-paid"]) await expect(page.getByTestId(t), t).toBeVisible();
+  for (const t of ["gig-name", "gig-role", "gig-notes"]) await expect(page.getByTestId(t), t).toBeVisible();
   await deleteBooking(page, bid);
   await deleteGig(page, gid);
 });
