@@ -59,7 +59,7 @@ export function toPdfDocument(d: DocumentFull, stageId?: number | null): PdfDocu
     number: d.number,
     status_label: d.status,
     issue_date: d.issueDate,
-    due_date: d.dueDate,
+    due_date: d.shownDue,
     notes: d.notes,
     terms_text: d.termsText,
     client: d.client

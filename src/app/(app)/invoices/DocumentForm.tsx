@@ -1,15 +1,15 @@
 "use client";
-import { useActionState, useMemo, useRef, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { computeTotals, rm, round2, stageAmount } from "@/lib/money";
 import { saveDocumentAction } from "./actions";
-import { depositSchedule, type DepositDefaults } from "@/lib/depositSchedule";
+import { depositSchedule, scheduleDueDate, setTermsDeposit, termsDepositMismatch, type DepositDefaults } from "@/lib/depositSchedule";
 import { QUICK_EXTRA_NAMES } from "@/lib/extras";
 import type { CatalogMap } from "./formData";
 
 type Ev = { k: number; label: string; eventDate: string; startTime: string; endTime: string; venue: string };
 type It = { k: number; description: string; qty: string; rate: string; inclusions: string[]; catalogItemId: number | null; customised: boolean };
-type St = { k: number; id: number | null; label: string; amountType: "percent" | "amount"; amountValue: string; dueDate: string };
+type St = { k: number; id: number | null; label: string; amountType: "percent" | "amount"; amountValue: string; dueDate: string; settled?: boolean };
 
 export type FormInitial = {
   clientId: number | null; categoryId: number | null; bookingId: number | null; issueDate: string; dueDate: string;
@@ -23,6 +23,33 @@ function plusDays(date: string, n: number) {
   if (Number.isNaN(d.getTime())) return "";
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
+}
+
+const shortDate = (d: string) => {
+  const t = new Date(`${d}T00:00:00Z`);
+  return Number.isNaN(t.getTime()) ? "not set" : t.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+};
+
+/** A closed-by-default section with a one-line summary of what is inside. Opens itself when `open` turns on; never closes itself. */
+function Fold({ name, title, summary, open, children, testid }: {
+  name: string; title: string; summary: string; open?: boolean; children: React.ReactNode; testid?: string;
+}) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => { if (open && ref.current) ref.current.open = true; }, [open]);
+  return (
+    <details ref={ref} className="card group" data-fold={name} data-testid={testid ?? `doc-fold-${name}`}>
+      <summary className="cursor-pointer min-h-11 flex items-center justify-between gap-3 list-none [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">
+          <h2 className="font-semibold">{title}</h2>
+          <span className="block text-sm text-muted" data-testid={`doc-fold-${name}-summary`}>{summary}</span>
+        </span>
+        <span className="shrink-0 text-sm text-amber" aria-hidden="true">
+          <span className="group-open:hidden">Show</span><span className="hidden group-open:inline">Hide</span>
+        </span>
+      </summary>
+      <div className="grid gap-3 pt-3">{children}</div>
+    </details>
+  );
 }
 
 const strip = <T extends { k: number }>(o: T): Omit<T, "k"> => {
@@ -50,6 +77,7 @@ export function DocumentForm({
   const [issueDate, setIssueDate] = useState(initial.issueDate);
   const [dueDate, setDueDate] = useState(initial.dueDate);
   const [dueTouched, setDueTouched] = useState(id != null); // existing documents keep their saved due date
+  const [duePicked, setDuePicked] = useState(false); // typed in this form
   const dueOffset = isInvoice ? 14 : 30;
   function changeIssue(v: string) {
     setIssueDate(v);
@@ -58,7 +86,6 @@ export function DocumentForm({
       if (nd) setDueDate(nd);
     }
   }
-  const dueBefore = !!dueDate && !!issueDate && dueDate < issueDate;
   const [events, setEvents] = useState<Ev[]>(() => initial.events.map((e, i) => ({ ...e, k: i })));
   const [items, setItems] = useState<It[]>(() =>
     (initial.items.length ? initial.items : [{ description: "", qty: "1", rate: "", inclusions: [], catalogItemId: null, customised: false }]).map((e, i) => ({ ...e, k: 100 + i })));
@@ -91,6 +118,15 @@ export function DocumentForm({
     [items, discountType, discountValue, taxEnabled, taxRate],
   );
   const stageTotal = round2(shown.reduce((s, st) => s + stageAmount(totals.total, { amount_type: st.amountType, amount_value: st.amountValue }), 0));
+  // With a dated payment schedule the document's due date follows the next unpaid stage, unless one is picked by hand.
+  const stageDue = isInvoice ? scheduleDueDate(shown) : null;
+  const shownDue = !duePicked && stageDue && stageDue >= issueDate ? stageDue : dueDate;
+  const dueBefore = !!shownDue && !!issueDate && shownDue < issueDate;
+  const first = shown[0];
+  const depositPct = !first || !(first.label.toLowerCase().includes("deposit")) ? null
+    : first.amountType === "percent" ? Number(first.amountValue)
+      : totals.total > 0 ? round2((Number(first.amountValue) / totals.total) * 100) : null;
+  const termsPct = depositPct ? termsDepositMismatch(terms, depositPct) : null;
   const stageDiff = round2(stageTotal - totals.total);
   const stagesMismatch = shown.length > 0 && Math.abs(stageDiff) > 0.01;
 
@@ -133,12 +169,21 @@ export function DocumentForm({
   }
 
   const payload = JSON.stringify({
-    clientId, categoryId, bookingId, issueDate, dueDate,
+    clientId, categoryId, bookingId, issueDate, dueDate: shownDue,
     events: events.filter((e) => e.eventDate || e.label || e.venue).map(strip),
     items: items.filter((i) => i.description.trim() || i.rate).map(strip),
     discountType, discountValue, taxEnabled, taxRate, notes, termsText: terms,
     stages: isInvoice ? shown.map(strip) : [],
   });
+
+  // A save error opens the folded section it is about.
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const msg = state?.error ?? "";
+    const name = /^event|date/i.test(msg) ? "dates" : /discount|tax/i.test(msg) ? "discount" : /stage/i.test(msg) ? "schedule" : /notes|terms/i.test(msg) ? "notes" : "";
+    const el = name ? formRef.current?.querySelector<HTMLDetailsElement>(`details[data-fold=${name}]`) : null;
+    if (el) el.open = true;
+  }, [state]);
 
   const chips = categoryId ? catalogs[categoryId]?.chips ?? [] : [];
   const groups: [string, string][] = [["package", "Packages"], ["unit", "Services"], ["addon", "Add-ons"]];
@@ -146,16 +191,13 @@ export function DocumentForm({
   const sectionTitle = "font-semibold";
 
   return (
-    <form action={formAction} className="grid gap-4" data-testid="doc-form">
+    <form ref={formRef} action={formAction} className="grid gap-4" data-testid="doc-form"
+      // the browser can't point at a field inside a closed section, so open it first
+      onInvalidCapture={(e) => { for (let d = (e.target as HTMLElement).closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true; }}>
       <input type="hidden" name="payload" value={payload} />
       {state?.error && <p role="alert" data-testid="doc-error" className="card text-bad text-sm">{state.error}</p>}
 
-      <section className="card grid gap-4 md:grid-cols-2">
-        <h2 className={`${sectionTitle} md:col-span-2`}>{isInvoice ? "Invoice" : "Quote"} details</h2>
-        <div>
-          <label className="label">Number</label>
-          <div className="min-h-11 flex items-center text-sm" data-testid="doc-number">{number ?? `Assigned on first save (${isInvoice ? "INV" : "QUO"}-0000)`}</div>
-        </div>
+      <section className="card grid gap-2">
         <div>
           <label htmlFor="doc-client" className="label">Client</label>
           <select id="doc-client" data-testid="doc-client" className="select" value={clientId ?? ""} onChange={(e) => setClientId(e.target.value ? Number(e.target.value) : null)}>
@@ -176,72 +218,12 @@ export function DocumentForm({
             </p>
           )}
         </div>
-        <div className="md:col-span-2">
-          <label htmlFor="doc-category" className="label">Category</label>
-          <select id="doc-category" data-testid="doc-category" className="select" value={categoryId ?? ""} onChange={(e) => pickCategory(e.target.value)}>
-            <option value="">No category</option>
-            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </div>
-        {(bookings.length > 0 || bookingId) && (
-          <div className="md:col-span-2">
-            <label htmlFor="doc-booking" className="label">Booking (optional)</label>
-            <select id="doc-booking" data-testid="doc-booking" className="select" value={bookingId ?? ""} onChange={(e) => setBookingId(e.target.value ? Number(e.target.value) : null)}>
-              <option value="">No booking</option>
-              {bookings.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
-            </select>
-          </div>
-        )}
-        <div>
-          <label htmlFor="doc-issue-date" className="label">Issue date</label>
-          <input id="doc-issue-date" data-testid="doc-issue-date" type="date" className="input" value={issueDate} onChange={(e) => changeIssue(e.target.value)} required />
-        </div>
-        <div>
-          <label htmlFor="doc-due-date" className="label">{isInvoice ? "Due date" : "Valid until"}</label>
-          <input id="doc-due-date" data-testid="doc-due-date" type="date" className="input" value={dueDate} onChange={(e) => { setDueTouched(true); setDueDate(e.target.value); }} aria-invalid={dueBefore || undefined} />
-          {dueBefore && <p role="alert" data-testid="doc-due-hint" className="text-bad text-sm mt-1">Due date is before the issue date.</p>}
-        </div>
-      </section>
-
-      <section className="card grid gap-3">
-        <h2 className={sectionTitle}>Dates &amp; venues</h2>
-        {events.length === 0 && <p className="text-sm text-muted">No event dates yet. Add one for each shoot day.</p>}
-        {events.map((e, n) => (
-          <div key={e.k} className="grid gap-3 border border-line rounded-lg p-3 md:grid-cols-2" data-testid={`doc-event-${n}`}>
-            <div>
-              <label htmlFor={`ev-label-${n}`} className="label">Label</label>
-              <input id={`ev-label-${n}`} data-testid={`doc-event-label-${n}`} className="input" placeholder="e.g. Wedding day" value={e.label} onChange={(x) => upEv(e.k, { label: x.target.value })} />
-            </div>
-            <div>
-              <label htmlFor={`ev-date-${n}`} className="label">Date</label>
-              <input id={`ev-date-${n}`} data-testid={`doc-event-date-${n}`} type="date" className="input" value={e.eventDate} onChange={(x) => upEv(e.k, { eventDate: x.target.value })} />
-            </div>
-            <div>
-              <label htmlFor={`ev-start-${n}`} className="label">Start time</label>
-              <input id={`ev-start-${n}`} data-testid={`doc-event-start-${n}`} type="time" className="input" value={e.startTime} onChange={(x) => upEv(e.k, { startTime: x.target.value })} />
-            </div>
-            <div>
-              <label htmlFor={`ev-end-${n}`} className="label">End time</label>
-              <input id={`ev-end-${n}`} data-testid={`doc-event-end-${n}`} type="time" className="input" value={e.endTime} onChange={(x) => upEv(e.k, { endTime: x.target.value })} aria-invalid={e.startTime && e.endTime && e.endTime <= e.startTime ? true : undefined} />
-              {e.startTime && e.endTime && e.endTime <= e.startTime && <p role="alert" data-testid={`doc-event-time-hint-${n}`} className="text-bad text-sm mt-1">End time must be after the start time.</p>}
-            </div>
-            <div className="md:col-span-2">
-              <label htmlFor={`ev-venue-${n}`} className="label">Venue</label>
-              <input id={`ev-venue-${n}`} data-testid={`doc-event-venue-${n}`} className="input" value={e.venue} onChange={(x) => upEv(e.k, { venue: x.target.value })} />
-            </div>
-            <div className="md:col-span-2">
-              <button type="button" className="btn btn-ghost btn-danger" data-testid={`doc-event-remove-${n}`} onClick={() => setEvents((c) => c.filter((i) => i.k !== e.k))}>Remove date</button>
-            </div>
-          </div>
-        ))}
-        <div>
-          <button type="button" className="btn btn-ghost" data-testid="doc-add-event"
-            onClick={() => setEvents((c) => [...c, { k: nk(), label: "", eventDate: "", startTime: "", endTime: "", venue: "" }])}>+ Add date</button>
-        </div>
+        <p className="text-sm text-muted">Number: <span data-testid="doc-number">{number ?? `Assigned on first save (${isInvoice ? "INV" : "QUO"}-0000)`}</span></p>
       </section>
 
       <section className="card grid gap-3">
         <h2 className={sectionTitle}>Line items</h2>
+        {!categoryId && categories.length > 0 && <p className="text-sm text-muted">Pick a category under Dates and links to add from your catalogue.</p>}
         {categoryId && chips.length > 0 && (
           <div className="grid gap-2" data-testid="doc-chips">
             <p className="text-xs text-muted">Tap to add from the catalog</p>
@@ -317,10 +299,89 @@ export function DocumentForm({
           <button type="button" className="btn btn-ghost" data-testid="doc-add-item"
             onClick={() => setItems((c) => [...c, { k: nk(), description: "", qty: "1", rate: "", inclusions: [], catalogItemId: null, customised: false }])}>+ Add line</button>
         </div>
+        <dl className="border-t border-line pt-3 grid gap-1 text-sm" data-testid="doc-totals">
+          <div className="flex justify-between"><dt className="text-muted">Subtotal</dt><dd data-testid="doc-subtotal">{rm(totals.subtotal)}</dd></div>
+          {totals.discount > 0 && <div className="flex justify-between"><dt className="text-muted">Discount</dt><dd>− {rm(totals.discount)}</dd></div>}
+          {taxEnabled && <div className="flex justify-between"><dt className="text-muted">Tax</dt><dd data-testid="doc-tax-amount">{rm(totals.tax)}</dd></div>}
+          <div className="flex justify-between font-bold text-lg"><dt>Total</dt><dd data-testid="doc-total">{rm(totals.total)}</dd></div>
+        </dl>
       </section>
 
-      <section className="card grid gap-4 md:grid-cols-2">
-        <h2 className={`${sectionTitle} md:col-span-2`}>Discount &amp; tax</h2>
+      <Fold name="dates" title="Dates and links" open={dueBefore || events.some((e) => !!e.startTime && !!e.endTime && e.endTime <= e.startTime)}
+        summary={[
+          categories.find((c) => c.id === categoryId)?.name ?? "No category",
+          `issued ${shortDate(issueDate)}`,
+          `${isInvoice ? "due" : "valid until"} ${shortDate(shownDue)}`,
+          events.length ? `${events.length} event date${events.length === 1 ? "" : "s"}` : "no event dates",
+          ...(bookingId ? ["linked to a job"] : []),
+        ].join(" · ")}>
+        <div className="grid gap-4 md:grid-cols-2">
+        <div className="md:col-span-2">
+          <label htmlFor="doc-category" className="label">Category</label>
+          <select id="doc-category" data-testid="doc-category" className="select" value={categoryId ?? ""} onChange={(e) => pickCategory(e.target.value)}>
+            <option value="">No category</option>
+            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>
+        {(bookings.length > 0 || bookingId) && (
+          <div className="md:col-span-2">
+            <label htmlFor="doc-booking" className="label">Booking (optional)</label>
+            <select id="doc-booking" data-testid="doc-booking" className="select" value={bookingId ?? ""} onChange={(e) => setBookingId(e.target.value ? Number(e.target.value) : null)}>
+              <option value="">No booking</option>
+              {bookings.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+            </select>
+          </div>
+        )}
+        <div>
+          <label htmlFor="doc-issue-date" className="label">Issue date</label>
+          <input id="doc-issue-date" data-testid="doc-issue-date" type="date" className="input" value={issueDate} onChange={(e) => changeIssue(e.target.value)} required />
+        </div>
+        <div>
+          <label htmlFor="doc-due-date" className="label">{isInvoice ? "Due date" : "Valid until"}</label>
+          <input id="doc-due-date" data-testid="doc-due-date" type="date" className="input" value={shownDue} onChange={(e) => { setDueTouched(true); setDuePicked(true); setDueDate(e.target.value); }} aria-invalid={dueBefore || undefined} />
+          {stageDue && shownDue !== stageDue && <p className="text-sm text-muted mt-1">The invoice shows {shortDate(stageDue)}, from the payment schedule.</p>}
+          {dueBefore && <p role="alert" data-testid="doc-due-hint" className="text-bad text-sm mt-1">Due date is before the issue date.</p>}
+        </div>
+        </div>
+        <h3 className="font-semibold">Dates &amp; venues</h3>
+        {events.length === 0 && <p className="text-sm text-muted">No event dates yet. Add one for each shoot day.</p>}
+        {events.map((e, n) => (
+          <div key={e.k} className="grid gap-3 border border-line rounded-lg p-3 md:grid-cols-2" data-testid={`doc-event-${n}`}>
+            <div>
+              <label htmlFor={`ev-label-${n}`} className="label">Label</label>
+              <input id={`ev-label-${n}`} data-testid={`doc-event-label-${n}`} className="input" placeholder="e.g. Wedding day" value={e.label} onChange={(x) => upEv(e.k, { label: x.target.value })} />
+            </div>
+            <div>
+              <label htmlFor={`ev-date-${n}`} className="label">Date</label>
+              <input id={`ev-date-${n}`} data-testid={`doc-event-date-${n}`} type="date" className="input" value={e.eventDate} onChange={(x) => upEv(e.k, { eventDate: x.target.value })} />
+            </div>
+            <div>
+              <label htmlFor={`ev-start-${n}`} className="label">Start time</label>
+              <input id={`ev-start-${n}`} data-testid={`doc-event-start-${n}`} type="time" className="input" value={e.startTime} onChange={(x) => upEv(e.k, { startTime: x.target.value })} />
+            </div>
+            <div>
+              <label htmlFor={`ev-end-${n}`} className="label">End time</label>
+              <input id={`ev-end-${n}`} data-testid={`doc-event-end-${n}`} type="time" className="input" value={e.endTime} onChange={(x) => upEv(e.k, { endTime: x.target.value })} aria-invalid={e.startTime && e.endTime && e.endTime <= e.startTime ? true : undefined} />
+              {e.startTime && e.endTime && e.endTime <= e.startTime && <p role="alert" data-testid={`doc-event-time-hint-${n}`} className="text-bad text-sm mt-1">End time must be after the start time.</p>}
+            </div>
+            <div className="md:col-span-2">
+              <label htmlFor={`ev-venue-${n}`} className="label">Venue</label>
+              <input id={`ev-venue-${n}`} data-testid={`doc-event-venue-${n}`} className="input" value={e.venue} onChange={(x) => upEv(e.k, { venue: x.target.value })} />
+            </div>
+            <div className="md:col-span-2">
+              <button type="button" className="btn btn-ghost btn-danger" data-testid={`doc-event-remove-${n}`} onClick={() => setEvents((c) => c.filter((i) => i.k !== e.k))}>Remove date</button>
+            </div>
+          </div>
+        ))}
+        <div>
+          <button type="button" className="btn btn-ghost" data-testid="doc-add-event"
+            onClick={() => setEvents((c) => [...c, { k: nk(), label: "", eventDate: "", startTime: "", endTime: "", venue: "" }])}>+ Add date</button>
+        </div>
+      </Fold>
+
+      <Fold name="discount" title="Discount and tax"
+        summary={`${Number(discountValue) > 0 ? `Discount ${discountType === "percent" ? `${discountValue}%` : rm(Number(discountValue))}` : "No discount"} · ${taxEnabled ? `tax ${taxRate}%` : "no tax"}`}>
+        <div className="grid gap-4 md:grid-cols-2">
         <div>
           <label htmlFor="doc-discount-value" className="label">Discount</label>
           <div className="flex gap-2">
@@ -342,18 +403,13 @@ export function DocumentForm({
             </>
           )}
         </div>
-        <dl className="md:col-span-2 border-t border-line pt-3 grid gap-1 text-sm" data-testid="doc-totals">
-          <div className="flex justify-between"><dt className="text-muted">Subtotal</dt><dd data-testid="doc-subtotal">{rm(totals.subtotal)}</dd></div>
-          {totals.discount > 0 && <div className="flex justify-between"><dt className="text-muted">Discount</dt><dd>− {rm(totals.discount)}</dd></div>}
-          {taxEnabled && <div className="flex justify-between"><dt className="text-muted">Tax</dt><dd data-testid="doc-tax-amount">{rm(totals.tax)}</dd></div>}
-          <div className="flex justify-between font-bold text-lg"><dt>Total</dt><dd data-testid="doc-total">{rm(totals.total)}</dd></div>
-        </dl>
-      </section>
+        </div>
+      </Fold>
 
       {isInvoice && (
-        <section className="card grid gap-3" data-testid="doc-stages">
+        <Fold name="schedule" testid="doc-stages" title="Payment schedule" open={stagesMismatch}
+          summary={shown.length ? shown.map((s) => `${s.label || "Stage"} ${s.amountType === "percent" ? `${s.amountValue || 0}%` : rm(Number(s.amountValue) || 0)}`).join(" + ") : "No stages: full amount by the due date"}>
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <h2 className={sectionTitle}>Payment schedule</h2>
             <button type="button" className="btn btn-ghost" data-testid="stage-preset" onClick={preset}>Deposit 30% / 2nd 40% / Balance 30%</button>
           </div>
           {canAskDeposit && (
@@ -401,10 +457,11 @@ export function DocumentForm({
               {stagesMismatch && ` Off by ${rm(Math.abs(stageDiff))}: stages must add up to the total before you can mark the invoice as sent.`}
             </p>
           )}
-        </section>
+        </Fold>
       )}
 
-      <section className="card grid gap-4">
+      <Fold name="notes" title="Notes and terms" open={termsPct !== null}
+        summary={`${notes.trim() ? "Notes added" : "No notes"} · ${terms.trim() ? "terms included" : "no terms"}`}>
         <div>
           <label htmlFor="doc-notes" className="label">Notes</label>
           <textarea id="doc-notes" data-testid="doc-notes" rows={3} className="textarea" value={notes} onChange={(e) => setNotes(e.target.value)} />
@@ -412,8 +469,14 @@ export function DocumentForm({
         <div>
           <label htmlFor="doc-terms" className="label">Terms &amp; conditions (editable for this document)</label>
           <textarea id="doc-terms" data-testid="doc-terms" rows={6} className="textarea" value={terms} onChange={(e) => setTerms(e.target.value)} />
+          {termsPct !== null && (
+            <div className="mt-2 grid gap-2 justify-items-start">
+              <p role="status" className="text-sm text-amber" data-testid="terms-deposit-warning">These terms say a {termsPct}% deposit, but the payment schedule asks for {depositPct}%.</p>
+              <button type="button" className="btn btn-ghost" data-testid="terms-deposit-fix" onClick={() => setTerms(setTermsDeposit(terms, depositPct!))}>Change terms to {depositPct}%</button>
+            </div>
+          )}
         </div>
-      </section>
+      </Fold>
 
       <div className="action-bar flex flex-row gap-2 sm:justify-end">
         <span className="sm:hidden self-center text-sm font-bold order-first pr-1" aria-hidden="true">{rm(totals.total)}</span>

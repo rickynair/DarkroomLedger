@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { uid } from "./helpers";
-import { createClient, fmt, kl, quickInvoice, recordPay } from "./docs";
+import { hydrated, createClient, fmt, kl, quickInvoice, recordPay } from "./docs";
 
 test.describe.configure({ mode: "serial" });
 
@@ -113,6 +113,7 @@ test("due-date boundary uses Malaysia time (due yesterday in KL is Overdue)", as
   const client = await createClient(page, { name: uid("TZ"), name2: "" });
   await quickInvoice(page, { client: client.label, rate: 100, send: true });
   await page.getByTestId("doc-edit").click();
+  await hydrated(page);
   await page.getByTestId("doc-issue-date").fill(kl(-10));
   await page.getByTestId("doc-due-date").fill(kl(-1));
   await page.getByTestId("doc-save").click();
@@ -123,6 +124,7 @@ test("sent invoice due 3 days ago (issued 10 days ago) is Overdue regardless of 
   const client = await createClient(page, { name: uid("Overdue3"), name2: "" });
   await quickInvoice(page, { client: client.label, rate: 100, send: true });
   await page.getByTestId("doc-edit").click();
+  await hydrated(page);
   await page.getByTestId("doc-issue-date").fill(kl(-10));
   await page.getByTestId("doc-due-date").fill(kl(-3));
   await page.getByTestId("doc-save").click();

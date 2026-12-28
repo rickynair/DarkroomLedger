@@ -49,6 +49,6 @@ export function docToInitial(d: DocumentFull): FormInitial {
     items: d.items.map((i) => ({ description: i.description, qty: String(i.qty), rate: String(i.rate), inclusions: i.inclusions, catalogItemId: i.catalogItemId, customised: i.customised })),
     discountType: d.discountType, discountValue: String(d.discountValue), taxEnabled: d.taxEnabled, taxRate: String(d.taxRate),
     notes: d.notes, termsText: d.termsText,
-    stages: d.stages.map((s) => ({ id: s.id, label: s.label, amountType: s.amountType, amountValue: String(s.amountValue), dueDate: s.dueDate ?? "" })),
+    stages: d.stages.map((s) => ({ id: s.id, label: s.label, amountType: s.amountType, amountValue: String(s.amountValue), dueDate: s.dueDate ?? "", settled: s.outstanding <= 0 && d.storedStatus !== "draft" })),
   };
 }

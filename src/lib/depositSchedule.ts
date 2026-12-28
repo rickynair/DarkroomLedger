@@ -22,3 +22,32 @@ export function depositSchedule(opts: { percent: number; termsDays: number; issu
   const first = opts.eventDates.filter(Boolean).sort()[0];
   return [deposit, { label: "Balance", amountType: "percent", amountValue: String(100 - pct), dueDate: first || plusDays(opts.issueDate, opts.termsDays) }];
 }
+
+/** Next unpaid stage's date (the earliest one); the last stage's date once all are paid; null when nothing is dated. */
+export function scheduleDueDate(stages: { dueDate: string | null; settled?: boolean }[]): string | null {
+  const open = stages.filter((s) => !s.settled);
+  if (open.length) return open.map((s) => s.dueDate).filter(Boolean).sort()[0] ?? null;
+  return stages.map((s) => s.dueDate).filter(Boolean).pop() ?? null;
+}
+
+const DEPOSIT_PCT = [
+  /(\d{1,3}(?:\.\d+)?)(\s*%\s*(?:(?:non-?refundable|booking|upfront|advance)\s+){0,2}(?:deposit|booking fee))/gi,
+  /()((?:deposit|booking fee)(?:\s+(?:of|is)|\s*[:=])?\s*)(\d{1,3}(?:\.\d+)?)(?=\s*%)/gi,
+];
+
+/** The first deposit percentage written in the terms that differs from `percent`, or null. */
+export function termsDepositMismatch(terms: string, percent: number): number | null {
+  for (const [i, re] of DEPOSIT_PCT.entries())
+    for (const m of terms.matchAll(re)) {
+      const n = Number(i === 0 ? m[1] : m[3]);
+      if (n !== percent) return n;
+    }
+  return null;
+}
+
+/** Changes only the deposit percentage numbers in the terms. */
+export function setTermsDeposit(terms: string, percent: number): string {
+  return terms
+    .replace(DEPOSIT_PCT[0], (_m, _n, rest) => `${percent}${rest}`)
+    .replace(DEPOSIT_PCT[1], (_m, _e, lead) => `${lead}${percent}`);
+}

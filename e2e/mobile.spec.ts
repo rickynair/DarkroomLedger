@@ -216,6 +216,7 @@ test.describe("mobile home", () => {
     const c = await createClient(page, { name: "Muhammad Aiman bin Abdullah " + Date.now(), name2: "Nur Aisyah binti Rahman" });
     const inv = await quickInvoice(page, { client: c.label, rate: 987654.32 });
     await page.getByTestId("doc-edit").click();
+    await hydrated(page);
     await page.getByTestId("doc-issue-date").fill("2000-01-01");
     await page.getByTestId("doc-due-date").fill("2000-01-02");
     await page.getByTestId("doc-save").click();

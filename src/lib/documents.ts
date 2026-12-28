@@ -5,7 +5,7 @@ import { computeTotals, rm, round2, stageAmount } from "./money";
 import { invoiceStatus } from "./status";
 import { todayKL } from "./dates";
 import { clientDisplayName, type Client } from "./clients";
-import { depositSchedule } from "./depositSchedule";
+import { depositSchedule, scheduleDueDate } from "./depositSchedule";
 import { logAudit } from "./audit";
 
 export type DocType = "invoice" | "quote";
@@ -326,7 +326,9 @@ function summarize(d: DocRow, itemRows: ItemRow[], stageRows: StageRowDb[], payR
         : credited > 0 && balance <= 0 && d.status !== "draft" ? "Paid"
         : invoiceStatus({ stored: d.status, total: totals.total, paid: paid + credited, nextDue })
       : cap(d.status);
-  return { items, totals, payments, adjustments, paid, credited, balance, stages, nextDue, status };
+  // The one due date to show for the whole document: it follows the payment schedule when there is one.
+  const shownDue = (d.doc_type === "invoice" ? scheduleDueDate(stages.map((s) => ({ dueDate: s.dueDate, settled: s.outstanding <= 0 }))) : null) ?? d.due_date;
+  return { items, totals, payments, adjustments, paid, credited, balance, stages, nextDue, shownDue, status };
 }
 
 export type DocumentFull = ReturnType<typeof summarize> & {
@@ -1039,8 +1041,19 @@ export async function convertQuoteToInvoice(quoteId: number): Promise<number> {
     // Deposit-first: pre-fill the payment schedule (editable on the draft, like any manual stages).
     const dd = (await c.query<{ p: number; t: number }>("select default_deposit_percent p, default_payment_terms_days t from business_profile where id = 1")).rows[0];
     const evDates = (await c.query<{ d: string }>("select event_date d from document_events where document_id = $1", [newId])).rows.map((r) => r.d);
+    // The job's own payment plan wins over the default deposit.
+    const plan = bookingId == null ? undefined : (await c.query<{ p: string | null; dep: string | null; bal: string | null }>(
+      "select deposit_percent p, deposit_due dep, balance_due bal from bookings where id = $1", [bookingId])).rows[0];
+    const stageRows = plan?.p
+      ? depositSchedule({ percent: num(plan.p), termsDays: dd?.t ?? 7, issueDate: today, eventDates: evDates }).map((st, i, all) => {
+          // keep the plan's exact percentage (depositSchedule rounds to whole numbers)
+          const pct = i === 0 ? num(plan.p) : round2(100 - num(plan.p));
+          const lastShoot = [...evDates].sort().pop();
+          return { ...st, amountValue: String(all.length > 1 ? pct : 100), dueDate: i === 0 ? plan.dep ?? today : plan.bal ?? lastShoot ?? st.dueDate };
+        })
+      : depositSchedule({ percent: dd?.p ?? 30, termsDays: dd?.t ?? 7, issueDate: today, eventDates: evDates });
     let pos = 0;
-    for (const st of depositSchedule({ percent: dd?.p ?? 30, termsDays: dd?.t ?? 7, issueDate: today, eventDates: evDates }))
+    for (const st of stageRows)
       await c.query(
         "insert into payment_stages (document_id, position, label, amount_type, amount_value, due_date) values ($1,$2,$3,$4,$5,$6)",
         [newId, pos++, st.label, st.amountType, st.amountValue, st.dueDate],
@@ -1057,6 +1070,14 @@ export async function convertQuoteToInvoice(quoteId: number): Promise<number> {
 /* ------------------------------------------------------------------ */
 /* Bookings link                                                       */
 /* ------------------------------------------------------------------ */
+
+/** Will "Create invoice" from this quote start with a deposit stage? The job's plan, else the default deposit. */
+export async function quoteHasDeposit(bookingId: number | null): Promise<boolean> {
+  const r = await queryOne<{ p: number }>(
+    `select coalesce((select deposit_percent from bookings where id = $1),
+       (select default_deposit_percent from business_profile where id = 1), 30)::float p`, [bookingId]);
+  return (r?.p ?? 0) > 0;
+}
 
 /** Creates a booking from a document row (client, category, events) and links the document. Runs on the caller's tx. */
 async function createBookingForDocument(c: PoolClient, d: { id: number; client_id: number | null; category_id: number | null }): Promise<number> {

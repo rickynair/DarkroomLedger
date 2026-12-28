@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { uid } from "./helpers";
 import { sql } from "./dbx";
-import { createClient, fillItem, fmt, kl, markSent, openNewDoc, quickInvoice, saveDoc } from "./docs";
+import { hydrated, createClient, fillItem, fmt, kl, markSent, openNewDoc, quickInvoice, saveDoc } from "./docs";
 
 // WhatsApp reminders: Reminders page, invoice/quote buttons, Home nudge card, "Reminded ..." tracking.
 test.describe.configure({ mode: "serial" });
@@ -40,6 +40,7 @@ test("setup: clients, overdue / staged invoices and quotes", async ({ page }) =>
   // 1. plain invoice, overdue 5 days
   R.overdue = await quickInvoice(page, { client: c1.label, rate: 500 });
   await page.getByTestId("doc-edit").click();
+  await hydrated(page);
   await page.getByTestId("doc-issue-date").fill(kl(-20));
   await page.getByTestId("doc-due-date").fill(kl(-5));
   await page.getByTestId("doc-save").click();
@@ -52,6 +53,7 @@ test("setup: clients, overdue / staged invoices and quotes", async ({ page }) =>
   // 3. overdue invoice for a client with no phone
   R.noPhoneInv = await quickInvoice(page, { client: c2.label, rate: 250 });
   await page.getByTestId("doc-edit").click();
+  await hydrated(page);
   await page.getByTestId("doc-issue-date").fill(kl(-30));
   await page.getByTestId("doc-due-date").fill(kl(-9));
   await page.getByTestId("doc-save").click();

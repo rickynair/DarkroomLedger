@@ -33,6 +33,13 @@ export async function hydrated(page: Page, testid = "doc-form") {
     },
     testid,
   );
+  if (testid === "doc-form") await openFolds(page);
+}
+
+/** Open every folded section of the invoice/quote form, as a user would, so its fields can be filled. */
+export async function openFolds(page: Page) {
+  const closed = page.locator("[data-testid=doc-form] details[data-fold]:not([open]) > summary");
+  while (await closed.count()) await closed.first().click();
 }
 
 export async function createClient(page: Page, o: { name?: string; name2?: string; company?: string } = {}) {

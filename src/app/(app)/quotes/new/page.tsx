@@ -20,6 +20,10 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Pro
       initial.termsText = data.catalogs[pre.categoryId].terms;
     }
     initial.events = pre.events;
+    if (pre.package && pre.expectedAmount) initial.items = [{
+      description: pre.package.name, qty: "1", rate: String(pre.expectedAmount),
+      inclusions: pre.package.inclusions, catalogItemId: pre.package.id, customised: false,
+    }];
   }
   return (
     <div className="grid gap-4 max-w-3xl">

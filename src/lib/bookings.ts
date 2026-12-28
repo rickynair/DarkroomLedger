@@ -215,7 +215,14 @@ export async function listBookingOptions(): Promise<{ id: number; label: string 
 export async function getBookingPrefill(bookingId: number) {
   const b = await getBooking(bookingId);
   if (!b) return null;
+  // The job remembers its package as the first notes line; use it only if it is still in the catalogue under that name.
+  const pkgName = /^Package: (.+)/.exec(b.notes)?.[1].trim();
+  const pkg = pkgName && b.categoryId
+    ? await queryOne<{ id: number; name: string; inclusions: unknown }>(
+        "select id, name, inclusions from catalog_items where category_id = $1 and kind = 'package' and active and name = $2 order by sort, id limit 1", [b.categoryId, pkgName])
+    : null;
   return {
+    package: pkg ? { id: pkg.id, name: pkg.name, inclusions: Array.isArray(pkg.inclusions) ? (pkg.inclusions as unknown[]).map(String) : [] } : null,
     bookingId: b.id, clientId: b.clientId, categoryId: b.categoryId,
     expectedAmount: b.expectedAmount, title: b.title,
     schedule: b.depositPercent ? { percent: b.depositPercent, depositDue: b.depositDue, balanceDue: b.balanceDue } : null,

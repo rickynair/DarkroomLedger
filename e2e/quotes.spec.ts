@@ -57,7 +57,8 @@ test("quote: create (QUO-nnnn), send, accept, convert to invoice once, copy matc
   await expect(page.getByTestId("doc-event-venue-0")).toHaveValue("Quote Chapel");
   await expect(page.getByTestId("doc-terms")).toHaveValue(termsText);
   await expect(page.getByTestId("doc-issue-date")).toHaveValue(kl(0));
-  await expect(page.getByTestId("doc-due-date")).toHaveValue(kl(14));
+  // the due date follows the payment schedule: the deposit, due today
+  await expect(page.getByTestId("doc-due-date")).toHaveValue(kl(0));
 
   // invoice detail
   await page.goto(`/invoices/${invId}`);

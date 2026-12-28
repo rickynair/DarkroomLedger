@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { uid } from "./helpers";
-import { createCatalogItem, createClient, deleteCatalogItem, fmt, parseRm, quickInvoice, recordPay } from "./docs";
+import { hydrated, createCatalogItem, createClient, deleteCatalogItem, fmt, parseRm, quickInvoice, recordPay } from "./docs";
 import { sql } from "./dbx";
 
 // Document lifecycle: void, revised invoice, add-on invoice, credit, payment soft-delete and the audit log.
@@ -135,6 +135,7 @@ test("revised invoice: copy, link both ways, original voided on send, payments m
 
   // edit the revision to 1700
   await page.getByTestId("doc-edit").click();
+  await hydrated(page);
   await page.getByTestId("doc-item-rate-0").fill("1700");
   await page.getByTestId("doc-save").click();
   await expect(page).toHaveURL(new RegExp(`/invoices/${revId}$`));
@@ -236,6 +237,7 @@ test("credit / adjustment reduces the balance; editing a sent invoice is logged 
   // edit a sent invoice: warning + audit with totals
   const inv2 = await quickInvoice(page, { client: c.label, rate: 1000, send: true });
   await page.getByTestId("doc-edit").click();
+  await hydrated(page);
   await expect(page.getByTestId("sent-edit-warning")).toContainText("This invoice has been sent");
   await page.getByTestId("doc-item-rate-0").fill("1100");
   await page.getByTestId("doc-save").click();

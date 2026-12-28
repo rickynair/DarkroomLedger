@@ -44,7 +44,7 @@ export async function clientView(id: string, token: string) {
     number: d.number,
     clientName: d.clientName,
     issueDate: d.issueDate,
-    dueDate: next?.dueDate ?? d.dueDate,
+    dueDate: next?.dueDate ?? d.shownDue,
     events: d.events.map((e) => ({ label: e.label, date: e.eventDate, venue: e.venue })),
     items: d.items.map((i) => ({ description: i.description, qty: i.qty, amount: i.qty * i.rate, rate: i.rate, inclusions: i.inclusions })),
     subtotal: d.totals.subtotal,

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { uid } from "./helpers";
-import { createClient, kl, parseRm, quickInvoice, recordPay } from "./docs";
+import { hydrated, createClient, kl, parseRm, quickInvoice, recordPay } from "./docs";
 import { sql } from "./dbx";
 import { createBooking, deleteBooking } from "./bk";
 import { createGig, deleteGig, gigId } from "./gigs-util";
@@ -21,6 +21,7 @@ test("home: received this month follows payments; an overdue invoice needs you u
   const c = await quickInvoice(page, { client: client.label, rate: 500, category: "Product Photography" });
   // make C the oldest overdue invoice so it is always in the short list
   await page.getByTestId("doc-edit").click();
+  await hydrated(page);
   await page.getByTestId("doc-issue-date").fill("2000-12-01");
   await page.getByTestId("doc-due-date").fill("2001-01-01");
   await page.getByTestId("doc-save").click();

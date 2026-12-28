@@ -166,6 +166,15 @@ export function thankYouMessage(a: Base & { amountPaid: number; balance: number 
   );
 }
 
+/** First message when sending a quote. */
+export function sendQuoteMessage(a: Base & { total: number; validUntil: string | null; link?: string | null }): string {
+  return compose(
+    `Hi ${firstName(a.clientName)}, here is quotation ${a.number} for ${rm(a.total)}${a.validUntil ? `, valid until ${msgDate(a.validUntil)}` : ""}.`,
+    a.link ? `You can view it here: ${a.link}` : "",
+    signOff(a.biz),
+  );
+}
+
 /** Nudge on a quote that has had no reply. */
 export function quoteFollowUpMessage(a: Base & { total: number; sentDate: string | null }): string {
   return compose(

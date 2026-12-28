@@ -2,10 +2,13 @@ import { PdfSaveButton } from "@/components/PdfSaveButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth";
-import { getDocument, getRelatedInvoices, listAddOnChips, todayStr } from "@/lib/documents";
+import { getDocument, getRelatedInvoices, listAddOnChips, stageSumProblem, todayStr } from "@/lib/documents";
+import { appOrigin } from "@/lib/google/config";
+import { sharePath } from "@/lib/share";
+import { SendDraft } from "../SendDraft";
 import { rm } from "@/lib/money";
 import { getMsgBiz, invoiceNudge, stageNudgeText } from "@/lib/reminders";
-import { firstName, remindedAgo, thankYouMessage, waLink } from "@/lib/whatsapp";
+import { firstName, remindedAgo, sendInvoiceMessage, thankYouMessage, waLink } from "@/lib/whatsapp";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { BusinessHeader } from "../BusinessHeader";
 import { createBookingFromDocumentAction } from "../../bookings/actions";
@@ -41,6 +44,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const canRemind = !draft && doc.storedStatus !== "void" && doc.balance > 0;
   const nudge = canRemind ? invoiceNudge(doc, biz) : null;
   const nudgeHref = nudge ? waLink(phone, nudge.text) : null;
+  // A draft that would be refused when marked sent keeps the plain button, which says why. Revisions have their own send step.
+  const send = draft && !doc.revisesId && doc.clientId && doc.items.length
+    && !stageSumProblem(doc.totals.total, doc.stages.map((s) => ({ amount_type: s.amountType, amount_value: s.amountValue })))
+    ? sendInvoiceMessage({ clientName: doc.clientName, number: doc.number, biz, total: doc.totals.total, dueDate: doc.shownDue, link: `${await appOrigin()}${sharePath(doc.id)}` })
+    : null;
   const lastPayment = doc.payments[doc.payments.length - 1];
   const thanksHref = lastPayment
     ? waLink(phone, thankYouMessage({ clientName: doc.clientName, number: doc.number, biz, amountPaid: lastPayment.amount, balance: doc.balance }))
@@ -72,16 +80,18 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
 
       <section className="card grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
         <Stat k="Issued" v={fmtDate(doc.issueDate)} />
-        <Stat k="Due" v={fmtDate(doc.dueDate)} />
+        <Stat k="Due" v={fmtDate(doc.shownDue)} testid="doc-due" />
         <Stat k="Paid" v={rm(doc.paid)} testid="doc-paid" />
         <Stat k="Balance" v={isVoid ? rm(0) : rm(doc.balance)} testid="doc-balance" />
         {doc.credited > 0 && <Stat k="Credited" v={rm(doc.credited)} testid="doc-credited" />}
       </section>
 
+      {send && <SendDraft docId={doc.id} phone={phone} text={send} clientId={doc.clientId!} clientName={doc.clientName} />}
+
       <div className="flex flex-wrap gap-2 items-start">
         {showDeposit && <DepositReceived docId={doc.id} stageId={first.id} label={first.label} amount={first.outstanding} today={todayStr()} lastMethod={lastMethod} />}
         {!isVoid && <Link href={`/invoices/${doc.id}/edit`} data-testid="doc-edit" className="btn btn-ghost">Edit</Link>}
-        {draft && !doc.revisesId && <ActionButton action={markSentAction.bind(null, doc.id)} label="Mark as sent" testid="doc-mark-sent" />}
+        {draft && !doc.revisesId && <ActionButton action={markSentAction.bind(null, doc.id)} label="Mark as sent" testid="doc-mark-sent" className={send ? "btn btn-ghost" : "btn"} />}
         {live && <ActionButton action={createRevisionAction.bind(null, doc.id)} label="Create revised invoice" testid="doc-revise" className="btn btn-ghost" />}
         {doc.bookingId ? (
           <Link href={`/bookings/${doc.bookingId}`} data-testid="doc-booking-link" className="btn btn-ghost">Booking: {doc.bookingTitle}</Link>

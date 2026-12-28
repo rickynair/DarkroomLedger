@@ -31,7 +31,7 @@ export function jobNextStep(
   }
   const who = { docId: inv.id, number: inv.number, clientId: inv.clientId, clientName: inv.clientName };
   if (inv.storedStatus === "draft") {
-    const text = sendInvoiceMessage({ clientName: inv.clientName, number: inv.number, biz: ctx.biz, total: inv.total, dueDate: inv.dueDate, link: ctx.link(inv.id) });
+    const text = sendInvoiceMessage({ clientName: inv.clientName, number: inv.number, biz: ctx.biz, total: inv.total, dueDate: inv.nextDue ?? inv.dueDate, link: ctx.link(inv.id) });
     return { kind: "send", label: "Send invoice", ...who, waHref: waLink(inv.clientPhone, text) };
   }
   if (inv.balance <= 0) return null;

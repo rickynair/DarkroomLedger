@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { uid } from "./helpers";
-import {
+import { hydrated,
   addEvent, chip, createCatalogItem, createClient, deleteCatalogItem, deleteDoc, fillItem, fmt, kl,
   openNewDoc, quickInvoice, saveDoc, totals,
 } from "./docs";
@@ -88,6 +88,7 @@ test("create invoice: catalog chips, free-form line, events, discount, tax, live
 
   // edit page round-trips values
   await page.getByTestId("doc-edit").click();
+  await hydrated(page);
   await hydratedEdit(page);
   await expect(page.getByTestId("doc-total")).toHaveText(fmt(t3.total));
   await expect(page.getByTestId("doc-event-label-1")).toHaveValue("Wedding day");
