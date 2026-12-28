@@ -56,12 +56,24 @@ export async function createGig(page: Page, g: G) {
   await openNewGig(page);
   await fillGig(page, g);
   await saveGigForm(page);
-  await expect(page).toHaveURL(/\/freelance\?saved=1/);
-  await expect(page.getByTestId("gigs-saved")).toBeVisible();
+  await expectSaved(page);
 }
 
+/** After a save: back on the list, the toast says so, and ?saved=1 is dropped from the address. */
+export async function expectSaved(page: Page) {
+  await expect(page.getByTestId("toast")).toContainText(/^Saved( and added to your calendar)?$/);
+  await expect(page).toHaveURL(/\/freelance(\?(?!.*saved=).*)?$/);
+}
+
+/** The list's address searching for one job: a search spans every stage (the default tab is Upcoming only). */
+export const findUrl = (name: string, qs = "") => {
+  const p = new URLSearchParams(qs);
+  p.set("q", name);
+  return `${FREELANCE}?${p}`;
+};
+
 export async function gigId(page: Page, name: string, qs = "") {
-  await page.goto(`${FREELANCE}${qs}`);
+  await page.goto(findUrl(name, qs));
   const card = page.locator('[data-testid^="gig-card-"]').filter({ hasText: name });
   await expect(card).toHaveCount(1);
   return Number((await card.getAttribute("data-testid"))!.replace("gig-card-", ""));

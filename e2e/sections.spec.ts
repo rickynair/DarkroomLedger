@@ -83,14 +83,14 @@ test.describe("old URLs", () => {
 
   test("new and detail URLs under /freelance and /own redirect with params, in one hop", async ({ page }) => {
     const r = page.request;
-    await expectRedirect(r, `/freelance/${gig}`, `/gigs/${gig}/edit`);
-    await expectRedirect(r, `/freelance/${gig}?cal=updated`, `/gigs/${gig}/edit?cal=updated`);
+    // the freelance job page and new form are real pages now
+    for (const path of [`/freelance/${gig}`, `/freelance/${gig}?cal=updated`, "/freelance/new"]) expect.soft(await hop(r, path), path).toEqual({ status: 200, to: null });
+    await expectRedirect(r, "/jobs/new?kind=freelance&cal=c&ev=e", "/freelance/new?cal=c&ev=e");
     await expectRedirect(r, `/own/${booking}`, `/bookings/${booking}`);
     await expectRedirect(r, `/own/${booking}?cal=linked`, `/bookings/${booking}?cal=linked`);
     await expectRedirect(r, "/jobs/new?kind=freelance", "/freelance/new");
     await expectRedirect(r, "/jobs/new?kind=own", "/own/new");
     await expectRedirect(r, "/jobs/new?kind=own&client=5", "/own/new?client=5");
-    await expectRedirect(r, "/jobs/new?kind=freelance&cal=c&ev=e", "/freelance/new?cal=c&ev=e");
   });
 
   test("a non-numeric or unknown id is a 404", async ({ page }) => {
@@ -137,7 +137,7 @@ test("exactly one tab is lit on every route, in both the bottom bar and the side
   test.setTimeout(180_000);
   const routes: [string, string][] = [
     ["/", "Home"], ["/jobs/new", "Home"],
-    ["/freelance", "Freelance"], ["/gigs/new", "Freelance"], [`/gigs/${gig}/edit`, "Freelance"], ["/gigs/fix", "Freelance"], ["/jobs/new?kind=freelance", "Freelance"],
+    ["/freelance", "Freelance"], ["/gigs/new", "Freelance"], [`/gigs/${gig}/edit`, "Freelance"], ["/gigs/fix", "Freelance"], ["/jobs/new?kind=freelance", "Freelance"], ["/freelance/new", "Freelance"], [`/freelance/${gig}`, "Freelance"],
     ["/own", "Own jobs"], ["/bookings/new", "Own jobs"], [`/bookings/${booking}`, "Own jobs"], [`/bookings/${booking}/edit`, "Own jobs"], ["/bookings/board", "Own jobs"], ["/bookings/vendors", "Own jobs"], ["/jobs/new?kind=own", "Own jobs"],
     ["/money", "Money"], ["/money?tab=invoices", "Money"], ["/money?tab=quotes", "Money"], ["/invoices/new", "Money"], ["/quotes/new", "Money"], ["/earnings/expenses", "Money"],
     ["/more", "More"], ["/clients", "More"], ["/clients/new", "More"], ["/catalog", "More"], ["/catalog/terms", "More"], ["/settings", "More"], ["/settings/activity", "More"], ["/tasks", "More"], ["/reminders", "More"], ["/calendar", "More"],
@@ -172,7 +172,7 @@ test("sidebar: Add job follows the section and the business name is shown", asyn
     await expect(page.getByTestId("nav-business")).toHaveText("ImageGNation Test");
     await page.goto("/freelance");
     await page.getByTestId("nav-add-job").click(); // one tap to the form
-    await expect(page.getByTestId("gig-name")).toBeVisible();
+    await expect(page.getByTestId("gig-owner")).toBeVisible();
   } finally {
     await sql("update business_profile set name = $1 where id = 1", [before?.name ?? ""]);
   }
@@ -186,7 +186,7 @@ test("each section lists only its own kind; New job opens that section's form", 
   await expect(page.getByTestId("job-list").locator(":scope > li")).toHaveCount(1);
   await page.getByTestId("job-new").click();
   await expect(page).toHaveURL(/\/freelance\/new$/);
-  await expect(page.getByTestId("gig-name")).toBeVisible();
+  await expect(page.getByTestId("gig-owner")).toBeVisible();
 
   await page.goto(`/own?q=${encodeURIComponent(TAG)}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Own jobs");
@@ -233,7 +233,7 @@ test.describe("N opens New job", () => {
   });
 
   test("not on forms", async ({ page }) => {
-    for (const path of ["/jobs/new?kind=freelance", "/jobs/new?kind=own", "/bookings/new", "/gigs/new", "/gigs/fix", `/gigs/${gig}/edit`, `/bookings/${booking}/edit`]) {
+    for (const path of ["/freelance/new", "/jobs/new?kind=freelance", "/jobs/new?kind=own", "/bookings/new", "/gigs/new", "/gigs/fix", `/gigs/${gig}/edit`, `/bookings/${booking}/edit`]) {
       await ready(page, path);
       await stays(page, "n", path);
     }

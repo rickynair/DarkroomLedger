@@ -9,7 +9,8 @@ import { DocError } from "@/lib/documents";
 import { ampmOf } from "@/lib/google/events";
 import { forgetLinks, linkImported, removeCalendarEntries, syncGig } from "@/lib/google/sync";
 import { GIG_HAS_LIVE_INVOICE } from "@/lib/gigs";
-import { addExpensesToGigInvoice, createInvoiceForGig, liveInvoiceNumberForGig } from "@/lib/gigInvoice";
+import { addExpensesToGigInvoice, createInvoiceForGig, ensureFreelanceClient, liveInvoiceNumberForGig } from "@/lib/gigInvoice";
+import { defaultJobName } from "@/lib/freelance";
 
 export type GigFormState = { error?: string; fieldErrors?: Record<string, string> };
 
@@ -38,8 +39,9 @@ const GigSchema = z.object({
   notes: z.string().trim().max(4000).default(""),
 });
 
-export async function saveGig(_prev: GigFormState, formData: FormData): Promise<GigFormState> {
-  await requireSession();
+/** Validate, insert or update, and sync to Google Calendar. Shared by the full form and the short new-job form.
+ *  `resolveClient` runs only once everything has passed validation, so a rejected form never creates a client. */
+async function persistGig(formData: FormData, resolveClient?: () => Promise<number>): Promise<GigFormState | { savedId: number; cal: string; date: string | null }> {
   const raw = Object.fromEntries(formData.entries());
   const parsed = GigSchema.safeParse({ ...raw, paid: formData.get("paid") === "on" });
   if (!parsed.success) {
@@ -54,6 +56,7 @@ export async function saveGig(_prev: GigFormState, formData: FormData): Promise<
   // A job may point at a freelance client; an unknown or non-freelance id is ignored. The owner fields stay filled so
   // PDFs, exports and older code keep working.
   let clientId: number | null = null;
+  if (d.client_id === "" && resolveClient) d.client_id = await resolveClient();
   if (d.client_id !== "") {
     const c = await queryOne<{ name: string; contact_person: string | null; phone: string | null }>(
       "select name, contact_person, phone from clients where id = $1 and kind = 'freelance'", [d.client_id]);
@@ -104,12 +107,41 @@ export async function saveGig(_prev: GigFormState, formData: FormData): Promise<
     const r = await syncGig(savedId);
     cal = r.skipped ? "" : r.ok ? (r.created ? "created" : "updated") : "failed";
   }
-  revalidatePath("/freelance");
+  revalidatePath("/freelance", "layout");
   revalidatePath("/calendar");
   revalidatePath("/");
   revalidatePath("/earnings");
+  revalidatePath("/money");
   revalidatePath("/clients");
-  redirect(`/freelance?saved=1${cal ? `&cal=${cal}&gig=${savedId}` : ""}`);
+  return { savedId, cal, date: d.shoot_date };
+}
+
+export async function saveGig(_prev: GigFormState, formData: FormData): Promise<GigFormState> {
+  await requireSession();
+  const r = await persistGig(formData);
+  if (!("savedId" in r)) return r;
+  redirect(`/freelance?saved=1${r.cal ? `&cal=${r.cal}&gig=${r.savedId}` : ""}`);
+}
+
+/** The new-job sheet: date, location, who hired me, payment. Always adds a job (never edits one). */
+export async function quickSaveGig(_prev: GigFormState, formData: FormData): Promise<GigFormState> {
+  await requireSession();
+  const s = (k: string) => String(formData.get(k) ?? "").trim();
+  const who = s("owner_name");
+  const missing: Record<string, string> = {};
+  if (!s("shoot_date")) missing.shoot_date = "Pick the shoot date";
+  if (!who) missing.owner_name = "Enter who hired you";
+  if (Object.keys(missing).length) return { error: Object.values(missing)[0], fieldErrors: missing };
+  const data = new FormData();
+  for (const k of ["name", "owner_name", "owner_contact", "shoot_date", "shoot_time", "start_time", "end_time", "location", "shooter_role", "payment_amount", "notes", "client_id", "cal_id", "cal_ev"]) data.set(k, s(k));
+  if (!s("name")) data.set("name", defaultJobName(who, s("location")));
+  if (!s("shooter_role")) data.set("shooter_role", "Main");
+  data.set("photos_handover", "Incomplete");
+  data.set("due_date", ""); data.set("due_time", "");
+  const r = await persistGig(data, () => ensureFreelanceClient(who));
+  if (!("savedId" in r)) return r;
+  const tab = r.date && r.date < todayKL() ? "&tab=waiting" : "";
+  redirect(`/freelance?saved=1${r.cal ? `&cal=${r.cal}` : ""}&gig=${r.savedId}${tab}`);
 }
 
 export async function deleteGig(formData: FormData) {

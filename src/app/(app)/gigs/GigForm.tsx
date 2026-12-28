@@ -12,9 +12,7 @@ const BLANK = {
   next_action: "", due_date: "", due_time: "", notes: "",
 };
 
-export function GigForm({ gig, clients = [], initialClientId = null, prefill, calLink, simple = false }: {
-  /** Short "Add job" layout: who, when, where and how much on top; role, time and paid status under More details. */
-  simple?: boolean;
+export function GigForm({ gig, clients = [], initialClientId = null, prefill, calLink }: {
   gig?: Gig; clients?: GigClientOption[]; initialClientId?: number | null;
   /** Values copied from a Google Calendar entry, and the entry the new job will be linked to. */
   prefill?: Partial<typeof BLANK>; calLink?: { cal: string; ev: string };
@@ -106,56 +104,46 @@ export function GigForm({ gig, clients = [], initialClientId = null, prefill, ca
             <option value="">- None (type a name below) -</option>
             {clients.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
-          <Link href={`/clients/new?kind=freelance&next=${encodeURIComponent(gig ? `/gigs/${gig.id}/edit` : simple ? "/jobs/new?kind=freelance" : "/gigs/new")}`}
+          <Link href={`/clients/new?kind=freelance&next=${encodeURIComponent(gig ? `/gigs/${gig.id}/edit` : "/gigs/new")}`}
             className="text-sm text-amber underline min-h-11 inline-flex items-center" data-testid="gig-new-client">New freelance client</Link>
         </div>
         <div>
           <label className="label" htmlFor="g-owner">Hired by (owner name)</label>
           <input id="g-owner" name="owner_name" className="input" value={v.owner_name} onChange={set("owner_name")} data-testid="gig-owner" />
         </div>
-        <div className={simple ? "" : "grid gap-3 grid-cols-2"}>
+        <div className="grid gap-3 grid-cols-2">
           <div>
-            <label className="label" htmlFor="g-date">{simple ? "When" : "Shoot date"}</label>
+            <label className="label" htmlFor="g-date">Shoot date</label>
             <input id="g-date" name="shoot_date" type="date" className="input" value={v.shoot_date} onChange={set("shoot_date")} data-testid="gig-date" />
             {err("shoot_date")}
             <ClashWarning date={v.shoot_date} skip={gig ? { kind: "freelance", id: gig.id } : undefined} />
           </div>
-          {!simple && TimeSelect()}
+          {TimeSelect()}
         </div>
-        {simple && (
+        <div className="grid gap-3 grid-cols-2">
+          {RoleSelect()}
           <div>
-            <label className="label" htmlFor="g-loc-s">Where</label>
-            <input id="g-loc-s" name="location" className="input" value={v.location} onChange={set("location")} data-testid="gig-location" />
-          </div>
-        )}
-        <div className={simple ? "" : "grid gap-3 grid-cols-2"}>
-          {!simple && RoleSelect()}
-          <div>
-            <label className="label" htmlFor="g-amt">{simple ? "How much (RM)" : "Payment (RM)"}</label>
+            <label className="label" htmlFor="g-amt">Payment (RM)</label>
             <input id="g-amt" name="payment_amount" className="input" inputMode="decimal" value={v.payment_amount} onChange={set("payment_amount")} data-testid="gig-amount" />
             {err("payment_amount")}
           </div>
         </div>
-        {!simple && PaidFields()}
+        {PaidFields()}
       </div>
 
       <details className="card" open={moreOpen}>
         <summary className="font-semibold cursor-pointer min-h-11 flex items-center" data-testid="gig-more">More details</summary>
       <div className="grid gap-3 mt-2">
-        {simple && <div className="grid gap-3 grid-cols-2">{TimeSelect()}{RoleSelect()}</div>}
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="g-contact">Owner contact</label>
             <input id="g-contact" name="owner_contact" className="input" value={v.owner_contact} onChange={set("owner_contact")} data-testid="gig-contact" />
           </div>
-          {!simple && (
-            <div>
-              <label className="label" htmlFor="g-loc">Location</label>
-              <input id="g-loc" name="location" className="input" value={v.location} onChange={set("location")} data-testid="gig-location" />
-            </div>
-          )}
+          <div>
+            <label className="label" htmlFor="g-loc">Location</label>
+            <input id="g-loc" name="location" className="input" value={v.location} onChange={set("location")} data-testid="gig-location" />
+          </div>
         </div>
-        {simple && PaidFields()}
         <div className="grid gap-3 grid-cols-2">
           <div>
             <label className="label" htmlFor="g-start">Start time</label>
