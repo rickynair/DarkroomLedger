@@ -267,4 +267,8 @@ Steps 3, 4 and 5 can run in parallel worktrees after step 2 (they touch differen
 - Steps 3-5 done on 29 Dec 2026, with specs. The three notes above are handled (past jobs go to Waiting; one Add job per screen; Money labels 12px).
 - "Invoice all" makes one draft invoice per job: there was no bulk invoicing in the code, and an invoice links to one job. One combined invoice would need a schema change.
 - Own jobs: the package chosen in the new-job form fills the price and category, and is kept as the first line of the notes ("Package: ..."). There is no package column.
-- Still open: the 21st `check` tool was not run on the new screens; the floating + can still cover a button on Money on phones; Step 8 review and Step 9 demo deploy.
+- Steps 6-8 done on 29 Dec 2026. The + on Money, Clients and To-do now sits in the header, so it can't cover a button. The 21st `check` tool was run on the main Home, Freelance and Own jobs screens; its one warning (focus on the paid-date field) is intended.
+- Release review: fixed removed payments still listed as receipts, Enter dropping a new client's name, an old tab wiping re-made shoot days, and unsaved section edits closing without asking. Full suite: 530 passed, 0 failed, 2 skipped (both skips are also on main).
+- Before prod (Step 10): run `db/migrations/2026-12-v2.2-freelance-done.sql` **before** the code goes live, or Done and Invoice all fail.
+- Known, not fixed: Undo overwrites a newer change made within its 5 seconds; a retry after a lost connection can add a second job (the message now says to check the list first). Also on main: sending a draft invoice for a job already marked paid clears the paid mark; two invoice requests at the same moment can make two invoices.
+- Next: Step 9, demo deploy, waits for the owner.
