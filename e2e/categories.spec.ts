@@ -21,7 +21,10 @@ async function addCategory(p: Page, name: string) {
 }
 async function removeCategory(p: Page, name: string) {
   await p.goto(MANAGE);
-  if (await row(p, name).count()) await row(p, name).locator('[data-testid^="category-delete-"]').click();
+  if (await row(p, name).count()) {
+    await row(p, name).locator('[data-testid^="category-delete-"]').click();
+    await expect(row(p, name)).toHaveCount(0); // the delete has finished before the test moves on
+  }
 }
 
 
