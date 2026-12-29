@@ -1,6 +1,6 @@
 # ImageGNation terms and conditions: Pre-Wedding
 
-> Status: DRAFT for review. Not used in the app yet: the app still prints the shorter terms for this category.
+> Status: approved 29 Dec 2026. Printed on new invoices and quotations in the app.
 
 These terms apply between ImageGNation ("we", "the Photographer") and the client named on this document ("the Client").
 
@@ -32,7 +32,7 @@ These terms apply between ImageGNation ("we", "the Photographer") and the client
 
 **4.1** The price covers the hours stated on the invoice.
 
-**4.2** Extra time is charged at the hourly rate stated on the invoice, pro-rated, and is agreed with the Client first.
+**4.2** Extra time is charged at RM 100 per photographer per hour, pro-rated, and is agreed with the Client first.
 
 **4.3** The shoot starts at the agreed time. Time lost because the Client is late counts as part of the session.
 

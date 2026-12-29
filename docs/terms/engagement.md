@@ -30,7 +30,7 @@ These terms apply between ImageGNation ("we", "the Photographer") and the client
 
 **4.1** The price covers the hours stated on the invoice.
 
-**4.2** Extra time is charged at RM 200 per photographer or videographer per hour, pro-rated.
+**4.2** Extra time is charged at RM 100 per photographer or videographer per hour, pro-rated.
 
 **4.3** Overtime is approved during the event by the Client or a person the Client has authorised.
 
