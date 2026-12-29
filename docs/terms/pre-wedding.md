@@ -4,13 +4,11 @@
 
 These terms apply between ImageGNation ("we", "the Photographer") and the client named on this document ("the Client").
 
-
 ## 1. Booking and confirmation
 
 **1.1** A booking is confirmed only when the Client accepts in writing (WhatsApp, email, the online Accept button or a signature) and the deposit is received. The date is not held before then.
 
 **1.2** Verbal discussions and enquiries are not a booking.
-
 
 ## 2. Fees and payment
 
@@ -19,7 +17,6 @@ These terms apply between ImageGNation ("we", "the Photographer") and the client
 **2.2** If a payment is late, we will send a reminder. If it is still unpaid 7 days after the reminder, we may suspend or cancel the service.
 
 **2.3** Final edited files are released after the photography fee is paid in full. Albums and frames must be paid for before collection. Final videos are released after the video payment is made.
-
 
 ## 3. Planning the shoot
 
@@ -31,7 +28,6 @@ These terms apply between ImageGNation ("we", "the Photographer") and the client
 
 **3.4** Hair, makeup, outfits and props are arranged by the Client unless the package includes them.
 
-
 ## 4. Coverage and overtime
 
 **4.1** The price covers the hours stated on the invoice.
@@ -40,16 +36,13 @@ These terms apply between ImageGNation ("we", "the Photographer") and the client
 
 **4.3** The shoot starts at the agreed time. Time lost because the Client is late counts as part of the session.
 
-
 ## 5. Travel
 
 **5.1** For events outside Kuala Lumpur and Selangor, transport, accommodation and meals are charged extra unless the package includes them. We agree the cost with the Client in advance.
 
-
 ## 6. Weather
 
 **6.1** If rain or unsafe weather stops an outdoor shoot, we agree a new date or an indoor location with the Client at no extra shoot fee. New travel or location costs are paid by the Client.
-
 
 ## 7. Photo selection and delivery
 
@@ -65,7 +58,6 @@ These terms apply between ImageGNation ("we", "the Photographer") and the client
 
 **7.6** We keep the files for 12 months after delivery. The Client is responsible for keeping their own copies.
 
-
 ## 8. Albums and prints (if included)
 
 **8.1** We send a layout proof before printing. Two rounds of changes are included. Further rounds may be charged, at a price agreed first.
@@ -76,7 +68,6 @@ These terms apply between ImageGNation ("we", "the Photographer") and the client
 
 **8.4** If an error is found after approval, the Client pays for reprinting and transport. If the fault is ours or the printer's, we reprint at no cost.
 
-
 ## 9. Cancellation and rescheduling by the Client
 
 **9.1** The deposit is non-refundable because it reserves the date and we turn away other work.
@@ -85,20 +76,17 @@ These terms apply between ImageGNation ("we", "the Photographer") and the client
 
 **9.3** The Client may reschedule once with at least 14 days' notice, subject to our availability.
 
-
 ## 10. Events outside anyone's control
 
 **10.1** If the event cannot go ahead because of a pandemic, government order, natural disaster or a similar event, the Client may move it to an agreed new date or use all payments made as credit for another event within 12 months.
 
 **10.2** Neither side is liable for other losses caused by such an event.
 
-
 ## 11. If we cannot attend
 
 **11.1** In an illness or emergency, we may send a suitably qualified replacement photographer.
 
 **11.2** If we cannot provide a replacement, we refund all payments for the service we did not provide.
-
 
 ## 12. Copyright and use of images
 
@@ -108,13 +96,11 @@ These terms apply between ImageGNation ("we", "the Photographer") and the client
 
 **12.3** We may show images in our portfolio, website, social media and advertising. The Client may ask us in writing not to, or to remove an image, and we will stop using it in new material and remove it from the pages we control.
 
-
 ## 13. Style and coverage
 
 **13.1** The Client has seen our work and accepts our style and editing judgement.
 
 **13.2** We cannot guarantee any particular photo and are not liable for moments missed because of guests, coordinators, venue rules, delays or other causes beyond our control.
-
 
 ## 14. Liability
 
@@ -123,7 +109,6 @@ These terms apply between ImageGNation ("we", "the Photographer") and the client
 **14.2** We are not liable for indirect losses.
 
 **14.3** Nothing in these terms removes any right the Client has under Malaysian law, including the Consumer Protection Act 1999.
-
 
 ## 15. Agreement
 
