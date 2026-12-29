@@ -196,9 +196,10 @@ export function sendQuoteMessage(a: Base & { total: number; validUntil: string |
 }
 
 /** Nudge on a quote that has had no reply. */
-export function quoteFollowUpMessage(a: Base & { total: number; sentDate: string | null }): string {
+export function quoteFollowUpMessage(a: Base & { total: number; sentDate: string | null; link?: string | null }): string {
   return compose(
     `Hi ${firstName(a.clientName)}, hope you're well! Just following up on quotation ${a.number} (${rm(a.total)})${a.sentDate ? ` that I sent on ${msgDate(a.sentDate)}` : ""}. Do let me know if you have any questions or would like any changes, happy to help.`,
+    a.link ? `You can view and accept it here: ${a.link}` : "",
     signOff(a.biz),
   );
 }

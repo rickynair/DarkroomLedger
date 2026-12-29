@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { setTermsDeposit, termsDepositMismatch } from "../src/lib/depositSchedule";
-import { sendInvoiceMessage } from "../src/lib/whatsapp";
+import { quoteFollowUpMessage, sendInvoiceMessage } from "../src/lib/whatsapp";
 
 const biz = { name: "Studio", bank_name: "", bank_account_name: "", bank_account_no: "", duitnow_id: "", payment_reference_prefix: "" };
 
@@ -18,4 +18,10 @@ test("fixing the terms changes only the percentage that disagrees", () => {
   expect(termsDepositMismatch(two, 30)).toBeNull();
   expect(setTermsDeposit(two, 30)).toBe(two);
   expect(setTermsDeposit("Weddings: 40% deposit. Corporate: 50% deposit.", 30)).toBe("Weddings: 30% deposit. Corporate: 50% deposit.");
+});
+
+test("a quote follow-up carries the accept link again", () => {
+  const a = { clientName: "Arun", number: "QUO-9", biz, total: 3200, sentDate: "2026-12-20" };
+  expect(quoteFollowUpMessage({ ...a, link: "https://x.test/view/9/t" })).toContain("accept it here: https://x.test/view/9/t");
+  expect(quoteFollowUpMessage(a)).not.toContain("accept it here");
 });

@@ -73,11 +73,13 @@ test("add category: appears in tabs, pickers; duplicate / blank / long names rej
   const id = await addCategory(page, name);
   await expect(page.getByTestId("cat-manage-panel")).toBeVisible();
   expect((await tabs(page)).map((t) => t.trim())).toContain(name);
-  // new category copies the Wedding terms
+  // new category starts with neutral terms, never the Wedding ones
   await page.goto(`/catalog/terms?cat=${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`);
   const wed = await (async () => { await page.goto("/catalog/terms?cat=wedding"); return page.getByTestId("terms-body").inputValue(); })();
   await page.goto(`/catalog/terms?cat=${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`);
-  await expect(page.getByTestId("terms-body")).toHaveValue(wed);
+  await expect(page.getByTestId("terms-body")).not.toHaveValue(wed);
+  await expect(page.getByTestId("terms-body")).toHaveValue(/secure your event date/);
+  await expect(page.getByTestId("terms-body")).not.toHaveValue(/wedding/i);
   // pickers
   for (const url of ["/invoices/new", "/quotes/new"]) {
     await page.goto(url);

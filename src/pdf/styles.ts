@@ -29,6 +29,8 @@ export const s = StyleSheet.create({
   between: { flexDirection: "row", justifyContent: "space-between" },
   small: { fontSize: 8.5, color: MUTED, lineHeight: 1.5 },
   body: { fontSize: 9, color: BODY, lineHeight: 1.5 },
+  clauseHead: { fontSize: 9, fontFamily: BOLD, color: INK, marginTop: 7, marginBottom: 2 },
+  clause: { flexDirection: "row", marginBottom: 1.5, fontSize: 8, color: BODY, lineHeight: 1.4 },
   label: { fontSize: 8.5, color: MUTED, marginBottom: 4 },
   pay: { fontSize: 9.5, lineHeight: 1.5 },
   h2: { fontSize: 11, fontFamily: BOLD, marginBottom: 8 },

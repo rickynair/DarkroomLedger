@@ -132,6 +132,14 @@ async function normalizeSort(order: number[]) {
   for (let i = 0; i < order.length; i++) await query("update categories set sort=$1 where id=$2", [i + 1, order[i]]);
 }
 
+// Neutral wording for a new category. Copying the Wedding terms here put "wedding date" on birthdays and dinners.
+const STARTER_TERMS = `1. A non-refundable booking deposit is required to secure your event date.
+2. The 2nd payment and balance must be settled by the dates in the payment schedule. The balance is due at least 7 days before the event.
+3. Edited photos are delivered within 6-8 weeks after the event. Express delivery is available as an add-on.
+4. Rescheduling is allowed once with at least 30 days' notice, subject to availability.
+5. Coverage beyond the contracted hours is charged per additional hour.
+6. Outstation travel and accommodation are billed separately.`;
+
 export async function addCategory(formData: FormData) {
   await requireSession();
   const parsed = CatName.safeParse(formData.get("name"));
@@ -148,10 +156,8 @@ export async function addCategory(formData: FormData) {
     [slug, name],
   );
   await query(
-    `insert into terms (category_id, body)
-     select $1, coalesce((select body from terms t join categories c on c.id=t.category_id where c.slug='wedding'), '')
-     on conflict do nothing`,
-    [row!.id],
+    "insert into terms (category_id, body) values ($1, $2) on conflict do nothing",
+    [row!.id, STARTER_TERMS],
   );
   revalidatePath("/", "layout");
   redirect(manageUrl({ saved: "1", cat: slug }));

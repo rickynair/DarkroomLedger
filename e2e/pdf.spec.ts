@@ -1,9 +1,10 @@
 import { test, expect, request as pwRequest } from "@playwright/test";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { uid } from "./helpers";
+import { sql } from "./dbx";
 import {
   addEvent, chip, createCatalogItem, createClient, fillItem, fmt, hydrated, kl, markSent, openNewDoc, recordPay, saveDoc, totals,
 } from "./docs";
@@ -201,3 +202,20 @@ test.describe("pdf content (pdftotext)", () => {
 
 function r2(n: number) { return Math.round((n + Number.EPSILON) * 100) / 100; }
 void hydrated; void kl;
+
+test("a full agreement prints every clause, on both the invoice and the quotation", async ({ page }) => {
+  test.skip(!hasPdftotext, "pdftotext not installed");
+  // The approved Wedding wording, as saved in the app: the .md without its title, status line and markdown marks.
+  const terms = readFileSync("docs/terms/wedding-and-reception.md", "utf8").split("\n").slice(4).join("\n").replace(/^## /gm, "").replace(/\*\*/g, "").trim();
+  const flat = (s: string) => s.replace(/\s+/g, "");
+  for (const id of [inv.id, quote.id]) {
+    const [old] = await sql<{ terms_text: string }>("select terms_text from documents where id = $1", [id]);
+    try {
+      await sql("update documents set terms_text = $2 where id = $1", [id, terms]);
+      const text = flat(pdfText(await (await page.request.get(`/api/documents/${id}/pdf`)).body()).replace(/Generated with Darkroom Ledger\s+Page \d+ of \d+/g, ""));
+      const lines = terms.split("\n").filter((l) => l.trim());
+      expect(lines.length).toBeGreaterThan(60);
+      for (const l of lines) expect(text).toContain(flat(l));
+    } finally { await sql("update documents set terms_text = $2 where id = $1", [id, old.terms_text]); }
+  }
+});

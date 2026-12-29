@@ -31,7 +31,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   const sentDate = klDate(doc.sentAt ?? doc.createdAt);
   const waiting = s === "sent" && daysBetween(sentDate, todayKL()) >= QUOTE_WAIT_DAYS;
   const followHref = waiting
-    ? waLink(doc.client?.phone, quoteFollowUpMessage({ clientName: doc.clientName, number: doc.number, biz: await getMsgBiz(), total: doc.totals.total, sentDate }))
+    ? waLink(doc.client?.phone, quoteFollowUpMessage({ clientName: doc.clientName, number: doc.number, biz: await getMsgBiz(), total: doc.totals.total, sentDate, link: `${await appOrigin()}${sharePath(doc.id)}` }))
     : null;
   const send = s === "draft" && doc.clientId && doc.items.length
     ? sendQuoteMessage({ clientName: doc.clientName, number: doc.number, biz: await getMsgBiz(), total: doc.totals.total, validUntil: doc.dueDate, link: `${await appOrigin()}${sharePath(doc.id)}` })

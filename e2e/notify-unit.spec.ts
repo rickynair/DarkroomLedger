@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { enquiryEmail, sendEnquiryAlert } from "../src/lib/notify";
+import { acceptedEmail, enquiryEmail, sendEnquiryAlert } from "../src/lib/notify";
 import { jobNextStep } from "../src/lib/nextstep";
 import { verifyShareToken, shareToken } from "../src/lib/share";
 
@@ -30,4 +30,12 @@ test("next step: paid and cancelled jobs have none; own uninvoiced finished job 
   expect(jobNextStep({ kind: "own", id: 1, status: "Cancelled" }, [], ctx)).toBeNull();
   expect(jobNextStep({ kind: "own", id: 1, status: "Upcoming" }, [], ctx)).toBeNull();
   expect(jobNextStep({ kind: "own", id: 1, status: "To invoice" }, [], ctx)?.kind).toBe("create");
+});
+
+test("accepted-quote email names the quote, client and amount, escapes HTML and links to the quote", () => {
+  const m = acceptedEmail({ quoteId: 9, number: "QUO-0009", clientName: "<i>Arun</i>", total: "RM 3,200.00" }, "https://x.test");
+  expect(m.subject).toContain("QUO-0009 accepted");
+  expect(m.html).not.toContain("<i>Arun");
+  expect(m.text).toContain("RM 3,200.00");
+  expect(m.text).toContain("https://x.test/quotes/9");
 });

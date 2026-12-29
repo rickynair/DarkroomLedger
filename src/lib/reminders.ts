@@ -67,6 +67,8 @@ export function buildReminders(
   quotes: DocumentListRow[],
   biz: MsgBiz = EMPTY_BIZ,
   today: string = todayKL(),
+  /** The client page of a quote, so a follow-up carries the Accept link again. */
+  quoteLink?: (id: number) => string,
 ): Reminder[] {
   const out: Reminder[] = [];
   const link = (phone: string | null, text: string) => waLink(phone, text);
@@ -111,7 +113,7 @@ export function buildReminders(
       clientId: q.clientId, clientName: q.clientName, amount: q.total, dueDate: null, days: since, status: `Sent ${plural(since, "day")} ago`,
       hasPhone: !!waLink(q.clientPhone),
       reminded: remindedAgo(q.lastRemindedAt, q.reminderCount, today),
-      waHref: link(q.clientPhone, quoteFollowUpMessage({ clientName: q.clientName, number: q.number, biz, total: q.total, sentDate })),
+      waHref: link(q.clientPhone, quoteFollowUpMessage({ clientName: q.clientName, number: q.number, biz, total: q.total, sentDate, link: quoteLink?.(q.id) })),
     });
   }
 

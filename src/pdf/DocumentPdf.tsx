@@ -40,7 +40,19 @@ function Inclusions({ list }: { list: string[] }) {
 }
 
 /** A line of notes or terms; "1." / "2)" / "-" hang in their own column. */
-function Line({ text }: { text: string }) {
+function Line({ text, clauses = false }: { text: string; clauses?: boolean }) {
+  // An agreement with "1. Heading" and "1.1 Clause" lines; plain numbered terms keep their simple look below.
+  if (clauses) {
+    if (!text.trim()) return null;
+    if (/^\s*\d{1,2}\.\s/.test(text)) return <Text style={s.clauseHead} minPresenceAhead={30}>{text.trim()}</Text>;
+    const c = text.match(/^\s*(\d{1,2}\.\d{1,2})\s+(.*)$/);
+    if (c) return (
+      <View style={s.clause} wrap={c[2].length > 600}>
+        <Text style={{ width: 26 }}>{c[1]}</Text>
+        <Text style={{ flex: 1 }}>{c[2]}</Text>
+      </View>
+    );
+  }
   const m = text.match(/^\s*(\d{1,3}[.)]|[-•*])\s+(.*)$/);
   const short = text.length < 600;
   if (!m) return <Text style={[s.body, { marginBottom: 4 }]} wrap={!short}>{text || " "}</Text>;
@@ -56,18 +68,20 @@ function Line({ text }: { text: string }) {
 function Prose({ heading, text }: { heading: string; text: string }) {
   const [first, ...rest] = text.replace(/\r/g, "").split("\n");
   const keep = first.length < 800;
+  const clauses = /^\s*\d{1,2}\.\d{1,2}\s/m.test(text);
+  const long = clauses && text.length > 2500; // a full agreement starts on its own page
   // The last two lines move together too, so a page never carries one stray closing line.
   const tail = rest.length >= 2 && rest.slice(-2).join("").length < 800 ? rest.splice(-2) : [];
   return (
-    <View style={s.section}>
+    <View style={long ? {} : s.section} break={long}>
       <View wrap={!keep} minPresenceAhead={keep ? 0 : 60}>
         <Text style={s.h2}>{heading}</Text>
-        <Line text={first} />
+        <Line text={first} clauses={clauses} />
       </View>
-      {rest.map((l, i) => <Line key={i} text={l} />)}
+      {rest.map((l, i) => <Line key={i} text={l} clauses={clauses} />)}
       {tail.length > 0 && (
         <View wrap={false}>
-          {tail.map((l, i) => <Line key={i} text={l} />)}
+          {tail.map((l, i) => <Line key={i} text={l} clauses={clauses} />)}
         </View>
       )}
     </View>

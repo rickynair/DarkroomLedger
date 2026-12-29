@@ -4,6 +4,10 @@ import { revalidatePath } from "next/cache";
 import { queryOne } from "@/lib/db";
 import { lockedMinutes, recordFailure } from "@/lib/throttle";
 import { acceptQuote, QuoteChangedError } from "@/lib/quoteAccept";
+import { getDocument } from "@/lib/documents";
+import { appOrigin } from "@/lib/google/config";
+import { rm } from "@/lib/money";
+import { sendAcceptedAlert } from "@/lib/notify";
 import { linkDocId, quoteExpired } from "./data";
 
 export type AcceptState = { ok?: true; error?: string } | null;
@@ -39,5 +43,12 @@ export async function acceptQuoteAction(id: string, token: string, version: stri
     }
   }
   refresh();
+  if (process.env.RESEND_API_KEY) {
+    // Best effort, after the acceptance is saved: a failed email never shows the client an error.
+    try {
+      const [doc, origin, biz] = await Promise.all([getDocument(docId), appOrigin(), queryOne<{ email: string }>("select email from business_profile where id = 1")]);
+      if (doc) await sendAcceptedAlert({ quoteId: docId, number: doc.number, clientName: doc.clientName, total: rm(doc.totals.total) }, origin, biz?.email ?? null);
+    } catch (e) { console.error("accepted-quote email failed", e); }
+  }
   return { ok: true };
 }

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth";
 import { listDocuments } from "@/lib/documents";
+import { appOrigin } from "@/lib/google/config";
+import { sharePath } from "@/lib/share";
 import { rm } from "@/lib/money";
 import { buildReminders, getMsgBiz, type Reminder, type ReminderGroup } from "@/lib/reminders";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
@@ -14,8 +16,8 @@ const GROUPS: { id: ReminderGroup; title: string; hint: string }[] = [
 
 export default async function RemindersPage() {
   await requireSession();
-  const [invoices, quotes, biz] = await Promise.all([listDocuments({ type: "invoice" }), listDocuments({ type: "quote" }), getMsgBiz()]);
-  const rows = buildReminders(invoices, quotes, biz);
+  const [invoices, quotes, biz, origin] = await Promise.all([listDocuments({ type: "invoice" }), listDocuments({ type: "quote" }), getMsgBiz(), appOrigin()]);
+  const rows = buildReminders(invoices, quotes, biz, undefined, (id) => `${origin}${sharePath(id)}`);
 
   return (
     <div className="grid gap-4 max-w-3xl">

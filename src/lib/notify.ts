@@ -19,16 +19,26 @@ export function enquiryEmail(e: EnquiryAlert, origin: string): { subject: string
   };
 }
 
-export async function sendEnquiryAlert(e: EnquiryAlert, origin: string, to: string | null): Promise<boolean> {
+export const sendEnquiryAlert = (e: EnquiryAlert, origin: string, to: string | null) =>
+  send({ ...enquiryEmail(e, origin), replyTo: e.email }, to);
+
+export type AcceptedAlert = { quoteId: number; number: string; clientName: string; total: string };
+export function acceptedEmail(a: AcceptedAlert, origin: string): { subject: string; html: string; text: string } {
+  const line = `${a.clientName || "Your client"} accepted quotation ${a.number} for ${a.total}. Next: send the deposit invoice.`;
+  const link = `${origin}/quotes/${a.quoteId}`;
+  return { subject: `${a.number} accepted by ${(a.clientName || "client").slice(0, 80)}`, text: `${line}\n\nOpen it: ${link}`, html: `<p>${esc(line)}</p><p><a href="${esc(link)}">Open the quotation</a></p>` };
+}
+export const sendAcceptedAlert = (a: AcceptedAlert, origin: string, to: string | null) => send(acceptedEmail(a, origin), to);
+
+async function send(m: { subject: string; html: string; text: string; replyTo?: string }, to: string | null): Promise<boolean> {
   const key = process.env.RESEND_API_KEY;
   const dest = process.env.ENQUIRY_NOTIFY_TO || to;
   if (!key || !dest) return false;
   try {
-    const m = enquiryEmail(e, origin);
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: process.env.RESEND_FROM || "Darkroom Ledger <onboarding@resend.dev>", to: [dest], reply_to: e.email || undefined, ...m }),
+      body: JSON.stringify({ from: process.env.RESEND_FROM || "Darkroom Ledger <onboarding@resend.dev>", to: [dest], reply_to: m.replyTo || undefined, subject: m.subject, html: m.html, text: m.text }),
       signal: AbortSignal.timeout(5000),
     });
     return res.ok;
